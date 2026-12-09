@@ -116,7 +116,7 @@
 
   // ── Nube ──────────────────────────────────────────────────
   var CLOUD_LABEL = {
-    out: 'Sin copia en la nube', code: 'Esperando código', busy: 'Sincronizando…',
+    out: 'Sin copia en la nube', code: 'Revisa tu correo', busy: 'Sincronizando…',
     ok: 'Guardado en la nube', error: 'Error de nube', offline: 'Sin conexión · guardado aquí'
   };
 
@@ -140,14 +140,12 @@
     var err = c.error ? '<p class="cl-err">' + esc(c.error) + '</p>' : '';
     var html;
     if (!c.hasSession() && !c.codeSent) {
-      html = '<form id="emailForm"><p class="cl-txt">Escribe tu correo y te enviaremos un código para entrar.</p>' +
+      html = '<form id="emailForm"><p class="cl-txt">Escribe tu correo y te enviaremos un enlace para entrar.</p>' +
         '<input name="email" type="email" required autocomplete="email" placeholder="tu@correo.com" value="' + esc(c.email) + '">' +
-        '<button type="submit">' + (c.status === 'busy' ? 'Enviando…' : 'Enviar código') + '</button></form>' + err;
+        '<button type="submit">' + (c.status === 'busy' ? 'Enviando…' : 'Enviar enlace') + '</button></form>' + err;
     } else if (!c.hasSession()) {
-      html = '<form id="codeForm"><p class="cl-txt">Revisa ' + esc(c.email) +
-        '. Escribe el código o abre el enlace del correo en este dispositivo.</p>' +
-        '<input name="code" inputmode="numeric" autocomplete="one-time-code" required placeholder="Código">' +
-        '<button type="submit">' + (c.status === 'busy' ? 'Comprobando…' : 'Entrar') + '</button></form>' + err +
+      html = '<p class="cl-txt">Abre el enlace que te enviamos a ' + esc(c.email) + '.</p>' +
+        '<p class="cl-sub">Ábrelo en este mismo dispositivo. Si no llega en unos minutos, revisa la carpeta de spam.</p>' + err +
         '<button class="cl-link" data-cloud="back">Cambiar correo</button>';
     } else {
       html = '<p class="cl-txt">' + esc(c.email || 'Sesión iniciada') + '</p>' +

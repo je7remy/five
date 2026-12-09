@@ -34,7 +34,7 @@ Opcional. Sin configurar, la app funciona igual, pero solo en ese dispositivo.
    `{{ .Token }}`, para recibir un código de 6 dígitos además del enlace.
 5. **Project Settings → API**: copia la *Project URL* y la clave pública (*publishable* o *anon*) en `js/config.js`.
    Nunca pongas ahí la clave secreta (*service_role* / *secret*).
-6. En la app, toca «Sin copia en la nube» bajo la XP, escribe tu correo y entra con el código.
+6. En la app, toca «Sin copia en la nube» bajo la XP, escribe tu correo y abre el enlace que te llega (en el mismo dispositivo).
 
 Cómo se fusionan los datos entre dispositivos: cada día gana su versión más reciente; los nombres se conservan
 por fecha; los hitos nunca se borran. Cerrar sesión no borra nada del dispositivo.
