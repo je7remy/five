@@ -1,6 +1,6 @@
 // FIVE — service worker: guarda la app para abrir sin conexión.
 // Al cambiar cualquier archivo, sube el número de CACHE.
-const CACHE = 'five-v2';
+const CACHE = 'five-v3';
 const SHELL = [
   './', './index.html', './manifest.json', './css/style.css',
   './js/definitions.js', './js/config.js', './js/dates.js', './js/storage.js', './js/record.js',
