@@ -10,18 +10,21 @@
     calMonth: now.getMonth(),
     editing: null,
     celebrate: null,
-    xpOpen: false
+    xpOpen: false,
+    cloudOpen: false
   };
 
   function commit() {
     state.xp = F.computeXp(state);
     F.save(state);
+    F.cloud.schedule();
   }
 
   function render() {
     F.renderActions(state, ui);
     F.renderCalendar(state, ui);
     F.renderXp(state, ui);
+    F.renderCloud(ui);
   }
 
   function selectDate(key) {
@@ -115,8 +118,48 @@
   // ── Experiencia ───────────────────────────────────────────
   document.getElementById('xpToggle').addEventListener('click', function () {
     ui.xpOpen = !ui.xpOpen;
+    ui.cloudOpen = false;
     F.renderXp(state, ui);
+    F.renderCloud(ui);
   });
+
+  // ── Nube ──────────────────────────────────────────────────
+  document.getElementById('cloudToggle').addEventListener('click', function () {
+    ui.cloudOpen = !ui.cloudOpen;
+    ui.xpOpen = false;
+    F.renderXp(state, ui);
+    F.renderCloud(ui);
+  });
+
+  document.getElementById('cloudPanel').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = e.target;
+    if (form.id === 'emailForm') F.cloud.sendCode(form.email.value.trim());
+    if (form.id === 'codeForm') F.cloud.verifyCode(form.code.value.replace(/\s/g, ''));
+  });
+
+  document.getElementById('cloudPanel').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-cloud]');
+    if (!b) return;
+    var what = b.getAttribute('data-cloud');
+    if (what === 'sync') F.cloud.sync();
+    if (what === 'logout') F.cloud.logout();
+    if (what === 'back') { F.cloud.codeSent = false; F.cloud.error = ''; F.cloud.status = 'out'; F.renderCloud(ui); }
+  });
+
+  F.cloud.onChange = function () { F.renderCloud(ui); };
+
+  /** Recibe la copia de la nube, la fusiona con la local y devuelve el resultado a subir. */
+  F.cloud.onRemote = function (remote) {
+    if (remote) {
+      state = F.mergeStates(state, remote);
+      F.detectMilestones(state);
+    }
+    state.xp = F.computeXp(state);
+    F.save(state);
+    if (!ui.editing) render();
+    return state;
+  };
 
   // ── Cambio de día con la app abierta ──────────────────────
   var lastToday = F.todayKey();
@@ -135,10 +178,14 @@
     if (e.key === 'five.v1') { state = F.load(); render(); }
   });
 
+  // Pide al navegador que no borre estos datos por falta de espacio.
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+
   // Guarda la forma normalizada y recalcula hitos y XP al abrir.
   F.detectMilestones(state);
   commit();
   render();
+  F.cloud.start();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', function () {

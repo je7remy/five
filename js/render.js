@@ -114,6 +114,50 @@
       '<ul class="ml">' + list + '</ul>';
   };
 
+  // ── Nube ──────────────────────────────────────────────────
+  var CLOUD_LABEL = {
+    out: 'Sin copia en la nube', code: 'Esperando código', busy: 'Sincronizando…',
+    ok: 'Guardado en la nube', error: 'Error de nube', offline: 'Sin conexión · guardado aquí'
+  };
+
+  function ago(ms) {
+    var s = Math.round((Date.now() - ms) / 1000);
+    if (s < 60) return 'hace un momento';
+    var m = Math.round(s / 60);
+    return m < 60 ? 'hace ' + m + ' min' : 'hace ' + Math.round(m / 60) + ' h';
+  }
+
+  F.renderCloud = function (ui) {
+    var c = F.cloud, btn = $('cloudToggle'), panel = $('cloudPanel');
+    if (!c.enabled()) { btn.hidden = true; panel.hidden = true; return; }
+    btn.hidden = false;
+    btn.className = 'cloud-btn st-' + c.status;
+    btn.textContent = CLOUD_LABEL[c.status] || '';
+    btn.setAttribute('aria-expanded', ui.cloudOpen);
+    panel.hidden = !ui.cloudOpen;
+    if (!ui.cloudOpen) return;
+
+    var err = c.error ? '<p class="cl-err">' + esc(c.error) + '</p>' : '';
+    var html;
+    if (!c.hasSession() && !c.codeSent) {
+      html = '<form id="emailForm"><p class="cl-txt">Escribe tu correo y te enviaremos un código para entrar.</p>' +
+        '<input name="email" type="email" required autocomplete="email" placeholder="tu@correo.com" value="' + esc(c.email) + '">' +
+        '<button type="submit">' + (c.status === 'busy' ? 'Enviando…' : 'Enviar código') + '</button></form>' + err;
+    } else if (!c.hasSession()) {
+      html = '<form id="codeForm"><p class="cl-txt">Revisa ' + esc(c.email) +
+        '. Escribe el código o abre el enlace del correo en este dispositivo.</p>' +
+        '<input name="code" inputmode="numeric" autocomplete="one-time-code" required placeholder="Código">' +
+        '<button type="submit">' + (c.status === 'busy' ? 'Comprobando…' : 'Entrar') + '</button></form>' + err +
+        '<button class="cl-link" data-cloud="back">Cambiar correo</button>';
+    } else {
+      html = '<p class="cl-txt">' + esc(c.email || 'Sesión iniciada') + '</p>' +
+        '<p class="cl-sub">' + (c.lastSync ? 'Última copia ' + ago(c.lastSync) : 'Aún sin copia') + '</p>' + err +
+        '<div class="cl-row"><button data-cloud="sync">Sincronizar ahora</button>' +
+        '<button class="cl-link" data-cloud="logout">Cerrar sesión</button></div>';
+    }
+    panel.innerHTML = html;
+  };
+
   // ── Mensaje discreto ──────────────────────────────────────
   F.notify = function (text) {
     var t = $('notice');
