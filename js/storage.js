@@ -6,6 +6,7 @@
  *   v: 1,
  *   actions: [{ id, color, names: [{ from: 'YYYY-MM-DD', name }] }],
  *   days: { 'YYYY-MM-DD': { <actionId>: true } },
+ *   stamps: { 'YYYY-MM-DD': ms },   // última modificación de cada día
  *   milestones: [{ action, date, days, name }],
  *   xp: number
  * }
@@ -24,6 +25,7 @@
         return { id: a.id, color: a.color, names: [{ from: '', name: a.name }] };
       }),
       days: {},
+      stamps: {},
       milestones: [],
       xp: 0
     };
@@ -33,6 +35,7 @@
   function normalize(s) {
     if (!s || typeof s !== 'object' || s.v !== 1) return fresh();
     if (!s.days || typeof s.days !== 'object') s.days = {};
+    if (!s.stamps || typeof s.stamps !== 'object') s.stamps = {};
     if (!Array.isArray(s.milestones)) s.milestones = [];
     if (!Array.isArray(s.actions)) s.actions = [];
     var base = fresh();
@@ -45,6 +48,8 @@
     if (typeof s.xp !== 'number') s.xp = 0;
     return s;
   }
+
+  F.normalize = normalize;
 
   F.load = function () {
     var raw = null, text = null;

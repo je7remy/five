@@ -43,6 +43,30 @@ button:focus-visible, .action:focus-visible { outline: 2px solid var(--muted); o
 .ml-name { font-weight: 600; }
 .ml-date, .ml-empty { color: var(--muted); font-size: .7rem; }
 
+/* ── Nube ───────────────────────────────────── */
+.cloud-btn {
+  display: block; margin-top: 4px; font-family: var(--mono); font-size: .62rem; letter-spacing: .06em;
+  color: var(--muted2); padding: 2px 0; text-align: left;
+}
+.cloud-btn::before { content: "●"; margin-right: 6px; font-size: .5rem; vertical-align: 1px; color: var(--muted2); }
+.cloud-btn.st-ok::before { color: #58cf98; }
+.cloud-btn.st-busy::before { color: var(--muted); }
+.cloud-btn.st-error::before { color: #ec6a5c; }
+.cloud-btn.st-offline::before, .cloud-btn.st-code::before { color: #e3bd5f; }
+.cloud-panel form, .cl-row { display: grid; gap: 8px; }
+.cl-txt { font-size: .78rem; }
+.cl-sub { color: var(--muted); font-family: var(--mono); font-size: .66rem; margin: 2px 0 10px; }
+.cl-err { color: #ec6a5c; font-size: .72rem; margin-top: 8px; }
+.cloud-panel input {
+  font: inherit; font-size: .9rem; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; width: 100%;
+}
+.cloud-panel input:focus { outline: none; border-color: var(--muted); }
+.cloud-panel button[type=submit], .cl-row button:first-child {
+  background: var(--text); color: var(--ink); border-radius: 8px; padding: 8px 10px; font-size: .8rem; font-weight: 600;
+}
+.cl-link { color: var(--muted); font-size: .72rem; margin-top: 6px; text-decoration: underline; }
+
 /* ── Calendario ─────────────────────────────── */
 .cal { width: 176px; flex: none; }
 .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }

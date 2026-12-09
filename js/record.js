@@ -1,6 +1,8 @@
 /**
  * record.js — Registro diario y nombres de las acciones.
  * Un día se representa como { actionId: true }; marcar dos veces no duplica nada.
+ * `stamps[fecha]` guarda cuándo se modificó ese día por última vez: sirve para
+ * fusionar sin pérdidas los cambios hechos en distintos dispositivos.
  */
 (function (F) {
   F.isDone = function (state, actionId, key) {
@@ -12,6 +14,7 @@
     var day = state.days[key] || {};
     if (done) day[actionId] = true; else delete day[actionId];
     if (Object.keys(day).length) state.days[key] = day; else delete state.days[key];
+    state.stamps[key] = Date.now();
   };
 
   F.countDone = function (state, key) {
@@ -39,8 +42,8 @@
     var today = F.todayKey();
     var last = names[names.length - 1];
     if (last.name === newName) return false;
-    if (last.from === today) last.name = newName;
-    else names.push({ from: today, name: newName });
+    if (last.from === today) { last.name = newName; last.at = Date.now(); }
+    else names.push({ from: today, name: newName, at: Date.now() });
     return true;
   };
 })(window.FIVE);

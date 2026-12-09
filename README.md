@@ -20,7 +20,29 @@ Toca una acción para marcarla; vuelve a tocar para desmarcarla. Todo se guarda 
   La racha sigue contando después.
 - XP = 10 por acción completada + 100 por hito. Se recalcula desde el historial, así nunca se duplica.
 - Los días pasados se pueden corregir desde el calendario. Los días futuros no.
-- Los datos viven en `localStorage` de ese navegador y dispositivo (clave `five.v1`).
+- Los datos se guardan primero en `localStorage` del dispositivo (clave `five.v1`), y la app funciona sin conexión.
+  Si configuras la nube, cada cambio se copia también en Supabase.
+
+## Copia en la nube (Supabase)
+
+Opcional. Sin configurar, la app funciona igual, pero solo en ese dispositivo.
+
+1. Crea un proyecto gratuito en supabase.com.
+2. **SQL Editor → New query**: pega `supabase/schema.sql` y pulsa **Run**. Esto crea la tabla y la protege para que cada usuario solo vea lo suyo.
+3. **Authentication → URL Configuration**: en *Site URL* (y en *Redirect URLs*) pon la dirección donde abres la app.
+4. (Recomendado para el móvil instalado) **Authentication → Emails**: en las plantillas *Magic link* y *Confirm signup* añade
+   `{{ .Token }}`, para recibir un código de 6 dígitos además del enlace.
+5. **Project Settings → API**: copia la *Project URL* y la clave pública (*publishable* o *anon*) en `js/config.js`.
+   Nunca pongas ahí la clave secreta (*service_role* / *secret*).
+6. En la app, toca «Sin copia en la nube» bajo la XP, escribe tu correo y entra con el código.
+
+Cómo se fusionan los datos entre dispositivos: cada día gana su versión más reciente; los nombres se conservan
+por fecha; los hitos nunca se borran. Cerrar sesión no borra nada del dispositivo.
+
+Nota: en el plan gratuito, Supabase puede pausar un proyecto tras 7 días sin actividad. Los datos se conservan y se reactiva
+desde el panel. Con uso diario no debería ocurrir.
+
+Al publicar cambios en los archivos, sube el número de `CACHE` en `sw.js` para que la app instalada se actualice.
 
 ## Estructura
 
@@ -33,9 +55,13 @@ js/storage.js      persistencia (localStorage)
 js/record.js       registro diario y nombres por fecha
 js/streaks.js      rachas e hitos de 21 días
 js/xp.js           experiencia acumulada
+js/config.js       URL y clave pública de Supabase (opcional)
+js/merge.js        fusión de datos entre dispositivos
+js/cloud.js        acceso por correo y sincronización con Supabase
+supabase/schema.sql  tabla y políticas de seguridad
 js/render.js       interfaz
 js/app.js          arranque y eventos
 manifest.json, sw.js, icons/   preparación PWA
 ```
 
-Sin dependencias externas.
+Sin dependencias externas (Supabase se usa con `fetch`, sin su librería).
