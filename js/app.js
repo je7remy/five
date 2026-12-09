@@ -1,0 +1,148 @@
+/**
+ * app.js — Arranque y eventos. Une las piezas: estado → acciones → render.
+ */
+(function (F) {
+  var state = F.load();
+  var now = new Date();
+  var ui = {
+    selected: F.todayKey(),
+    calYear: now.getFullYear(),
+    calMonth: now.getMonth(),
+    editing: null,
+    celebrate: null,
+    xpOpen: false
+  };
+
+  function commit() {
+    state.xp = F.computeXp(state);
+    F.save(state);
+  }
+
+  function render() {
+    F.renderActions(state, ui);
+    F.renderCalendar(state, ui);
+    F.renderXp(state, ui);
+  }
+
+  function selectDate(key) {
+    ui.selected = key;
+    ui.editing = null;
+    var d = F.parseKey(key);
+    ui.calYear = d.getFullYear();
+    ui.calMonth = d.getMonth();
+    render();
+  }
+
+  function toggle(id) {
+    var key = ui.selected;
+    if (key > F.todayKey()) return;
+    F.setDone(state, id, key, !F.isDone(state, id, key));
+    var added = F.detectMilestones(state);
+    commit();
+    ui.celebrate = added.length ? added[added.length - 1].action : null;
+    render();
+    ui.celebrate = null;
+    if (added.length) {
+      var m = added[added.length - 1];
+      F.notify((m.name || 'Quinta acción') + ': ' + F.MILESTONE_DAYS +
+        ' días seguidos. Un hito simbólico; la constancia sigue.');
+    }
+  }
+
+  function finishEdit(save) {
+    var id = ui.editing;
+    if (!id) return;
+    var input = document.getElementById('nameInput');
+    ui.editing = null;
+    if (save && input) {
+      var value = input.value.trim().replace(/\s+/g, ' ');
+      if (value || id === 'quinta') {
+        if (F.rename(state, id, value)) commit();
+      }
+    }
+    render();
+  }
+
+  // ── Eventos de las acciones ───────────────────────────────
+  var list = document.getElementById('actions');
+
+  list.addEventListener('click', function (e) {
+    var edit = e.target.closest('[data-edit]');
+    if (edit) {
+      e.stopPropagation();
+      if (ui.selected !== F.todayKey()) selectDate(F.todayKey()); // el nombre cambia desde hoy
+      ui.editing = edit.getAttribute('data-edit');
+      render();
+      return;
+    }
+    if (e.target.closest('.name-input')) return;
+    var card = e.target.closest('.action');
+    if (card) toggle(card.getAttribute('data-id'));
+  });
+
+  list.addEventListener('keydown', function (e) {
+    if (e.target.classList.contains('name-input')) {
+      if (e.key === 'Enter') { e.preventDefault(); finishEdit(true); }
+      if (e.key === 'Escape') { e.preventDefault(); finishEdit(false); }
+      return;
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('action')) {
+      e.preventDefault();
+      toggle(e.target.getAttribute('data-id'));
+    }
+  });
+
+  list.addEventListener('focusout', function (e) {
+    if (e.target.classList && e.target.classList.contains('name-input')) finishEdit(true);
+  });
+
+  // ── Calendario ────────────────────────────────────────────
+  document.getElementById('calGrid').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-date]');
+    if (b && !b.disabled) selectDate(b.getAttribute('data-date'));
+  });
+
+  function shiftMonth(n) {
+    var d = new Date(ui.calYear, ui.calMonth + n, 1);
+    ui.calYear = d.getFullYear();
+    ui.calMonth = d.getMonth();
+    F.renderCalendar(state, ui);
+  }
+  document.getElementById('calPrev').addEventListener('click', function () { shiftMonth(-1); });
+  document.getElementById('calNext').addEventListener('click', function () { shiftMonth(1); });
+  document.getElementById('backToday').addEventListener('click', function () { selectDate(F.todayKey()); });
+
+  // ── Experiencia ───────────────────────────────────────────
+  document.getElementById('xpToggle').addEventListener('click', function () {
+    ui.xpOpen = !ui.xpOpen;
+    F.renderXp(state, ui);
+  });
+
+  // ── Cambio de día con la app abierta ──────────────────────
+  var lastToday = F.todayKey();
+  function checkDayChange() {
+    var t = F.todayKey();
+    if (t === lastToday) return;
+    var wasOnToday = ui.selected === lastToday;
+    lastToday = t;
+    if (wasOnToday) selectDate(t); else render();
+  }
+  setInterval(checkDayChange, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkDayChange(); });
+
+  // ── Otras pestañas: mantener los datos sincronizados ──────
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'five.v1') { state = F.load(); render(); }
+  });
+
+  // Guarda la forma normalizada y recalcula hitos y XP al abrir.
+  F.detectMilestones(state);
+  commit();
+  render();
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+})(window.FIVE);

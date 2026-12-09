@@ -1,0 +1,62 @@
+/**
+ * storage.js — Persistencia en localStorage.
+ *
+ * Estructura (versión 1):
+ * {
+ *   v: 1,
+ *   actions: [{ id, color, names: [{ from: 'YYYY-MM-DD', name }] }],
+ *   days: { 'YYYY-MM-DD': { <actionId>: true } },
+ *   milestones: [{ action, date, days, name }],
+ *   xp: number
+ * }
+ *
+ * `names` guarda cada nombre con la fecha desde la que rige ('' = desde siempre), para que un día
+ * pasado se muestre con el nombre que la acción tenía entonces.
+ * Si localStorage no está disponible, los datos viven en memoria.
+ */
+(function (F) {
+  var KEY = 'five.v1';
+
+  function fresh() {
+    return {
+      v: 1,
+      actions: F.ACTIONS_DEF.map(function (a) {
+        return { id: a.id, color: a.color, names: [{ from: '', name: a.name }] };
+      }),
+      days: {},
+      milestones: [],
+      xp: 0
+    };
+  }
+
+  /** Completa datos incompletos sin borrar nada de lo existente. */
+  function normalize(s) {
+    if (!s || typeof s !== 'object' || s.v !== 1) return fresh();
+    if (!s.days || typeof s.days !== 'object') s.days = {};
+    if (!Array.isArray(s.milestones)) s.milestones = [];
+    if (!Array.isArray(s.actions)) s.actions = [];
+    var base = fresh();
+    s.actions = F.ACTIONS_DEF.map(function (def, i) {
+      var found = s.actions.filter(function (a) { return a && a.id === def.id; })[0];
+      if (!found || !Array.isArray(found.names) || !found.names.length) return base.actions[i];
+      if (!found.color) found.color = def.color;
+      return found;
+    });
+    if (typeof s.xp !== 'number') s.xp = 0;
+    return s;
+  }
+
+  F.load = function () {
+    var raw = null, text = null;
+    try { text = localStorage.getItem(KEY); raw = JSON.parse(text || 'null'); } catch (_) {
+      raw = null;
+      // Datos ilegibles: se apartan en otra clave en vez de perderlos.
+      try { if (text) localStorage.setItem(KEY + '.corrupt.' + Date.now(), text); } catch (_) {}
+    }
+    return normalize(raw);
+  };
+
+  F.save = function (state) {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) { /* sin almacenamiento: queda en memoria */ }
+  };
+})(window.FIVE);
