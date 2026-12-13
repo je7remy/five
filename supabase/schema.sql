@@ -11,6 +11,10 @@ create table if not exists public.five_state (
 
 alter table public.five_state enable row level security;
 
+-- Permisos de la API: los proyectos nuevos de Supabase ya no los dan solos.
+-- Sin esto, la app recibe "permission denied" (403). Sin DELETE a propósito.
+grant select, insert, update on table public.five_state to authenticated;
+
 drop policy if exists "five: leer lo propio" on public.five_state;
 create policy "five: leer lo propio" on public.five_state
   for select to authenticated
