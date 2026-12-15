@@ -8,7 +8,9 @@
  *   days: { 'YYYY-MM-DD': { <actionId>: true } },
  *   stamps: { 'YYYY-MM-DD': ms },   // última modificación de cada día
  *   milestones: [{ action, date, days, name }],
- *   xp: number
+ *   xp: number,
+ *   profile: { name, motto, photo, frame, banner, badges: [], at },   // ver shop.js
+ *   purchases: { <idDecoración>: ms }                                  // compras con XP
  * }
  *
  * `names` guarda cada nombre con la fecha desde la que rige ('' = desde siempre), para que un día
@@ -33,7 +35,7 @@
 
   /** Completa datos incompletos sin borrar nada de lo existente. */
   function normalize(s) {
-    if (!s || typeof s !== 'object' || s.v !== 1) return fresh();
+    if (!s || typeof s !== 'object' || s.v !== 1) { s = fresh(); F.normalizeProfile(s); return s; }
     if (!s.days || typeof s.days !== 'object') s.days = {};
     if (!s.stamps || typeof s.stamps !== 'object') s.stamps = {};
     if (!Array.isArray(s.milestones)) s.milestones = [];
@@ -46,6 +48,7 @@
       return found;
     });
     if (typeof s.xp !== 'number') s.xp = 0;
+    F.normalizeProfile(s);
     return s;
   }
 

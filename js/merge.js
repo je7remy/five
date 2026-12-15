@@ -6,6 +6,7 @@
  * - Los nombres se combinan por fecha de vigencia; si chocan, gana el más reciente.
  * - Los hitos se unen (son permanentes).
  * - Los colores: gana el cambiado más tarde (`colorAt`); sin fecha, el local.
+ * - El perfil: gana el editado más tarde; las compras se unen (ver shop.js).
  */
 (function (F) {
   function mergeNames(a, b) {
@@ -56,6 +57,7 @@
       if (!seen[k]) { seen[k] = true; out.milestones.push(m); }
     });
     out.milestones.sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
+    F.mergeProfile(out, local, remote);
     return out;
   };
 })(window.FIVE);
