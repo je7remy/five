@@ -54,6 +54,30 @@
       '<div class="chips">' + chips + add + '</div>' + note + '</div>';
   }
 
+  /** Sugerencias de hábitos (para la bienvenida y para cambiar un hábito). Todas editables. */
+  function suggestionChips(exclude) {
+    return F.SUGGESTIONS.filter(function (sg) { return exclude.indexOf(sg.name) === -1; }).map(function (sg) {
+      return '<button type="button" class="chip sug" data-sug="' + esc(sg.name) + '">' + esc(sg.name) + '</button>';
+    }).join('');
+  }
+  F.suggestionChips = suggestionChips;
+
+  /** Cambiar por otro hábito: distinto de renombrar, la racha empieza de cero. */
+  function replaceEditor(ui, current) {
+    if (!ui.replacing) {
+      return '<div class="ed-sec col replace"><button type="button" class="link" data-replace="open">Cambiar por otro hábito</button></div>';
+    }
+    return '<div class="ed-sec col replace open">' +
+      '<span class="ed-label">Nuevo hábito</span>' +
+      '<p class="ed-note">' + (current ? '«' + esc(current) + '» se queda en tu historial con sus días e hitos. ' : '') +
+        'El nuevo empieza hoy con la racha en cero. La XP ganada no se pierde.</p>' +
+      '<input class="name-input" id="replaceInput" maxlength="40" enterkeyhint="done" autocomplete="off" placeholder="¿Qué hábito quieres empezar?" aria-label="Nombre del nuevo hábito">' +
+      '<div class="chips">' + suggestionChips([current]) + '</div>' +
+      '<div class="editor-row"><button type="button" class="link" data-replace="cancel">Cancelar</button>' +
+        '<button type="button" class="done-btn" data-replace="go">Empezar de cero</button></div>' +
+    '</div>';
+  }
+
   // ── Acciones ──────────────────────────────────────────────
   F.renderActions = function (state, ui) {
     var key = ui.selected;
@@ -84,22 +108,23 @@
             ' aria-label="Color ' + c + '" aria-pressed="' + on + '"></button>';
         }).join('');
         return '<div class="action editing" data-id="' + def.id + '"' + style + '>' +
-          '<div class="editor">' +
+          '<div class="editor">' + (ui.replacing ? replaceEditor(ui, name) :
             '<input class="name-input" id="nameInput" maxlength="40" enterkeyhint="done" autocomplete="off" value="' + esc(name) +
-              '" placeholder="' + (def.id === 'quinta' ? 'Nombre de la quinta acción' : 'Nombre de la acción') +
+              '" placeholder="Nombre del hábito' +
               '" aria-label="Nombre de la acción">' +
             '<div class="swatches" role="group" aria-label="Color">' + swatches + '</div>' +
             goalEditor(state, def.id) +
             reminderEditor(state, def.id) +
-            '<div class="editor-row"><span class="hint">El historial se conserva</span>' +
+            '<div class="editor-row"><span class="hint">Renombrar conserva la racha</span>' +
               '<button type="button" class="done-btn" data-finish="1">Listo</button></div>' +
+            replaceEditor(ui, name)) +
           '</div>' +
         '</div>';
       }
 
       var label = name
         ? '<span class="name">' + esc(name) + '</span>'
-        : '<span class="name empty">Quinta acción · sin definir</span>';
+        : '<span class="name empty">Sin definir</span>';
 
       var goalN = F.goalOf(state, def.id), multi = goalN > 1;
       var cnt = multi ? F.countOf(state, def.id, key) : 0;
@@ -124,7 +149,7 @@
       var minus = multi && cnt > 0
         ? '<button class="minus" data-minus="' + def.id + '" aria-label="Quitar uno (llevas ' + cnt + ')">−</button>'
         : '';
-      var aria = multi ? ' aria-label="' + esc(name || 'Quinta acción') + ': ' + cnt + ' de ' + goalN + '. Toca para sumar uno."' : '';
+      var aria = multi ? ' aria-label="' + esc(name || 'Hábito sin definir') + ': ' + cnt + ' de ' + goalN + '. Toca para sumar uno."' : '';
 
       return '<div class="' + cls + (multi ? ' multi' : '') + '" data-id="' + def.id + '" role="button" tabindex="0" aria-pressed="' + done + '"' + aria + style + '>' +
           check +
@@ -197,16 +222,16 @@
     var total = F.totalCompletions(state);
     var list = state.milestones.length
       ? state.milestones.slice().reverse().map(function (m) {
-          return '<li><span class="ml-name">' + esc(m.name || 'Quinta acción') + '</span>' +
+          return '<li><span class="ml-name">' + esc(m.name || 'Hábito sin nombre') + '</span>' +
             '<span class="ml-date">' + m.days + ' días · ' + F.longDate(m.date) + '</span></li>';
         }).join('')
       : '<li class="ml-empty">Aún ninguno. Llega con ' + F.MILESTONE_DAYS + ' días seguidos.</li>';
     var perfect = F.perfectDays(state);
     var habits = F.ACTIONS_DEF.map(function (def) {
-      var best = F.bestStreak(state, def.id);
+      var best = F.bestStreak(state, def.id, true);
       var now = F.streakFor(state, def.id, F.todayKey());
       var a = F.getAction(state, def.id);
-      var name = F.nameOn(state, def.id, F.todayKey()) || 'Quinta acción';
+      var name = F.nameOn(state, def.id, F.todayKey()) || 'Sin definir';
       return '<li style="--c:' + a.color + '"><span class="hb-name">' + esc(name) +
         (F.isFormed(state, def.id, F.todayKey()) ? ' <span class="hb-star">✦</span>' : '') + '</span>' +
         '<span class="hb-num">' + now + ' <small>· mejor ' + best + '</small></span></li>';

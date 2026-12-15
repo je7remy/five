@@ -17,6 +17,7 @@ Antes se llamaba FIVE: los datos guardados y el enlace no cambiaron.
 - [La pantalla principal](#la-pantalla-principal)
 - [Rachas, hábito a los 21 días y metas](#rachas-hábito-a-los-21-días-y-metas)
 - [Experiencia (XP) y niveles](#experiencia-xp-y-niveles)
+- [Bienvenida: cada persona elige sus cinco](#bienvenida-cada-persona-elige-sus-cinco)
 - [Personalizar las cinco acciones](#personalizar-las-cinco-acciones)
 - [Perfil y tienda de decoraciones](#perfil-y-tienda-de-decoraciones)
 - [Agua y acciones de varias veces al día](#agua-y-acciones-de-varias-veces-al-día)
@@ -80,6 +81,20 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 |---|
 | <img src="docs/capturas/panel-nivel.png" width="260"> |
 
+## Bienvenida: cada persona elige sus cinco
+
+- Quien abre la app por primera vez (sin nada guardado) ve una pantalla para elegir **sus cinco hábitos**.
+  Hay ideas para tocar (orar, beber agua, leer, meditar, caminar, estudiar, dormir temprano…) y el nombre es libre.
+  Se puede empezar con menos de cinco y definir el resto luego con ✎.
+- «Ya tengo cuenta» lleva a entrar en la nube: si esa cuenta ya tiene hábitos, se recuperan y la bienvenida no vuelve.
+  Si un dispositivo nuevo pasó por la bienvenida antes de entrar, los hábitos de la copia con historial mandan.
+- Quien ya usaba la app no la ve.
+- Siempre son cinco: es la idea de la app.
+
+| Bienvenida |
+|---|
+| <img src="docs/capturas/bienvenida.png" width="260"> |
+
 ## Personalizar las cinco acciones
 
 - El **✎** de cada tarjeta abre la edición dentro de la misma tarjeta: **nombre** y **color** (paleta de 10 colores).
@@ -87,11 +102,14 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
   porque cada acción tiene un identificador fijo.
 - El color se aplica a toda la acción al momento.
 - Toca «Listo», pulsa Intro o toca fuera de la tarjeta para guardar.
+- **Cambiar por otro hábito** (dentro del ✎) es distinto de renombrar: el hábito nuevo empieza hoy con la racha en cero.
+  El anterior se queda en el historial con sus días, su nombre y sus hitos, y la XP ganada no se pierde. Renombrar, en
+  cambio, es corregir el nombre del mismo hábito y conserva la racha.
 - En el móvil, la app respeta la muesca y la barra de inicio, los botones miden al menos 40 px y los campos no hacen zoom al escribir.
 
-| Editar nombre y color |
-|---|
-| <img src="docs/capturas/editar.png" width="260"> |
+| Editar nombre y color | Cambiar por otro hábito | Los hábitos de otra persona |
+|---|---|---|
+| <img src="docs/capturas/editar.png" width="230"> | <img src="docs/capturas/cambiar-habito.png" width="230"> | <img src="docs/capturas/otros-habitos.png" width="230"> |
 
 ## Agua y acciones de varias veces al día
 
@@ -136,7 +154,7 @@ reduce a 192×192 antes de guardarse, para que sincronice rápido.
 |---|---|---|
 | Marcos del avatar | Brote 150 · Amanecer 300 · Marea 450 · Pulso 650 · Aurora 1200 · Sol interior 2500 (pide nivel 10) | Laurel (primer hábito de 21 días) · Cinco de cinco (30 días completos) |
 | Banners | Calma 100 · Bosque 300 · Cumbre 500 · Océano 700 · Alba 1000 · Noche serena 1800 | Jardín (3 hábitos formados, con los colores de tus acciones) |
-| Insignias (hasta 3 a la vez) | Mejor que ayer 300 · Mente en calma 400 · Cuerpo fuerte 400 · Fe constante 400 | Primer paso · Día completo · Siete días · Hábito formado · Cien días |
+| Insignias (hasta 3 a la vez) | Mejor que ayer 300 · Mente en calma 400 · Cuerpo fuerte 400 · Fe constante 400 | Primer paso · Día completo · Siete días · Hábito formado · Cien días · Arranque (3) · Dos semanas (14) · Un mes (30) · Raíz profunda (66) · Un año (365) · Presente / Cien días activos / Un año presente (30, 100, 365 días con al menos un hábito) · Siete y Cien completos · Cinco hábitos (los cinco formados) · Mil acciones · Nivel 5 · Nivel 20 |
 
 - **Gastar no baja tu nivel ni tu XP total.** Lo que baja es el **saldo para gastar**: XP total menos el precio de lo comprado.
   Cada acción que marcas suma al saldo.
@@ -203,7 +221,7 @@ Notas:
 ```
 {
   v: 1,
-  actions:   [{ id, color, colorAt?, names: [{ from: 'YYYY-MM-DD', name, at? }] }],
+  actions:   [{ id, color, colorAt?, names: [{ from: 'YYYY-MM-DD', name, at?, fresh? }] }],
   days:      { 'YYYY-MM-DD': { <idAcción>: true } },
   stamps:    { 'YYYY-MM-DD': ms },           // última modificación de cada día (para fusionar)
   milestones:[{ action, date, days, name }], // hitos de 21 días, permanentes
@@ -212,13 +230,18 @@ Notas:
   purchases: { <idDecoración>: ms },         // compras con XP
   counts:    { 'YYYY-MM-DD': { <idAcción>: n } },  // veces hechas (acciones con meta > 1)
   goals:     { <idAcción>: { n, at } },             // meta diaria de veces
-  reminders: { at, items: { <idAcción>: ['HH:MM'] } } // horas de aviso
+  reminders: { at, items: { <idAcción>: ['HH:MM'] } }, // horas de aviso
+  setup:     ms                              // cuándo se pasó por la bienvenida
 }
 ```
 
 - `days` sigue siendo la fuente de verdad de lo completado; `counts` es un detalle aparte. Así las versiones antiguas
   de la app siguen leyendo el historial, y al fusionar se conservan los campos que una versión no conoce.
-- Ids fijos de las acciones: `orar`, `agua`, `ejercicio`, `hobby`, `quinta`.
+- Ids fijos de los cinco huecos: `orar`, `agua`, `ejercicio`, `hobby`, `quinta`. Son internos: cada persona pone sus
+  propios hábitos. Una entrada de `names` con `fresh: true` marca el día en que empezó otro hábito en ese hueco; rachas,
+  hitos y logros no cruzan esa fecha. Las versiones antiguas la leen como un cambio de nombre.
+- Los logros miden constancia (rachas, días activos, días completos, hábitos formados, acciones, nivel), nunca el
+  contenido del hábito, así que cualquiera puede ganarlos con sus propios hábitos.
 - Niveles, saldo y logros no se guardan: se calculan a partir de estos datos.
 - Si los datos guardados no se pueden leer, se apartan en otra clave en vez de borrarse.
 
@@ -227,7 +250,7 @@ Notas:
 ```
 index.html
 css/style.css        estilos (incluye el arte SVG de marcos y banners)
-js/definitions.js    las cinco acciones, paleta y constantes de XP
+js/definitions.js    los cinco huecos, sugerencias de hábitos, paleta y constantes de XP
 js/config.js         URL y clave pública de Supabase (opcional)
 js/dates.js          fechas locales del dispositivo
 js/storage.js        persistencia (localStorage)
@@ -242,6 +265,7 @@ js/merge.js          fusión de datos entre dispositivos
 js/cloud.js          acceso por correo y sincronización con Supabase
 js/render.js         interfaz: acciones, calendario, nivel y nube
 js/profile.js        interfaz: perfil y tienda
+js/setup.js          bienvenida: elegir los cinco hábitos
 js/app.js            arranque y eventos
 supabase/schema.sql  tabla y políticas de seguridad
 supabase/push.sql    avisos: tabla push_subs, configuración y tarea cada 5 min

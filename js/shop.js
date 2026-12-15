@@ -45,6 +45,21 @@
     { id: 'i-semana',  kind: 'badge', icon: '7', name: 'Siete días',       price: 0,   text: 'Una racha de una semana.', need: { streak: 7 } },
     { id: 'i-habito',  kind: 'badge', icon: '✦', name: 'Hábito formado',   price: 0,   text: '21 días seguidos en una acción.', need: { formed: 1 } },
     { id: 'i-cien',    kind: 'badge', icon: 'C', name: 'Cien días',        price: 0,   text: 'Una racha de cien días.', need: { streak: 100 } },
+    // Logros generales: miden constancia, sirven para cualquier hábito.
+    { id: 'i-tres',      kind: 'badge', icon: '3',  name: 'Arranque',          price: 0, text: 'Tres días seguidos en un hábito.', need: { streak: 3 } },
+    { id: 'i-quincena',  kind: 'badge', icon: '14', name: 'Dos semanas',       price: 0, text: 'Una racha de catorce días.', need: { streak: 14 } },
+    { id: 'i-mes',       kind: 'badge', icon: '30', name: 'Un mes',            price: 0, text: 'Treinta días seguidos en un hábito.', need: { streak: 30 } },
+    { id: 'i-66',        kind: 'badge', icon: '66', name: 'Raíz profunda',     price: 0, text: 'Sesenta y seis días seguidos.', need: { streak: 66 } },
+    { id: 'i-anio',      kind: 'badge', icon: '∞',  name: 'Un año',            price: 0, text: 'Una racha de 365 días.', need: { streak: 365 } },
+    { id: 'i-activo',    kind: 'badge', icon: '◇',  name: 'Presente',          price: 0, text: 'Treinta días con al menos un hábito.', need: { active: 30 } },
+    { id: 'i-activo100', kind: 'badge', icon: '◆',  name: 'Cien días activos', price: 0, text: 'Cien días con al menos un hábito.', need: { active: 100 } },
+    { id: 'i-activo365', kind: 'badge', icon: '☼',  name: 'Un año presente',   price: 0, text: '365 días con al menos un hábito.', need: { active: 365 } },
+    { id: 'i-semana5',   kind: 'badge', icon: '✓',  name: 'Siete completos',   price: 0, text: 'Siete días con los cinco hábitos.', need: { perfect: 7 } },
+    { id: 'i-cien5',     kind: 'badge', icon: '✓✓', name: 'Cien completos',    price: 0, text: 'Cien días con los cinco hábitos.', need: { perfect: 100 } },
+    { id: 'i-cinco',     kind: 'badge', icon: '✦5', name: 'Cinco hábitos',     price: 0, text: 'Cinco hábitos formados (21 días cada uno).', need: { formed: 5 } },
+    { id: 'i-mil',       kind: 'badge', icon: 'M',  name: 'Mil acciones',      price: 0, text: 'Mil veces cumpliste lo que te propusiste.', need: { done: 1000 } },
+    { id: 'i-nivel5',    kind: 'badge', icon: 'V',  name: 'Nivel 5',           price: 0, text: 'Llegaste al nivel 5.', need: { level: 5 } },
+    { id: 'i-nivel20',   kind: 'badge', icon: 'XX', name: 'Nivel 20',          price: 0, text: 'Llegaste al nivel 20.', need: { level: 20 } },
     { id: 'i-mejor',   kind: 'badge', icon: '↑', name: 'Mejor que ayer',   price: 300, text: 'La única comparación que vale.' },
     { id: 'i-mente',   kind: 'badge', icon: '◐', name: 'Mente en calma',   price: 400, text: 'Cuidar lo que piensas.' },
     { id: 'i-cuerpo',  kind: 'badge', icon: '▲', name: 'Cuerpo fuerte',    price: 400, text: 'Cuidar lo que te sostiene.' },
@@ -96,11 +111,18 @@
   F.balance = function (state) { return Math.max(0, state.xp - F.spentXp(state)); };
 
   // ── Requisitos ────────────────────────────────────────────
+  /**
+   * Todo se mide por constancia, nunca por el contenido del hábito: así cualquier persona,
+   * con los hábitos que elija, puede ganar los mismos logros. Un hábito formado se cuenta
+   * por hueco y por hábito (cambiar un hábito por otro permite formar uno nuevo).
+   */
   F.progressStats = function (state) {
-    var formed = {}, best = 0;
-    state.milestones.forEach(function (m) { formed[m.action] = true; });
+    var formed = {}, best = 0, today = F.todayKey();
+    state.milestones.forEach(function (m) {
+      if (F.getAction(state, m.action)) formed[m.action + '|' + F.epochOf(state, m.action, m.date)] = true;
+    });
     F.ACTIONS_DEF.forEach(function (def) {
-      if (F.isFormed(state, def.id, F.todayKey())) formed[def.id] = true;
+      if (F.isFormed(state, def.id, today)) formed[def.id + '|' + F.epochOf(state, def.id, today)] = true;
       best = Math.max(best, F.bestStreak(state, def.id));
     });
     return {
@@ -108,7 +130,8 @@
       formed: Object.keys(formed).length,
       perfect: F.perfectDays(state),
       streak: best,
-      done: F.totalCompletions(state)
+      done: F.totalCompletions(state),
+      active: F.activeDays(state)
     };
   };
 
@@ -117,7 +140,8 @@
     formed: function (n) { return n === 1 ? 'Forma un hábito (21 días)' : 'Forma ' + n + ' hábitos'; },
     perfect: function (n) { return n === 1 ? 'Completa un día' : n + ' días completos'; },
     streak: function (n) { return 'Racha de ' + n + ' días'; },
-    done: function (n) { return n === 1 ? 'Marca una acción' : n + ' acciones'; }
+    done: function (n) { return n === 1 ? 'Marca una acción' : n + ' acciones'; },
+    active: function (n) { return n + ' días activos'; }
   };
 
   /** ¿Se cumple el requisito? Devuelve { ok, text, have, want }. */

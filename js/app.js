@@ -16,7 +16,9 @@
     profileOpen: false,
     profileEdit: false,
     focusProfile: false,
-    confirmBuy: null
+    confirmBuy: null,
+    replacing: false,
+    setup: false
   };
 
   function commit() {
@@ -32,6 +34,7 @@
     F.renderCloud(ui);
     F.renderMe(state);
     F.renderProfile(state, ui);
+    F.renderSetup(state, ui);
   }
 
   /** Logros (decoraciones que se ganan) que ya están desbloqueados. */
@@ -125,10 +128,10 @@
     if (added.length) {
       F.burst(card, [color, '#ffffff'], 28);
       F.buzz([20, 60, 20, 60, 40]);
-      msgs.push((F.nameOn(state, id, key) || 'Quinta acción') + ': ' + F.MARK_TEXT[F.MILESTONE_DAYS]);
+      msgs.push((F.nameOn(state, id, key) || 'Tu hábito') + ': ' + F.MARK_TEXT[F.MILESTONE_DAYS]);
     } else if (F.isMark(streak) && streak !== F.MILESTONE_DAYS) {
       F.burst(card, [color], 14);
-      msgs.push((F.nameOn(state, id, key) || 'Quinta acción') + ': ' + streak + ' días. ' + (F.MARK_TEXT[streak] || ''));
+      msgs.push((F.nameOn(state, id, key) || 'Tu hábito') + ': ' + streak + ' días. ' + (F.MARK_TEXT[streak] || ''));
     }
     if (full) {
       F.burst(document.getElementById('dayCount'), colors, 36);
@@ -153,14 +156,39 @@
     if (!id) return;
     var input = document.getElementById('nameInput');
     ui.editing = null;
+    ui.replacing = false;
     if (save && input) {
       var value = input.value.trim().replace(/\s+/g, ' ');
-      // Solo la quinta puede quedar sin nombre; en las demás, vacío = no cambiar.
-      if (value || id === 'quinta') {
-        if (F.rename(state, id, value)) commit();
-      }
+      // Un nombre vacío deja el hábito «sin definir» (el historial conserva los nombres anteriores).
+      if (F.rename(state, id, value)) commit();
     }
     render();
+  }
+
+  /** Abre, cancela o confirma «Cambiar por otro hábito» en la tarjeta en edición. */
+  function replaceAction(what) {
+    var id = ui.editing;
+    if (!id) return;
+    if (what === 'open' || what === 'cancel') {
+      ui.replacing = what === 'open';
+      rerenderEditing();
+      var ri = document.getElementById('replaceInput');
+      if (ri) ri.focus();
+      return;
+    }
+    var input = document.getElementById('replaceInput');
+    var value = input ? input.value.trim().replace(/\s+/g, ' ') : '';
+    if (!value) { if (input) input.focus(); return; }
+    var old = F.nameOn(state, id, F.todayKey());
+    F.replaceHabit(state, id, value);
+    F.detectMilestones(state);
+    commit();
+    ui.replacing = false;
+    render(); // sin conservar lo escrito: el nombre ya es el nuevo
+    F.renderXp(state, ui);
+    F.replay(list.querySelector('.action.editing'), 'pop');
+    F.buzz([15, 50, 30]);
+    F.notify('Empiezas «' + value + '» hoy.' + (old ? ' «' + old + '» queda en tu historial.' : ''));
   }
 
   /** Cambia el color al momento, sin redibujar la tarjeta (así no se pierde lo escrito). */
@@ -190,6 +218,7 @@
       e.stopPropagation();
       if (ui.selected !== F.todayKey()) selectDate(F.todayKey()); // el nombre cambia desde hoy
       ui.editing = edit.getAttribute('data-edit');
+      ui.replacing = false;
       ui.focusName = true;
       render();
       return;
@@ -218,6 +247,14 @@
         rerenderEditing();
         p.then(function () { if (ui.editing) rerenderEditing(); });
       }
+      var rp = e.target.closest('[data-replace]');
+      if (rp) replaceAction(rp.getAttribute('data-replace'));
+      var sug = e.target.closest('[data-sug]');
+      if (sug && document.getElementById('replaceInput')) {
+        var ri = document.getElementById('replaceInput');
+        ri.value = sug.getAttribute('data-sug');
+        ri.focus();
+      }
       if (e.target.closest('[data-finish]')) finishEdit(true);
       return;
     }
@@ -239,6 +276,11 @@
   });
 
   list.addEventListener('keydown', function (e) {
+    if (e.target.id === 'replaceInput') {
+      if (e.key === 'Enter') { e.preventDefault(); replaceAction('go'); }
+      if (e.key === 'Escape') { e.preventDefault(); replaceAction('cancel'); }
+      return;
+    }
     if (e.target.classList.contains('name-input')) {
       if (e.key === 'Enter') { e.preventDefault(); finishEdit(true); }
       if (e.key === 'Escape') { e.preventDefault(); finishEdit(false); }
@@ -426,6 +468,93 @@
     });
   });
 
+  // ── Bienvenida: elegir los cinco hábitos ─────────────────
+  var setupSheet = document.getElementById('setup');
+
+  function openSetupIfNeeded() {
+    if (ui.setup || !F.needsSetup(state)) return;
+    ui.setup = true;
+    ui.setupValues = null;
+    F.renderSetup(state, ui);
+  }
+
+  function closeSetup() {
+    ui.setup = false;
+    ui.setupValues = null;
+    F.renderSetup(state, ui);
+  }
+
+  /** Redibuja la bienvenida sin perder lo escrito ni el foco. */
+  function rerenderSetup(focusSlot) {
+    ui.setupValues = F.readSetup();
+    F.renderSetup(state, ui);
+    var el = document.getElementById('setup' + focusSlot);
+    if (el) { el.focus(); var n = el.value.length; try { el.setSelectionRange(n, n); } catch (_) {} }
+  }
+
+  var lastSlot = 0;
+  setupSheet.addEventListener('focusin', function (e) {
+    if (e.target.hasAttribute('data-slot')) lastSlot = +e.target.getAttribute('data-slot');
+  });
+
+  setupSheet.addEventListener('input', function (e) {
+    if (!e.target.hasAttribute('data-slot')) return;
+    var values = F.readSetup(), filled = values.filter(function (v) { return v.trim(); }).length;
+    var go = setupSheet.querySelector('[data-setup="go"]');
+    go.disabled = !filled;
+    go.textContent = filled === 5 || !filled ? 'Empezar' : 'Empezar con ' + filled;
+  });
+
+  setupSheet.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || !e.target.hasAttribute('data-slot')) return;
+    e.preventDefault();
+    var next = document.getElementById('setup' + (+e.target.getAttribute('data-slot') + 1));
+    if (next) next.focus(); else e.target.blur();
+  });
+
+  setupSheet.addEventListener('click', function (e) {
+    var sug = e.target.closest('[data-sug]');
+    if (sug) {
+      // Rellena el hueco que tenía el foco si está vacío; si no, el primer hueco vacío.
+      var values = F.readSetup();
+      var slot = values[lastSlot] && values[lastSlot].trim() ? values.findIndex(function (v) { return !v.trim(); }) : lastSlot;
+      if (slot === -1) { F.notify('Ya tienes cinco. Borra uno para cambiarlo.'); return; }
+      document.getElementById('setup' + slot).value = sug.getAttribute('data-sug');
+      var after = F.readSetup().findIndex(function (v) { return !v.trim(); });
+      lastSlot = after === -1 ? slot : after;
+      rerenderSetup(lastSlot);
+      F.buzz(8);
+      return;
+    }
+    var b = e.target.closest('[data-setup]');
+    if (!b) return;
+    if (b.getAttribute('data-setup') === 'login') {
+      // Quien ya tiene cuenta entra y recupera sus hábitos; la bienvenida vuelve si no había nada.
+      closeSetup();
+      ui.cloudOpen = true;
+      ui.xpOpen = false;
+      F.renderXp(state, ui);
+      F.renderCloud(ui);
+      var email = document.querySelector('#emailForm input');
+      if (email) email.focus();
+      return;
+    }
+    var names = F.readSetup();
+    if (!names.some(function (v) { return v.trim(); })) return;
+    F.applySetup(state, names);
+    commit();
+    closeSetup();
+    selectDate(F.todayKey());
+    if (!reducedMotion) {
+      list.querySelectorAll('.action').forEach(function (card, i) {
+        if (card.animate) card.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 500, delay: i * 60, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' });
+      });
+    }
+    F.buzz([15, 50, 30]);
+    F.notify('Listo. Hoy empieza la racha de tus cinco hábitos.');
+  });
+
   F.cloud.onChange = function () {
     F.renderCloud(ui);
     // Al entrar o salir de la nube cambia si se pueden activar avisos.
@@ -443,7 +572,9 @@
     }
     state.xp = F.computeXp(state);
     F.save(state);
-    if (!ui.editing && !ui.profileEdit) render();
+    if (ui.setup && !F.needsSetup(state)) closeSetup(); // llegaron sus hábitos desde la nube
+    if (!ui.editing && !ui.profileEdit && !ui.setup) render();
+    if (!ui.setup) openSetupIfNeeded();
     return state;
   };
 
@@ -500,6 +631,8 @@
   commit();
   render();
   intro();
+  // Con sesión iniciada se espera a la nube: puede traer los hábitos de esta persona.
+  if (!F.cloud.hasSession()) openSetupIfNeeded();
   F.cloud.start();
   F.push.refresh();
 

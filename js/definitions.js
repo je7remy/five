@@ -4,7 +4,9 @@
  * Cada acción tiene un id estable que nunca cambia. El historial se guarda
  * por id, así que renombrar una acción no altera los registros pasados.
  * El nombre y el color de las cinco se pueden cambiar desde la interfaz (✎).
- * La quinta acción empieza sin nombre a propósito: la define el usuario.
+ * Los ids son solo «huecos» internos: cada persona pone sus propios hábitos en la bienvenida
+ * (setup.js) y puede cambiar uno por otro sin perder el historial (ver F.replaceHabit).
+ * Los nombres de aquí son los de quien ya usaba la app antes de la bienvenida.
  * `goal`: veces al día para darla por hecha (agua empieza en 8 vasos; el resto en 1).
  */
 var FIVE = window.FIVE || {};
@@ -16,6 +18,29 @@ FIVE.ACTIONS_DEF = [
   { id: 'ejercicio', name: 'Hacer ejercicio',             color: '#ec6a5c' },
   { id: 'hobby',     name: 'Trabajar en el hobby actual', color: '#9a88f2' },
   { id: 'quinta',    name: '',                            color: '#58cf98' }
+];
+
+/**
+ * Sugerencias para elegir hábitos (bienvenida y «Cambiar por otro hábito»). Son solo ideas:
+ * el nombre se puede escribir libremente. `goal`: veces al día con que empieza.
+ */
+FIVE.SUGGESTIONS = [
+  { name: 'Orar a Dios' },
+  { name: 'Beber agua', goal: 8 },
+  { name: 'Hacer ejercicio' },
+  { name: 'Leer 10 páginas' },
+  { name: 'Meditar' },
+  { name: 'Caminar 30 minutos' },
+  { name: 'Estudiar' },
+  { name: 'Escribir un diario' },
+  { name: 'Dormir antes de las 23:00' },
+  { name: 'Sin redes antes de las 10:00' },
+  { name: 'Comer fruta o verdura' },
+  { name: 'Estirar' },
+  { name: 'Practicar un idioma' },
+  { name: 'Trabajar en mi proyecto' },
+  { name: 'Ordenar 10 minutos' },
+  { name: 'Agradecer tres cosas' }
 ];
 
 /** Colores que se pueden elegir para cada acción (los cinco originales primero). */
