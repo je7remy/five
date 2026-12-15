@@ -24,9 +24,17 @@
       var done = F.isDone(state, def.id, key);
       var name = F.nameOn(state, def.id, key);
       var streak = F.streakFor(state, def.id, key);
-      var reached = F.hasMilestone(state, def.id, key);
+      var formed = F.isFormed(state, def.id, key);
       var editing = ui.editing === def.id;
-      var progress = Math.min(streak, F.MILESTONE_DAYS) / F.MILESTONE_DAYS * 100;
+      var isToday = key === F.todayKey();
+      // Hoy sin marcar: la racha de ayer sigue viva y se muestra «en juego».
+      var pending = !done && streak > 0;
+
+      // Avance: hasta 21 mientras el hábito se forma; después, entre una meta y la siguiente.
+      var goal, from, progress;
+      if (!formed) { goal = F.MILESTONE_DAYS; from = 0; }
+      else { goal = F.nextMark(streak); from = F.prevMark(streak); }
+      progress = Math.max(0, Math.min(100, (streak - from) / (goal - from) * 100));
 
       var label;
       if (editing) {
@@ -39,20 +47,28 @@
         label = '<span class="name empty">Quinta acción · sin definir</span>';
       }
 
-      var meta = streak === 0 ? 'Sin racha' :
-        streak >= F.MILESTONE_DAYS ? 'Día ' + streak :
-        'Día ' + streak + ' de ' + F.MILESTONE_DAYS;
+      var meta;
+      if (pending && isToday) meta = 'Márcala y suma el día ' + (streak + 1);
+      else if (streak === 0) meta = isToday ? 'Hoy empieza la racha' : 'Sin racha';
+      else if (!formed) meta = 'Faltan ' + (F.MILESTONE_DAYS - streak) + ' para el hábito';
+      else meta = 'Siguiente meta: ' + goal;
 
-      var cls = 'action' + (done ? ' done' : '') + (reached ? ' reached' : '') +
+      var cls = 'action' + (done ? ' done' : '') + (formed ? ' formed' : '') + (pending ? ' pending' : '') +
         (ui.celebrate === def.id ? ' celebrate' : '');
 
+      var badge = formed ? '<span class="badge" title="21 días seguidos alcanzados: meta simbólica">✦ Hábito</span>' : '';
+      var count = streak > 0
+        ? '<span class="streak" aria-label="' + streak + ' días seguidos"><b>' + streak + '</b><small>' + (streak === 1 ? 'día' : 'días') + '</small></span>'
+        : '';
+
       return '<div class="' + cls + '" data-id="' + def.id + '" role="button" tabindex="0" aria-pressed="' + done + '"' +
-        ' style="--c:' + a.color + ';--c-soft:' + rgba(a.color, .10) + ';--c-line:' + rgba(a.color, .38) + '">' +
+        ' style="--c:' + a.color + ';--c-soft:' + rgba(a.color, .10) + ';--c-line:' + rgba(a.color, .38) + ';--c-glow:' + rgba(a.color, .28) + '">' +
           '<span class="check" aria-hidden="true"></span>' +
-          '<span class="body">' + label +
-            '<span class="meta">' + meta + (reached ? ' <span class="mark" title="Hito de 21 días alcanzado">✦</span>' : '') + '</span>' +
+          '<span class="body"><span class="title">' + label + badge + '</span>' +
+            '<span class="meta">' + meta + '</span>' +
             '<span class="track"><span class="fill" style="width:' + progress + '%"></span></span>' +
           '</span>' +
+          count +
           (def.editable && !editing ? '<button class="edit" data-edit="' + def.id + '" aria-label="Editar nombre">✎</button>' : '') +
         '</div>';
     }).join('');
@@ -62,6 +78,13 @@
     $('dayLabel').textContent = key === today ? 'Hoy' : F.longDate(key);
     $('daySub').textContent = key === today ? F.longDate(key) : 'Día anterior · puedes corregirlo';
     $('backToday').hidden = key === today;
+
+    var n = F.countDone(state, key), total = F.ACTIONS_DEF.length;
+    $('dayCount').className = 'day-count' + (n === total ? ' full' : '');
+    $('dayCount').innerHTML = F.ACTIONS_DEF.map(function (def) {
+      var a = F.getAction(state, def.id);
+      return '<i class="' + (F.isDone(state, def.id, key) ? 'on' : '') + '" style="--c:' + a.color + '"></i>';
+    }).join('') + '<span>' + (n === total ? 'Día completo' : n + ' / ' + total) + '</span>';
 
     if (ui.editing) {
       var input = $('nameInput');
@@ -96,7 +119,12 @@
 
   // ── Experiencia ───────────────────────────────────────────
   F.renderXp = function (state, ui) {
-    $('xpValue').textContent = state.xp;
+    var info = F.levelInfo(state.xp);
+    $('lvlValue').textContent = info.level;
+    $('lvlFill').style.width = info.pct + '%';
+    $('xpValue').textContent = info.into;
+    $('xpNext').textContent = info.need;
+    $('xpToggle').setAttribute('aria-label', 'Nivel ' + info.level + ', ' + state.xp + ' XP en total');
     var panel = $('xpPanel');
     panel.hidden = !ui.xpOpen;
     $('xpToggle').setAttribute('aria-expanded', ui.xpOpen);
@@ -107,11 +135,26 @@
           return '<li><span class="ml-name">' + esc(m.name || 'Quinta acción') + '</span>' +
             '<span class="ml-date">' + m.days + ' días · ' + F.longDate(m.date) + '</span></li>';
         }).join('')
-      : '<li class="ml-empty">Aún no hay hitos. El primero llega a los ' + F.MILESTONE_DAYS + ' días seguidos.</li>';
+      : '<li class="ml-empty">Aún ninguno. Llega con ' + F.MILESTONE_DAYS + ' días seguidos.</li>';
+    var perfect = F.perfectDays(state);
+    var habits = F.ACTIONS_DEF.map(function (def) {
+      var best = F.bestStreak(state, def.id);
+      var now = F.streakFor(state, def.id, F.todayKey());
+      var a = F.getAction(state, def.id);
+      var name = F.nameOn(state, def.id, F.todayKey()) || 'Quinta acción';
+      return '<li style="--c:' + a.color + '"><span class="hb-name">' + esc(name) +
+        (F.isFormed(state, def.id, F.todayKey()) ? ' <span class="hb-star">✦</span>' : '') + '</span>' +
+        '<span class="hb-num">' + now + ' <small>· mejor ' + best + '</small></span></li>';
+    }).join('');
     panel.innerHTML =
-      '<p class="xp-line">' + total + ' acciones completadas · ' + state.milestones.length +
-        (state.milestones.length === 1 ? ' hito' : ' hitos') + '</p>' +
-      '<ul class="ml">' + list + '</ul>';
+      '<p class="lv-big">Nivel ' + info.level + '</p>' +
+      '<p class="xp-line">' + state.xp + ' XP en total · faltan ' + (info.need - info.into) + ' para el nivel ' + (info.level + 1) + '</p>' +
+      '<p class="xp-line">' + total + ' acciones · ' + perfect + (perfect === 1 ? ' día completo' : ' días completos') + ' · ' +
+        state.milestones.length + (state.milestones.length === 1 ? ' hito' : ' hitos') + '</p>' +
+      '<p class="sec">Rachas (actual · mejor)</p><ul class="hb">' + habits + '</ul>' +
+      '<p class="sec">Hábitos formados</p><ul class="ml">' + list + '</ul>' +
+      '<p class="fine">+' + F.XP_PER_COMPLETION + ' por acción · +' + F.XP_PER_PERFECT_DAY + ' por día completo · +' +
+        F.XP_PER_MILESTONE + ' por cada ' + F.MILESTONE_DAYS + ' días seguidos. Los 21 días son una meta simbólica.</p>';
   };
 
   // ── Nube ──────────────────────────────────────────────────

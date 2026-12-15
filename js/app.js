@@ -39,17 +39,52 @@
   function toggle(id) {
     var key = ui.selected;
     if (key > F.todayKey()) return;
-    F.setDone(state, id, key, !F.isDone(state, id, key));
+    var marking = !F.isDone(state, id, key);
+    var levelBefore = F.levelInfo(state.xp).level;
+    var xpBefore = state.xp;
+
+    F.setDone(state, id, key, marking);
     var added = F.detectMilestones(state);
     commit();
     ui.celebrate = added.length ? added[added.length - 1].action : null;
     render();
     ui.celebrate = null;
+    if (marking) celebrate(id, key, added, levelBefore, state.xp - xpBefore);
+  }
+
+  /** Reconocimiento al marcar: +XP, día completo, metas de racha y subida de nivel. */
+  function celebrate(id, key, added, levelBefore, gained) {
+    var card = list.querySelector('[data-id="' + id + '"]');
+    var color = F.getAction(state, id).color;
+    var streak = F.streakEndingAt(state, id, key);
+    var full = F.countDone(state, key) === F.ACTIONS_DEF.length;
+    var level = F.levelInfo(state.xp).level;
+    var colors = state.actions.map(function (a) { return a.color; });
+    var msgs = [];
+
+    F.replay(card, 'pop');
+    F.floatText(card, '+' + gained + ' XP', color);
+    F.buzz(12);
+
     if (added.length) {
-      var m = added[added.length - 1];
-      F.notify((m.name || 'Quinta acción') + ': ' + F.MILESTONE_DAYS +
-        ' días seguidos. Un hito simbólico; la constancia sigue.');
+      F.burst(card, [color, '#ffffff'], 28);
+      F.buzz([20, 60, 20, 60, 40]);
+      msgs.push((F.nameOn(state, id, key) || 'Quinta acción') + ': ' + F.MARK_TEXT[F.MILESTONE_DAYS]);
+    } else if (F.isMark(streak) && streak !== F.MILESTONE_DAYS) {
+      F.burst(card, [color], 14);
+      msgs.push((F.nameOn(state, id, key) || 'Quinta acción') + ': ' + streak + ' días. ' + (F.MARK_TEXT[streak] || ''));
     }
+    if (full) {
+      F.burst(document.getElementById('dayCount'), colors, 36);
+      F.replay(document.getElementById('actions'), 'all-done');
+      if (!added.length) F.buzz([15, 50, 15, 50, 30]);
+      msgs.push('Día completo · +' + F.XP_PER_PERFECT_DAY + ' XP');
+    }
+    if (level > levelBefore) {
+      F.replay(document.getElementById('xpToggle'), 'level-up');
+      msgs.unshift('Subes al nivel ' + level + '.');
+    }
+    if (msgs.length) F.notify(msgs.join(' · '));
   }
 
   function finishEdit(save) {
