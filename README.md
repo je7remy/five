@@ -1,6 +1,6 @@
-# FIVE — Minimal Daily System
+# Constante
 
-Cinco acciones. Todos los días.
+Cinco acciones. Todos los días. (Antes se llamaba FIVE; los datos y el enlace no cambian.)
 
 Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arriba a la derecha.
 Toca una acción para marcarla; vuelve a tocar para desmarcarla. Todo se guarda solo.
@@ -10,8 +10,8 @@ Toca una acción para marcarla; vuelve a tocar para desmarcarla. Todo se guarda 
 - Abre `index.html` en el navegador (funciona sin servidor).
 - Para instalarla como app (PWA) y usarla sin conexión, sírvela por HTTPS, por ejemplo con GitHub Pages
   (Settings → Pages → Branch `main` / root).
-- El ✎ de «Trabajar en el hobby actual» y de la quinta acción cambia su nombre desde hoy;
-  los días anteriores conservan el nombre que tenían.
+- El ✎ de cada acción permite cambiar su nombre y su color. El nombre rige desde hoy:
+  los días anteriores conservan el nombre que tenían. El color se aplica a toda la acción.
 
 ## Reglas
 

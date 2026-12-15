@@ -5,7 +5,7 @@
  * - Cada día se resuelve por separado: gana la versión modificada más tarde.
  * - Los nombres se combinan por fecha de vigencia; si chocan, gana el más reciente.
  * - Los hitos se unen (son permanentes).
- * - Los colores se toman de la copia local.
+ * - Los colores: gana el cambiado más tarde (`colorAt`); sin fecha, el local.
  */
 (function (F) {
   function mergeNames(a, b) {
@@ -43,7 +43,11 @@
 
     out.actions = local.actions.map(function (a) {
       var r = remote.actions.filter(function (x) { return x.id === a.id; })[0];
-      return { id: a.id, color: a.color, names: r ? mergeNames(a.names, r.names) : a.names };
+      var useRemote = r && (r.colorAt || 0) > (a.colorAt || 0);
+      var out = { id: a.id, color: useRemote ? r.color : a.color, names: r ? mergeNames(a.names, r.names) : a.names };
+      var at = useRemote ? r.colorAt : a.colorAt;
+      if (at) out.colorAt = at;
+      return out;
     });
 
     var seen = {};

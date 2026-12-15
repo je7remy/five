@@ -3,18 +3,24 @@
  *
  * Cada acción tiene un id estable que nunca cambia. El historial se guarda
  * por id, así que renombrar una acción no altera los registros pasados.
- * `editable: true` permite cambiar el nombre desde la interfaz.
+ * El nombre y el color de las cinco se pueden cambiar desde la interfaz (✎).
  * La quinta acción empieza sin nombre a propósito: la define el usuario.
  */
 var FIVE = window.FIVE || {};
 window.FIVE = FIVE;
 
 FIVE.ACTIONS_DEF = [
-  { id: 'orar',      name: 'Orar a Dios',                 color: '#e3bd5f', editable: false },
-  { id: 'agua',      name: 'Beber agua',                  color: '#4fb0e6', editable: false },
-  { id: 'ejercicio', name: 'Hacer ejercicio',             color: '#ec6a5c', editable: false },
-  { id: 'hobby',     name: 'Trabajar en el hobby actual', color: '#9a88f2', editable: true  },
-  { id: 'quinta',    name: '',                            color: '#58cf98', editable: true  }
+  { id: 'orar',      name: 'Orar a Dios',                 color: '#e3bd5f' },
+  { id: 'agua',      name: 'Beber agua',                  color: '#4fb0e6' },
+  { id: 'ejercicio', name: 'Hacer ejercicio',             color: '#ec6a5c' },
+  { id: 'hobby',     name: 'Trabajar en el hobby actual', color: '#9a88f2' },
+  { id: 'quinta',    name: '',                            color: '#58cf98' }
+];
+
+/** Colores que se pueden elegir para cada acción (los cinco originales primero). */
+FIVE.PALETTE = [
+  '#e3bd5f', '#4fb0e6', '#ec6a5c', '#9a88f2', '#58cf98',
+  '#f2994a', '#f08fc0', '#5fd0d0', '#b6d65a', '#c0c6d2'
 ];
 
 /** Días consecutivos del hito simbólico. */

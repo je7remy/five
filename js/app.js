@@ -9,6 +9,7 @@
     calYear: now.getFullYear(),
     calMonth: now.getMonth(),
     editing: null,
+    focusName: false,
     celebrate: null,
     xpOpen: false,
     cloudOpen: false
@@ -94,11 +95,30 @@
     ui.editing = null;
     if (save && input) {
       var value = input.value.trim().replace(/\s+/g, ' ');
+      // Solo la quinta puede quedar sin nombre; en las demás, vacío = no cambiar.
       if (value || id === 'quinta') {
         if (F.rename(state, id, value)) commit();
       }
     }
     render();
+  }
+
+  /** Cambia el color al momento, sin redibujar la tarjeta (así no se pierde lo escrito). */
+  function pickColor(id, color) {
+    if (!F.setColor(state, id, color)) return;
+    commit();
+    var card = list.querySelector('.action.editing');
+    if (card) {
+      card.style.setProperty('--c', color);
+      card.style.setProperty('--c-line', F.rgba(color, .38));
+      card.style.setProperty('--c-soft', F.rgba(color, .10));
+      card.querySelectorAll('.swatch').forEach(function (b) {
+        var on = b.getAttribute('data-color') === color;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on);
+      });
+    }
+    F.buzz(8);
   }
 
   // ── Eventos de las acciones ───────────────────────────────
@@ -110,10 +130,16 @@
       e.stopPropagation();
       if (ui.selected !== F.todayKey()) selectDate(F.todayKey()); // el nombre cambia desde hoy
       ui.editing = edit.getAttribute('data-edit');
+      ui.focusName = true;
       render();
       return;
     }
-    if (e.target.closest('.name-input')) return;
+    if (e.target.closest('.editing')) {
+      var sw = e.target.closest('[data-color]');
+      if (sw) pickColor(ui.editing, sw.getAttribute('data-color'));
+      if (e.target.closest('[data-finish]')) finishEdit(true);
+      return;
+    }
     var card = e.target.closest('.action');
     if (card) toggle(card.getAttribute('data-id'));
   });
@@ -124,15 +150,19 @@
       if (e.key === 'Escape') { e.preventDefault(); finishEdit(false); }
       return;
     }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('action')) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('action') && !e.target.classList.contains('editing')) {
       e.preventDefault();
       toggle(e.target.getAttribute('data-id'));
     }
   });
 
-  list.addEventListener('focusout', function (e) {
-    if (e.target.classList && e.target.classList.contains('name-input')) finishEdit(true);
-  });
+  // Tocar fuera de la tarjeta en edición la cierra (guardando) y no hace nada más.
+  document.addEventListener('click', function (e) {
+    if (!ui.editing || e.target.closest('.action.editing')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    finishEdit(true);
+  }, true);
 
   // ── Calendario ────────────────────────────────────────────
   document.getElementById('calGrid').addEventListener('click', function (e) {

@@ -46,4 +46,13 @@
     else names.push({ from: today, name: newName, at: Date.now() });
     return true;
   };
+
+  /** Cambia el color de la acción (no afecta al historial). `colorAt` permite fusionar entre dispositivos. */
+  F.setColor = function (state, actionId, color) {
+    var a = F.getAction(state, actionId);
+    if (a.color === color) return false;
+    a.color = color;
+    a.colorAt = Date.now();
+    return true;
+  };
 })(window.FIVE);
