@@ -78,12 +78,18 @@
       });
   }
 
-  /** Devuelve un token válido, renovándolo si está por caducar. */
+  /**
+   * Devuelve un token válido, renovándolo si está por caducar. Si ya hay una renovación en
+   * marcha se reutiliza: dos renovaciones a la vez gastarían el mismo token de refresco y
+   * la segunda podría cerrar la sesión.
+   */
+  var refreshing = null;
   function validToken() {
     var s = readSession();
     if (!s) return Promise.reject(new Error('Sin sesión'));
     if (s.expires_at - Date.now() > 60000) return Promise.resolve(s);
-    return request('/auth/v1/token?grant_type=refresh_token', {
+    if (refreshing) return refreshing;
+    refreshing = request('/auth/v1/token?grant_type=refresh_token', {
       method: 'POST', body: JSON.stringify({ refresh_token: s.refresh_token })
     }).then(function (t) {
       var ns = sessionFrom(t);
@@ -92,8 +98,16 @@
     }, function (err) {
       if (err.status === 400 || err.status === 401) { writeSession(null); set('out'); }
       throw err;
-    });
+    }).then(function (ns) { refreshing = null; return ns; }, function (err) { refreshing = null; throw err; });
+    return refreshing;
   }
+
+  /** Petición a la API con la sesión del usuario (para otros módulos, como los avisos). */
+  cloud.api = function (path, opts) {
+    return validToken().then(function (s) { return request(path, opts, s.access_token).then(function (d) { return { data: d, session: s }; }); });
+  };
+  cloud.userId = function () { var s = readSession(); return s ? s.user_id : null; };
+  cloud.beforeLogout = function () { return Promise.resolve(); };
 
   // ── Acceso por correo ─────────────────────────────────────
   cloud.sendCode = function (email) {
@@ -129,13 +143,18 @@
   }
 
   cloud.logout = function () {
+    // Primero se da de baja este dispositivo de los avisos (necesita la sesión).
+    return cloud.beforeLogout().catch(function () {}).then(logoutNow);
+  };
+
+  function logoutNow() {
     var s = readSession();
     writeSession(null);
     cloud.codeSent = false;
     cloud.lastSync = 0;
     set('out');
     if (s) request('/auth/v1/logout', { method: 'POST' }, s.access_token).catch(function () {});
-  };
+  }
 
   // ── Sincronización ────────────────────────────────────────
   var running = null, again = false, timer = null;

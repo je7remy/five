@@ -19,6 +19,8 @@ Antes se llamaba FIVE: los datos guardados y el enlace no cambiaron.
 - [Experiencia (XP) y niveles](#experiencia-xp-y-niveles)
 - [Personalizar las cinco acciones](#personalizar-las-cinco-acciones)
 - [Perfil y tienda de decoraciones](#perfil-y-tienda-de-decoraciones)
+- [Agua y acciones de varias veces al día](#agua-y-acciones-de-varias-veces-al-día)
+- [Avisos (notificaciones)](#avisos-notificaciones)
 - [Copia en la nube (Supabase)](#copia-en-la-nube-supabase)
 - [Uso e instalación](#uso-e-instalación)
 - [Datos y reglas](#datos-y-reglas)
@@ -27,6 +29,9 @@ Antes se llamaba FIVE: los datos guardados y el enlace no cambiaron.
 ## La pantalla principal
 
 Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arriba a la derecha.
+
+- **Al abrir**, una portada breve (≈1 s) dibuja las cinco barras con tus colores y la pantalla entra escalonada.
+  No bloquea nada y, si el teléfono tiene activado «reducir movimiento», no se muestra.
 
 - **Toca una acción** para marcarla: cambia a una tonalidad llena de su color al momento. Vuelve a tocarla para desmarcarla.
   No hay ventanas de confirmación y todo se guarda solo.
@@ -87,6 +92,35 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 | Editar nombre y color |
 |---|
 | <img src="docs/capturas/editar.png" width="260"> |
+
+## Agua y acciones de varias veces al día
+
+- **Beber agua** empieza con una meta de **8 vasos**. Cada toque suma uno; el anillo muestra cuántos llevas.
+  Al llegar a la meta la acción queda completada (racha, XP y calendario cuentan igual que antes).
+- El botón **−** de la tarjeta quita uno si tocaste de más.
+- Cualquier acción puede tener su meta: ✎ → «Veces al día» (de 1 a 20). Con 1 vuelve a ser un toque simple.
+- Cambiar la meta rige desde hoy; los días pasados conservan si se completaron o no.
+
+| Contador de agua |
+|---|
+| <img src="docs/capturas/agua-contador.png" width="260"> |
+
+## Avisos (notificaciones)
+
+- ✎ → «Avisos»: añade una o varias horas por acción (por ejemplo, agua a las 10:00, 13:00 y 16:00).
+- Solo avisa **si la acción aún no está hecha** ese día. Para el agua dice cuántos llevas.
+- Hace falta la copia en la nube con sesión iniciada. La primera vez, la app pide permiso de notificaciones en ese
+  dispositivo («Activar avisos en este dispositivo»). Se pueden desactivar con «desactivar» o desde los ajustes del teléfono.
+- Cómo funciona: Chrome no permite programar notificaciones locales con la app cerrada, así que las envía el servidor.
+  Una tarea de `pg_cron` llama cada 5 minutos a la Edge Function `recordatorios`
+  (`supabase/functions/recordatorios`), que mira las horas en la zona horaria de cada dispositivo y envía un
+  Web Push cifrado (RFC 8291, sin librerías). Puede llegar hasta unos 5 minutos después de la hora elegida.
+- Configuración en Supabase: `supabase/push.sql` (tabla `push_subs`, función de configuración y tarea programada).
+  Las claves VAPID y el secreto del cron viven en Vault, nunca en el repositorio. La clave pública VAPID está en `js/config.js`.
+
+| Editar meta y avisos |
+|---|
+| <img src="docs/capturas/avisos-editar.png" width="260"> |
 
 ## Perfil y tienda de decoraciones
 
@@ -175,10 +209,15 @@ Notas:
   milestones:[{ action, date, days, name }], // hitos de 21 días, permanentes
   xp:        number,                         // derivada del historial
   profile:   { name, motto, photo, frame, banner, badges: [], at },
-  purchases: { <idDecoración>: ms }          // compras con XP
+  purchases: { <idDecoración>: ms },         // compras con XP
+  counts:    { 'YYYY-MM-DD': { <idAcción>: n } },  // veces hechas (acciones con meta > 1)
+  goals:     { <idAcción>: { n, at } },             // meta diaria de veces
+  reminders: { at, items: { <idAcción>: ['HH:MM'] } } // horas de aviso
 }
 ```
 
+- `days` sigue siendo la fuente de verdad de lo completado; `counts` es un detalle aparte. Así las versiones antiguas
+  de la app siguen leyendo el historial, y al fusionar se conservan los campos que una versión no conoce.
 - Ids fijos de las acciones: `orar`, `agua`, `ejercicio`, `hobby`, `quinta`.
 - Niveles, saldo y logros no se guardan: se calculan a partir de estos datos.
 - Si los datos guardados no se pueden leer, se apartan en otra clave en vez de borrarse.
@@ -198,12 +237,15 @@ js/levels.js         niveles, metas de racha y «hábito formado» (derivados)
 js/xp.js             experiencia acumulada
 js/shop.js           catálogo, saldo, compras, logros y datos del perfil
 js/effects.js        celebraciones visuales (+XP, destellos, vibración)
+js/push.js           avisos: permiso y suscripción Web Push de este dispositivo
 js/merge.js          fusión de datos entre dispositivos
 js/cloud.js          acceso por correo y sincronización con Supabase
 js/render.js         interfaz: acciones, calendario, nivel y nube
 js/profile.js        interfaz: perfil y tienda
 js/app.js            arranque y eventos
 supabase/schema.sql  tabla y políticas de seguridad
+supabase/push.sql    avisos: tabla push_subs, configuración y tarea cada 5 min
+supabase/functions/recordatorios/  Edge Function que envía los avisos (Web Push)
 manifest.json, sw.js, icons/   preparación PWA
 docs/capturas/       capturas de este README
 ```

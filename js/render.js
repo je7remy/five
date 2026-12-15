@@ -17,6 +17,43 @@
   }
   F.rgba = rgba;
 
+  // ── Editor: veces al día y avisos ─────────────────────────
+  function goalEditor(state, id) {
+    var g = F.goalOf(state, id);
+    return '<div class="ed-sec"><span class="ed-label">Veces al día</span>' +
+      '<div class="stepper" role="group" aria-label="Veces al día">' +
+        '<button type="button" data-goal="-1" aria-label="Una vez menos"' + (g <= 1 ? ' disabled' : '') + '>−</button>' +
+        '<b aria-live="polite">' + g + '</b>' +
+        '<button type="button" data-goal="1" aria-label="Una vez más"' + (g >= F.MAX_GOAL ? ' disabled' : '') + '>+</button>' +
+      '</div></div>';
+  }
+
+  var PUSH_TEXT = {
+    'needs-login': 'Para recibir avisos, activa la copia en la nube (arriba).',
+    denied: 'Las notificaciones están bloqueadas para esta app en los ajustes del teléfono.',
+    unsupported: 'Este navegador no admite avisos. En Android, instala la app desde Chrome.'
+  };
+
+  function reminderEditor(state, id) {
+    var times = F.reminderTimes(state, id);
+    var chips = times.map(function (t) {
+      return '<span class="chip">' + t + '<button type="button" data-deltime="' + t + '" aria-label="Quitar aviso de las ' + t + '">×</button></span>';
+    }).join('');
+    var add = times.length < 8
+      ? '<label class="chip add">+ Hora<input type="time" data-addtime="1" aria-label="Añadir hora de aviso"></label>'
+      : '';
+    var st = F.push.status, note = '';
+    if (times.length || F.hasReminders(state)) {
+      if (st === 'off') note = '<button type="button" class="push-on" data-push="on">Activar avisos en este dispositivo</button>';
+      else if (st === 'busy') note = '<span class="ed-note">Activando…</span>';
+      else if (st === 'on') note = '<span class="ed-note ok">Avisos activos en este dispositivo · <button type="button" class="link" data-push="off">desactivar</button></span>';
+      else if (PUSH_TEXT[st]) note = '<span class="ed-note">' + PUSH_TEXT[st] + '</span>';
+      if (F.push.error) note += '<span class="ed-note err">' + esc(F.push.error) + '</span>';
+    }
+    return '<div class="ed-sec col"><span class="ed-label">Avisos <small>si aún no está hecha</small></span>' +
+      '<div class="chips">' + chips + add + '</div>' + note + '</div>';
+  }
+
   // ── Acciones ──────────────────────────────────────────────
   F.renderActions = function (state, ui) {
     var key = ui.selected;
@@ -52,6 +89,8 @@
               '" placeholder="' + (def.id === 'quinta' ? 'Nombre de la quinta acción' : 'Nombre de la acción') +
               '" aria-label="Nombre de la acción">' +
             '<div class="swatches" role="group" aria-label="Color">' + swatches + '</div>' +
+            goalEditor(state, def.id) +
+            reminderEditor(state, def.id) +
             '<div class="editor-row"><span class="hint">El historial se conserva</span>' +
               '<button type="button" class="done-btn" data-finish="1">Listo</button></div>' +
           '</div>' +
@@ -62,8 +101,11 @@
         ? '<span class="name">' + esc(name) + '</span>'
         : '<span class="name empty">Quinta acción · sin definir</span>';
 
+      var goalN = F.goalOf(state, def.id), multi = goalN > 1;
+      var cnt = multi ? F.countOf(state, def.id, key) : 0;
       var meta;
-      if (pending && isToday) meta = 'Márcala y suma el día ' + (streak + 1);
+      if (multi && !done && key <= F.todayKey()) meta = 'Llevas ' + cnt + ' de ' + goalN + (isToday && !cnt ? ' · toca para sumar' : '');
+      else if (pending && isToday) meta = 'Márcala y suma el día ' + (streak + 1);
       else if (streak === 0) meta = isToday ? 'Hoy empieza la racha' : 'Sin racha';
       else if (!formed) meta = 'Faltan ' + (F.MILESTONE_DAYS - streak) + ' para el hábito';
       else meta = 'Siguiente meta: ' + goal;
@@ -76,13 +118,21 @@
         ? '<span class="streak" aria-label="' + streak + ' días seguidos"><b>' + streak + '</b><small>' + (streak === 1 ? 'día' : 'días') + '</small></span>'
         : '';
 
-      return '<div class="' + cls + '" data-id="' + def.id + '" role="button" tabindex="0" aria-pressed="' + done + '"' + style + '>' +
-          '<span class="check" aria-hidden="true"></span>' +
+      var check = multi
+        ? '<span class="check ring" aria-hidden="true" style="--p:' + Math.min(100, cnt / goalN * 100) + '%"><b>' + cnt + '</b></span>'
+        : '<span class="check" aria-hidden="true"></span>';
+      var minus = multi && cnt > 0
+        ? '<button class="minus" data-minus="' + def.id + '" aria-label="Quitar uno (llevas ' + cnt + ')">−</button>'
+        : '';
+      var aria = multi ? ' aria-label="' + esc(name || 'Quinta acción') + ': ' + cnt + ' de ' + goalN + '. Toca para sumar uno."' : '';
+
+      return '<div class="' + cls + (multi ? ' multi' : '') + '" data-id="' + def.id + '" role="button" tabindex="0" aria-pressed="' + done + '"' + aria + style + '>' +
+          check +
           '<span class="body"><span class="title">' + label + badge + '</span>' +
             '<span class="meta">' + meta + '</span>' +
             '<span class="track"><span class="fill" style="width:' + progress + '%"></span></span>' +
           '</span>' +
-          count +
+          count + minus +
           '<button class="edit" data-edit="' + def.id + '" aria-label="Editar nombre y color">✎</button>' +
         '</div>';
     }).join('');

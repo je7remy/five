@@ -67,6 +67,47 @@
     if (marking) celebrate(id, key, added, levelBefore, state.xp - xpBefore, earnedBefore);
   }
 
+  /** Acciones de varias veces al día: cada toque suma (o resta) una vez. */
+  function addOne(id, delta) {
+    var key = ui.selected;
+    if (key > F.todayKey()) return;
+    var wasDone = F.isDone(state, id, key);
+    var levelBefore = F.levelInfo(state.xp).level;
+    var xpBefore = state.xp;
+    var earnedBefore = earnedIds();
+
+    var n = F.addCount(state, id, key, delta);
+    var added = F.detectMilestones(state);
+    commit();
+    ui.celebrate = added.length ? added[added.length - 1].action : null;
+    render();
+    ui.celebrate = null;
+
+    var card = list.querySelector('[data-id="' + id + '"]');
+    if (!wasDone && F.isDone(state, id, key)) {
+      celebrate(id, key, added, levelBefore, state.xp - xpBefore, earnedBefore);
+    } else if (delta > 0) {
+      F.replay(card, 'pop');
+      F.floatText(card, n + ' / ' + F.goalOf(state, id), F.getAction(state, id).color);
+      F.buzz(10);
+    } else {
+      F.buzz(6);
+    }
+  }
+
+  function tap(id) {
+    if (F.goalOf(state, id) > 1) addOne(id, 1); else toggle(id);
+  }
+
+  /** Redibuja la tarjeta en edición sin perder lo escrito en el nombre. */
+  function rerenderEditing() {
+    var input = document.getElementById('nameInput');
+    var value = input ? input.value : null;
+    F.renderActions(state, ui);
+    var again = document.getElementById('nameInput');
+    if (again && value !== null) again.value = value;
+  }
+
   /** Reconocimiento al marcar: +XP, día completo, metas de racha y subida de nivel. */
   function celebrate(id, key, added, levelBefore, gained, earnedBefore) {
     var card = list.querySelector('[data-id="' + id + '"]');
@@ -156,11 +197,45 @@
     if (e.target.closest('.editing')) {
       var sw = e.target.closest('[data-color]');
       if (sw) pickColor(ui.editing, sw.getAttribute('data-color'));
+      var g = e.target.closest('[data-goal]');
+      if (g && F.setGoal(state, ui.editing, F.goalOf(state, ui.editing) + +g.getAttribute('data-goal'))) {
+        F.detectMilestones(state);
+        commit();
+        rerenderEditing();
+        F.renderCalendar(state, ui);
+        F.renderXp(state, ui);
+        F.buzz(6);
+      }
+      var del = e.target.closest('[data-deltime]');
+      if (del) {
+        var id = ui.editing;
+        if (F.setReminderTimes(state, id, F.reminderTimes(state, id).filter(function (t) { return t !== del.getAttribute('data-deltime'); }))) commit();
+        rerenderEditing();
+      }
+      var pb = e.target.closest('[data-push]');
+      if (pb) {
+        var p = pb.getAttribute('data-push') === 'on' ? F.push.enable() : F.push.disable();
+        rerenderEditing();
+        p.then(function () { if (ui.editing) rerenderEditing(); });
+      }
       if (e.target.closest('[data-finish]')) finishEdit(true);
       return;
     }
+    var minus = e.target.closest('[data-minus]');
+    if (minus) { e.stopPropagation(); addOne(minus.getAttribute('data-minus'), -1); return; }
     var card = e.target.closest('.action');
-    if (card) toggle(card.getAttribute('data-id'));
+    if (card) tap(card.getAttribute('data-id'));
+  });
+
+  // Nueva hora de aviso (el selector de hora del teléfono dispara «change»).
+  list.addEventListener('change', function (e) {
+    if (!e.target.matches('[data-addtime]') || !ui.editing || !e.target.value) return;
+    var id = ui.editing;
+    var first = !F.hasReminders(state);
+    if (F.setReminderTimes(state, id, F.reminderTimes(state, id).concat([e.target.value.slice(0, 5)]))) commit();
+    rerenderEditing();
+    // Primera hora en este dispositivo: se piden los permisos de una vez.
+    if (first && F.push.status === 'off') F.push.enable().then(function () { if (ui.editing) rerenderEditing(); });
   });
 
   list.addEventListener('keydown', function (e) {
@@ -171,7 +246,7 @@
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('action') && !e.target.classList.contains('editing')) {
       e.preventDefault();
-      toggle(e.target.getAttribute('data-id'));
+      tap(e.target.getAttribute('data-id'));
     }
   });
 
@@ -351,7 +426,14 @@
     });
   });
 
-  F.cloud.onChange = function () { F.renderCloud(ui); };
+  F.cloud.onChange = function () {
+    F.renderCloud(ui);
+    // Al entrar o salir de la nube cambia si se pueden activar avisos.
+    var loggedIn = F.cloud.hasSession();
+    if (loggedIn !== lastLoggedIn) { lastLoggedIn = loggedIn; F.push.refresh(); }
+  };
+  var lastLoggedIn = null;
+  F.push.onChange = function () { if (ui.editing) rerenderEditing(); };
 
   /** Recibe la copia de la nube, la fusiona con la local y devuelve el resultado a subir. */
   F.cloud.onRemote = function (remote) {
@@ -364,6 +446,34 @@
     if (!ui.editing && !ui.profileEdit) render();
     return state;
   };
+
+  // ── Entrada ───────────────────────────────────────────────
+  /**
+   * Portada breve al abrir (≈1,2 s, sin bloquear: se puede tocar desde el primer momento).
+   * Usa los colores elegidos. Con «reducir movimiento» el CSS la oculta y no hay animación.
+   * Las animaciones viven en CSS; aquí solo se colorea y se limpia al terminar.
+   */
+  function intro() {
+    var el = document.getElementById('intro');
+    if (!el) return;
+    el.querySelectorAll('i').forEach(function (bar, i) {
+      var a = state.actions[i];
+      if (a) bar.style.setProperty('--c', a.color);
+    });
+    setTimeout(function () {
+      el.remove();
+      document.body.classList.remove('booting');
+    }, 1800);
+    // Las tarjetas entran escalonadas. Con la API de animaciones (y no con CSS) para que un
+    // redibujado durante la entrada (p. ej. llega la nube) no las vuelva a esconder.
+    if (reducedMotion) return;
+    list.querySelectorAll('.action').forEach(function (card, i) {
+      if (!card.animate) return;
+      card.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 550, delay: 800 + i * 50, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' });
+    });
+  }
+  var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ── Cambio de día con la app abierta ──────────────────────
   var lastToday = F.todayKey();
@@ -389,7 +499,9 @@
   F.detectMilestones(state);
   commit();
   render();
+  intro();
   F.cloud.start();
+  F.push.refresh();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', function () {
