@@ -10,8 +10,15 @@
  *   milestones: [{ action, date, days, name }],
  *   xp: number,
  *   profile: { name, motto, photo, frame, banner, badges: [], at },   // ver shop.js
- *   purchases: { <idDecoración>: ms }                                  // compras con XP
+ *   purchases: { <idDecoración>: ms },                                 // compras con XP
+ *   counts: { 'YYYY-MM-DD': { <actionId>: n } },   // veces hechas ese día (acciones con meta > 1)
+ *   goals: { <actionId>: { n, at } },               // meta diaria (veces) de cada acción
+ *   reminders: { at, items: { <actionId>: ['HH:MM', …] } }   // horas de aviso
  * }
+ *
+ * `days` sigue siendo la fuente de verdad de lo completado (rachas, XP, calendario):
+ * una acción con meta de varias veces se marca en `days` al llegar a la meta. Así las
+ * versiones antiguas de la app leen el historial sin cambios.
  *
  * `names` guarda cada nombre con la fecha desde la que rige ('' = desde siempre), para que un día
  * pasado se muestre con el nombre que la acción tenía entonces.
@@ -29,9 +36,14 @@
       days: {},
       stamps: {},
       milestones: [],
-      xp: 0
+      xp: 0,
+      counts: {},
+      goals: {},
+      reminders: { at: 0, items: {} }
     };
   }
+
+  function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
 
   /** Completa datos incompletos sin borrar nada de lo existente. */
   function normalize(s) {
@@ -48,6 +60,9 @@
       return found;
     });
     if (typeof s.xp !== 'number') s.xp = 0;
+    if (!isObj(s.counts)) s.counts = {};
+    if (!isObj(s.goals)) s.goals = {};
+    if (!isObj(s.reminders) || !isObj(s.reminders.items)) s.reminders = { at: 0, items: {} };
     F.normalizeProfile(s);
     return s;
   }

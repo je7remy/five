@@ -7,6 +7,10 @@
  * - Los hitos se unen (son permanentes).
  * - Los colores: gana el cambiado más tarde (`colorAt`); sin fecha, el local.
  * - El perfil: gana el editado más tarde; las compras se unen (ver shop.js).
+ * - Las veces de cada día (`counts`) siguen al día ganador. Si la otra copia viene de una
+ *   versión antigua de la app (sin `counts`), se conservan las de esta.
+ * - Metas y recordatorios: gana el cambiado más tarde (`at`).
+ * - Campos que esta versión no conoce (de versiones futuras) se conservan, no se borran.
  */
 (function (F) {
   function mergeNames(a, b) {
@@ -18,10 +22,28 @@
     return Object.keys(byFrom).sort().map(function (k) { return byFrom[k]; });
   }
 
+  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'goals', 'reminders'];
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
   F.mergeStates = function (local, remote) {
-    local = F.normalize(JSON.parse(JSON.stringify(local)));
-    remote = F.normalize(JSON.parse(JSON.stringify(remote)));
-    var out = { v: 1, actions: [], days: {}, stamps: {}, milestones: [], xp: 0 };
+    var localHasCounts = !!(local && local.counts), remoteHasCounts = !!(remote && remote.counts);
+    var extra = {};
+    [remote, local].forEach(function (s) { // lo local gana si ambos traen el mismo campo desconocido
+      for (var k in s || {}) if (KNOWN.indexOf(k) === -1) extra[k] = clone(s[k]);
+    });
+    local = F.normalize(clone(local));
+    remote = F.normalize(clone(remote));
+    var out = { v: 1, actions: [], days: {}, stamps: {}, milestones: [], xp: 0, counts: {}, goals: {}, reminders: null };
+    for (var x in extra) out[x] = extra[x];
+
+    /** Veces del día `k` según la copia ganadora (o la otra, si la ganadora es de una versión sin `counts`). */
+    function takeCounts(k, src) {
+      var c = src.counts[k];
+      if (src === remote && !remoteHasCounts) c = local.counts[k];
+      if (src === local && !localHasCounts) c = remote.counts[k];
+      if (c) out.counts[k] = clone(c);
+    }
 
     var dates = {};
     Object.keys(local.days).concat(Object.keys(local.stamps), Object.keys(remote.days), Object.keys(remote.stamps))
@@ -35,11 +57,15 @@
         [local.days[k], remote.days[k]].forEach(function (d) { for (var id in d || {}) day[id] = true; });
         if (Object.keys(day).length) out.days[k] = day;
         if (ls) out.stamps[k] = ls;
+        var cnt = {};
+        [local.counts[k], remote.counts[k]].forEach(function (c) { for (var id in c || {}) cnt[id] = Math.max(cnt[id] || 0, c[id]); });
+        if (Object.keys(cnt).length) out.counts[k] = cnt;
         return;
       }
       src = ls > rs ? local : remote;
-      if (src.days[k]) out.days[k] = JSON.parse(JSON.stringify(src.days[k]));
+      if (src.days[k]) out.days[k] = clone(src.days[k]);
       out.stamps[k] = Math.max(ls, rs);
+      takeCounts(k, src);
     });
 
     out.actions = local.actions.map(function (a) {
@@ -57,6 +83,13 @@
       if (!seen[k]) { seen[k] = true; out.milestones.push(m); }
     });
     out.milestones.sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
+    F.ACTIONS_DEF.forEach(function (def) {
+      var a = local.goals[def.id], b = remote.goals[def.id];
+      var g = !a ? b : !b ? a : ((b.at || 0) > (a.at || 0) ? b : a);
+      if (g) out.goals[def.id] = clone(g);
+    });
+    out.reminders = clone((remote.reminders.at || 0) > (local.reminders.at || 0) ? remote.reminders : local.reminders);
+
     F.mergeProfile(out, local, remote);
     return out;
   };

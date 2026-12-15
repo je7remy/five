@@ -1,11 +1,11 @@
 // Constante — service worker: guarda la app para abrir sin conexión.
 // Al cambiar cualquier archivo, sube el número de CACHE.
-const CACHE = 'five-v5';
+const CACHE = 'five-v6';
 const SHELL = [
   './', './index.html', './manifest.json', './css/style.css',
   './js/definitions.js', './js/config.js', './js/dates.js', './js/storage.js', './js/record.js',
-  './js/streaks.js', './js/levels.js', './js/xp.js', './js/shop.js', './js/effects.js', './js/merge.js', './js/cloud.js', './js/render.js', './js/profile.js', './js/app.js',
-  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'
+  './js/streaks.js', './js/levels.js', './js/xp.js', './js/shop.js', './js/effects.js', './js/merge.js', './js/cloud.js', './js/push.js', './js/render.js', './js/profile.js', './js/app.js',
+  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/badge-96.png'
 ];
 
 self.addEventListener('install', e => {
@@ -26,5 +26,30 @@ self.addEventListener('fetch', e => {
   if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     caches.match(e.request).then(hit => hit || fetch(e.request).catch(() => caches.match('./index.html')))
+  );
+});
+
+// ── Recordatorios (Web Push) ────────────────────────────────
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Constante', {
+    body: d.body || 'Tus cinco acciones te esperan.',
+    tag: d.tag || 'constante',
+    renotify: true,
+    icon: './icons/icon-192.png',
+    badge: './icons/badge-96.png',
+    lang: 'es',
+    data: { url: './' }
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      const open = list.find(c => new URL(c.url).pathname.startsWith(new URL(self.registration.scope).pathname));
+      return open ? open.focus() : self.clients.openWindow(self.registration.scope);
+    })
   );
 });

@@ -8,5 +8,7 @@
  */
 window.FIVE.CLOUD = {
   url: 'https://ksyntfuuzvrhfxeezjhe.supabase.co',
-  key: 'sb_publishable_bqKBcyDQmPeH14o77c-Lgg_T3JaMZtJ'
+  key: 'sb_publishable_bqKBcyDQmPeH14o77c-Lgg_T3JaMZtJ',
+  // Clave pública VAPID de los recordatorios (la privada vive en Vault de Supabase).
+  vapid: 'BMETz2IA_Y6t_mL-_JjhqM4rChEZBzsLNreo6L8dN0NnsMV5lanQibneUHP7tFtyPWwmKKShbeQhCckKKsxcvh0'
 };
