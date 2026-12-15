@@ -7,6 +7,6 @@
  * Si se dejan vacías, la app funciona solo en este dispositivo.
  */
 window.FIVE.CLOUD = {
-  url: '',   // p. ej. 'https://abcdefgh.supabase.co'
-  key: ''    // p. ej. 'sb_publishable_...'
+  url: 'https://ksyntfuuzvrhfxeezjhe.supabase.co',
+  key: 'sb_publishable_bqKBcyDQmPeH14o77c-Lgg_T3JaMZtJ'
 };
