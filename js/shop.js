@@ -39,6 +39,14 @@
     { id: 'b-estrellas', kind: 'banner', name: 'Noche serena', price: 1800, text: 'Descanso: también es progreso.' },
     { id: 'b-jardin',    kind: 'banner', name: 'Jardín',       price: 0,    text: 'Tres hábitos formados.', need: { formed: 3 } },
 
+    // ── Maestrías: adorno sobre la foto al llevar 66 días seguidos en un tipo de hábito ──
+    { id: 'a-fe',       kind: 'aura', name: 'Alas y aureola',   price: 0, text: 'Maestría en la oración: 66 días seguidos.', need: { master: 'fe' } },
+    { id: 'a-agua',     kind: 'aura', name: 'Manantial',        price: 0, text: 'Maestría en beber agua: 66 días seguidos.', need: { master: 'agua' } },
+    { id: 'a-cuerpo',   kind: 'aura', name: 'Fuerza viva',      price: 0, text: 'Maestría en el ejercicio: 66 días seguidos.', need: { master: 'cuerpo' } },
+    { id: 'a-mente',    kind: 'aura', name: 'Loto',             price: 0, text: 'Maestría en la meditación: 66 días seguidos.', need: { master: 'mente' } },
+    { id: 'a-lectura',  kind: 'aura', name: 'Páginas',          price: 0, text: 'Maestría en la lectura: 66 días seguidos.', need: { master: 'lectura' } },
+    { id: 'a-maestria', kind: 'aura', name: 'Corona constante', price: 0, text: 'Maestría en cualquier hábito: 66 días seguidos.', need: { master: 'todos' } },
+
     // ── Insignias ──
     { id: 'i-paso',    kind: 'badge', icon: '●', name: 'Primer paso',      price: 0,   text: 'Marcaste tu primera acción.', need: { done: 1 } },
     { id: 'i-dia',     kind: 'badge', icon: '◉', name: 'Día completo',     price: 0,   text: 'Las cinco en un mismo día.', need: { perfect: 1 } },
@@ -69,7 +77,53 @@
     { id: 'i-fe',      kind: 'badge', icon: '✚', name: 'Fe constante',     price: 400, text: 'Volver cada día a lo esencial.' }
   ];
 
-  F.KIND_LABEL = { frame: 'Marcos', banner: 'Banners', badge: 'Insignias' };
+  F.KIND_LABEL = { frame: 'Marcos', aura: 'Maestrías', banner: 'Banners', badge: 'Insignias' };
+
+  // ── Maestrías ─────────────────────────────────────────────
+  /** Días seguidos en un mismo hábito para ganar su maestría (una de las metas de racha). */
+  F.MASTERY_DAYS = 66;
+
+  /**
+   * Tipos de hábito con maestría propia. El tipo se reconoce por el nombre que tenía el hábito
+   * durante la racha (no por el hueco), así que funciona con los hábitos de cualquier persona y
+   * con «Cambiar por otro hábito»: si en el hueco de «Orar» ahora hay «Leer», la racha de leer
+   * cuenta para la lectura. Cualquier hábito cuenta además para la maestría general («todos»).
+   */
+  F.MASTERY_TYPES = [
+    { type: 'fe',      label: 'orando',      re: /\b(or(ar|o|aci[oó]n|ando)|rez|dios|biblia|devocional|misa|fe\b)/ },
+    { type: 'agua',    label: 'con el agua', re: /(agua|hidrat)/ },
+    { type: 'cuerpo',  label: 'entrenando',  re: /(ejercicio|entren|gimnasio|gym|correr|caminar|pesas|deporte|flexiones|estirar|yoga|nadar|bici)/ },
+    { type: 'mente',   label: 'meditando',   re: /(medit|respir|mindful|calma|silencio)/ },
+    { type: 'lectura', label: 'leyendo',     re: /(leer|lectura|libro|p[aá]ginas)/ }
+  ];
+
+  F.masteryType = function (name) {
+    var n = (name || '').toLowerCase();
+    for (var i = 0; i < F.MASTERY_TYPES.length; i++) if (F.MASTERY_TYPES[i].re.test(n)) return F.MASTERY_TYPES[i].type;
+    return '';
+  };
+
+  /** Mejor racha por tipo de hábito: { fe: 70, agua: 12, todos: 70, … }. */
+  F.masteryRuns = function (state) {
+    var best = { todos: 0 }, dates = Object.keys(state.days).sort();
+    F.ACTIONS_DEF.forEach(function (def) {
+      var run = 0, prev = null;
+      function close() {
+        if (!run) return;
+        var t = F.masteryType(F.nameOn(state, def.id, prev));
+        if (t) best[t] = Math.max(best[t] || 0, run);
+        best.todos = Math.max(best.todos, run);
+      }
+      dates.forEach(function (key) {
+        if (!state.days[key][def.id]) return;
+        if (prev && F.addDays(prev, 1) === key && F.sameEpoch(state, def.id, prev, key)) run++;
+        else { close(); run = 1; }
+        prev = key;
+      });
+      close();
+    });
+    return best;
+  };
 
   F.item = function (id) {
     for (var i = 0; i < F.CATALOG.length; i++) if (F.CATALOG[i].id === id) return F.CATALOG[i];
@@ -78,7 +132,7 @@
 
   // ── Datos ─────────────────────────────────────────────────
   F.freshProfile = function () {
-    return { name: '', motto: '', photo: '', frame: '', banner: '', badges: [], at: 0 };
+    return { name: '', motto: '', photo: '', frame: '', aura: '', banner: '', badges: [], at: 0 };
   };
 
   /** Completa el perfil y las compras sin borrar nada (llamado desde normalize). */
@@ -135,7 +189,8 @@
       streak: best,
       done: F.totalCompletions(state),
       active: F.activeDays(state),
-      objectives: state.objectives.length
+      objectives: state.objectives.length,
+      master: F.masteryRuns(state)
     };
   };
 
@@ -153,6 +208,12 @@
   F.needStatus = function (it, stats) {
     if (!it.need) return { ok: true };
     var k = Object.keys(it.need)[0], want = it.need[k], have = stats[k] || 0;
+    if (k === 'master') {
+      var t = F.MASTERY_TYPES.filter(function (m) { return m.type === want; })[0];
+      have = stats.master[want] || 0;
+      return { ok: have >= F.MASTERY_DAYS, have: Math.min(have, F.MASTERY_DAYS), want: F.MASTERY_DAYS,
+        text: F.MASTERY_DAYS + ' días seguidos' + (t ? ' ' + t.label : '') };
+    }
     return { ok: have >= want, text: NEED_TEXT[k](want), have: Math.min(have, want), want: want };
   };
 
@@ -198,6 +259,7 @@
     function ok(id) { var it = F.item(id); return it && F.owns(state, it, stats) ? id : ''; }
     return {
       frame: ok(p.frame),
+      aura: ok(p.aura),
       banner: ok(p.banner),
       badges: p.badges.filter(function (id) { return ok(id); })
     };
