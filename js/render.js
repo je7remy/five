@@ -15,6 +15,7 @@
     var n = parseInt(hex.slice(1), 16);
     return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
   }
+  F.rgba = rgba;
 
   // ── Acciones ──────────────────────────────────────────────
   F.renderActions = function (state, ui) {
@@ -36,16 +37,30 @@
       else { goal = F.nextMark(streak); from = F.prevMark(streak); }
       progress = Math.max(0, Math.min(100, (streak - from) / (goal - from) * 100));
 
-      var label;
+      var style = ' style="--c:' + a.color + ';--c-soft:' + rgba(a.color, .10) + ';--c-line:' + rgba(a.color, .38) + ';--c-glow:' + rgba(a.color, .28) + '"';
+
+      // Modo edición: nombre y color de la acción, dentro de la misma tarjeta.
       if (editing) {
-        label = '<input class="name-input" id="nameInput" maxlength="40" value="' + esc(name) +
-          '" placeholder="' + (def.id === 'quinta' ? 'Nombre de la quinta acción' : 'Nombre del hobby') +
-          '" aria-label="Nombre de la acción">';
-      } else if (name) {
-        label = '<span class="name">' + esc(name) + '</span>';
-      } else {
-        label = '<span class="name empty">Quinta acción · sin definir</span>';
+        var swatches = F.PALETTE.map(function (c) {
+          var on = c.toLowerCase() === a.color.toLowerCase();
+          return '<button type="button" class="swatch' + (on ? ' on' : '') + '" data-color="' + c + '" style="--s:' + c + '"' +
+            ' aria-label="Color ' + c + '" aria-pressed="' + on + '"></button>';
+        }).join('');
+        return '<div class="action editing" data-id="' + def.id + '"' + style + '>' +
+          '<div class="editor">' +
+            '<input class="name-input" id="nameInput" maxlength="40" enterkeyhint="done" autocomplete="off" value="' + esc(name) +
+              '" placeholder="' + (def.id === 'quinta' ? 'Nombre de la quinta acción' : 'Nombre de la acción') +
+              '" aria-label="Nombre de la acción">' +
+            '<div class="swatches" role="group" aria-label="Color">' + swatches + '</div>' +
+            '<div class="editor-row"><span class="hint">El historial se conserva</span>' +
+              '<button type="button" class="done-btn" data-finish="1">Listo</button></div>' +
+          '</div>' +
+        '</div>';
       }
+
+      var label = name
+        ? '<span class="name">' + esc(name) + '</span>'
+        : '<span class="name empty">Quinta acción · sin definir</span>';
 
       var meta;
       if (pending && isToday) meta = 'Márcala y suma el día ' + (streak + 1);
@@ -61,15 +76,14 @@
         ? '<span class="streak" aria-label="' + streak + ' días seguidos"><b>' + streak + '</b><small>' + (streak === 1 ? 'día' : 'días') + '</small></span>'
         : '';
 
-      return '<div class="' + cls + '" data-id="' + def.id + '" role="button" tabindex="0" aria-pressed="' + done + '"' +
-        ' style="--c:' + a.color + ';--c-soft:' + rgba(a.color, .10) + ';--c-line:' + rgba(a.color, .38) + ';--c-glow:' + rgba(a.color, .28) + '">' +
+      return '<div class="' + cls + '" data-id="' + def.id + '" role="button" tabindex="0" aria-pressed="' + done + '"' + style + '>' +
           '<span class="check" aria-hidden="true"></span>' +
           '<span class="body"><span class="title">' + label + badge + '</span>' +
             '<span class="meta">' + meta + '</span>' +
             '<span class="track"><span class="fill" style="width:' + progress + '%"></span></span>' +
           '</span>' +
           count +
-          (def.editable && !editing ? '<button class="edit" data-edit="' + def.id + '" aria-label="Editar nombre">✎</button>' : '') +
+          '<button class="edit" data-edit="' + def.id + '" aria-label="Editar nombre y color">✎</button>' +
         '</div>';
     }).join('');
     $('actions').innerHTML = html;
@@ -88,7 +102,8 @@
 
     if (ui.editing) {
       var input = $('nameInput');
-      if (input) { input.focus(); input.select(); }
+      if (input && ui.focusName) { input.focus(); input.select(); }
+      ui.focusName = false;
     }
   };
 

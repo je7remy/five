@@ -1,11 +1,13 @@
 {
-  "name": "FIVE — Minimal Daily System",
-  "short_name": "FIVE",
+  "id": "./",
+  "name": "Constante",
+  "short_name": "Constante",
   "description": "Cinco acciones. Todos los días.",
   "lang": "es",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0b0c10",
   "theme_color": "#0b0c10",
   "icons": [

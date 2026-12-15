@@ -4,7 +4,7 @@
  * Estructura (versión 1):
  * {
  *   v: 1,
- *   actions: [{ id, color, names: [{ from: 'YYYY-MM-DD', name }] }],
+ *   actions: [{ id, color, colorAt?, names: [{ from: 'YYYY-MM-DD', name }] }],
  *   days: { 'YYYY-MM-DD': { <actionId>: true } },
  *   stamps: { 'YYYY-MM-DD': ms },   // última modificación de cada día
  *   milestones: [{ action, date, days, name }],
@@ -42,7 +42,7 @@
     s.actions = F.ACTIONS_DEF.map(function (def, i) {
       var found = s.actions.filter(function (a) { return a && a.id === def.id; })[0];
       if (!found || !Array.isArray(found.names) || !found.names.length) return base.actions[i];
-      if (!found.color) found.color = def.color;
+      if (!/^#[0-9a-f]{6}$/i.test(found.color || '')) found.color = def.color;
       return found;
     });
     if (typeof s.xp !== 'number') s.xp = 0;
