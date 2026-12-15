@@ -89,6 +89,26 @@
     '</div>';
   }
 
+  // ── Tiempo dedicado al objetivo actual ────────────────────
+  function timeButton(state, id, key, ui) {
+    var m = F.minutesOf(state, id, key), total = F.totalMinutes(state, id, key);
+    var isToday = key === F.todayKey();
+    var text = m ? '⏱ ' + F.formatMinutes(m, true) + (isToday ? ' hoy' : ' ese día') : '⏱ Anotar tiempo';
+    if (total) text += ' · total ' + F.formatMinutes(total, true);
+    return '<button type="button" class="time-btn" data-time="open" aria-expanded="' + (ui.timing === id) + '">' + text + '</button>';
+  }
+
+  function timePanel(state, id, key) {
+    var m = F.minutesOf(state, id, key);
+    return '<div class="time-panel" role="group" aria-label="Tiempo dedicado">' +
+      '<button type="button" data-time="-15" aria-label="Quitar 15 minutos"' + (m ? '' : ' disabled') + '>−15</button>' +
+      '<b aria-live="polite">' + (m ? F.formatMinutes(m) : '0 min') + '</b>' +
+      '<button type="button" data-time="15">+15</button>' +
+      '<button type="button" data-time="30">+30</button>' +
+      '<button type="button" data-time="60">+1 h</button>' +
+    '</div>';
+  }
+
   /** Solo en el objetivo actual: darlo por conseguido. */
   function achieveButton(isFocus, name) {
     if (!isFocus || !name) return '';
@@ -151,13 +171,14 @@
       var goalN = F.goalOf(state, def.id), multi = goalN > 1;
       var cnt = multi ? F.countOf(state, def.id, key) : 0;
       var meta;
-      if (multi && !done && key <= F.todayKey()) meta = 'Llevas ' + cnt + ' de ' + goalN + (isToday && !cnt ? ' · toca para sumar' : '');
+      if (multi && !isToday) meta = 'Ese día: ' + cnt + ' de ' + goalN;
+      else if (multi && !done) meta = 'Llevas ' + cnt + ' de ' + goalN + (isToday && !cnt ? ' · toca para sumar' : '');
       else if (pending && isToday) meta = 'Márcala y suma el día ' + (streak + 1);
       else if (streak === 0) meta = isToday ? 'Hoy empieza la racha' : 'Sin racha';
       else if (!formed) meta = 'Faltan ' + (F.MILESTONE_DAYS - streak) + ' para el hábito';
       else meta = 'Siguiente meta: ' + goal;
 
-      var cls = 'action' + (isFocus ? ' focus' : '') + (done ? ' done' : '') + (formed ? ' formed' : '') + (pending ? ' pending' : '') +
+      var cls = 'action' + (isFocus ? ' focus' : '') + (ui.timing === def.id ? ' timing' : '') + (done ? ' done' : '') + (formed ? ' formed' : '') + (pending ? ' pending' : '') +
         (ui.celebrate === def.id ? ' celebrate' : '');
 
       var badge = formed ? '<span class="badge" title="21 días seguidos alcanzados: meta simbólica">✦ Hábito</span>' : '';
@@ -179,9 +200,11 @@
             '<span class="title">' + label + badge + '</span>' +
             '<span class="meta">' + meta + '</span>' +
             '<span class="track"><span class="fill" style="width:' + progress + '%"></span></span>' +
+            (isFocus && name ? timeButton(state, def.id, key, ui) : '') +
           '</span>' +
           count + minus +
           '<button class="edit" data-edit="' + def.id + '" aria-label="Editar nombre y color">✎</button>' +
+          (isFocus && ui.timing === def.id ? timePanel(state, def.id, key) : '') +
         '</div>';
     }).join('');
     $('actions').innerHTML = html;

@@ -17,6 +17,7 @@
     profileEdit: false,
     focusProfile: false,
     confirmBuy: null,
+    timing: null,
     replacing: false,
     setup: false
   };
@@ -47,6 +48,7 @@
   function selectDate(key) {
     ui.selected = key;
     ui.editing = null;
+    ui.timing = null;
     var d = F.parseKey(key);
     ui.calYear = d.getFullYear();
     ui.calMonth = d.getMonth();
@@ -96,6 +98,22 @@
     } else {
       F.buzz(6);
     }
+  }
+
+  /** Tiempo dedicado al objetivo actual: abrir/cerrar el panel o sumar/restar minutos. */
+  function timeAction(what) {
+    var id = F.focusId(state), key = ui.selected;
+    if (what === 'open') { ui.timing = ui.timing === id ? null : id; return F.renderActions(state, ui); }
+    if (what === 'close') { ui.timing = null; return F.renderActions(state, ui); }
+    if (key > F.todayKey()) return;
+    var delta = +what, wasDone = F.isDone(state, id, key);
+    var levelBefore = F.levelInfo(state.xp).level, xpBefore = state.xp, earnedBefore = earnedIds();
+    F.addMinutes(state, id, key, delta);
+    var added = F.detectMilestones(state);
+    commit();
+    render();
+    if (!wasDone && F.isDone(state, id, key)) celebrate(id, key, added, levelBefore, state.xp - xpBefore, earnedBefore);
+    else F.buzz(8);
   }
 
   function tap(id) {
@@ -277,6 +295,9 @@
       if (e.target.closest('[data-finish]')) finishEdit(true);
       return;
     }
+    var tb = e.target.closest('[data-time]');
+    if (tb) { e.stopPropagation(); timeAction(tb.getAttribute('data-time')); return; }
+    if (e.target.closest('.time-panel')) return;
     var minus = e.target.closest('[data-minus]');
     if (minus) { e.stopPropagation(); addOne(minus.getAttribute('data-minus'), -1); return; }
     var card = e.target.closest('.action');

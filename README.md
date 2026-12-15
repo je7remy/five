@@ -107,6 +107,14 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 - «Cambiar de objetivo sin terminarlo» también existe: guarda el historial pero no cuenta como conseguido.
 - Para quien pasó por la bienvenida es el quinto. Para quien ya usaba la app es el del hobby (id `hobby`), que pasa a
   mostrarse en último lugar.
+- **Tiempo dedicado**: el botón **⏱** de la tarjeta abre −15 / +15 / +30 / +1 h para anotar cuánto trabajaste ese día
+  (también en días anteriores desde el calendario). Muestra el tiempo del día y el total del objetivo. Anotar tiempo
+  marca el día como hecho. Al pulsar «Lo conseguí», el total queda guardado con el objetivo en el perfil.
+- Las horas de aviso del objetivo se conservan al pasar al siguiente objetivo.
+
+| Tiempo dedicado |
+|---|
+| <img src="docs/capturas/tiempo-objetivo.png" width="260"> |
 
 | Objetivo actual | Lo conseguí | Objetivos en el perfil |
 |---|---|---|
@@ -135,6 +143,8 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 - El botón **−** de la tarjeta quita uno si tocaste de más.
 - Cualquier acción puede tener su meta: ✎ → «Veces al día» (de 1 a 20). Con 1 vuelve a ser un toque simple.
 - Cambiar la meta rige desde hoy; los días pasados conservan si se completaron o no.
+- Las veces de cada día se guardan y se sincronizan. Al elegir un día anterior en el calendario se ve cuántas fueron
+  («Ese día: 5 de 8») y se puede corregir.
 
 | Contador de agua |
 |---|
@@ -273,6 +283,7 @@ Notas:
   profile:   { name, motto, photo, frame, aura, banner, badges: [], at },
   purchases: { <idDecoración>: ms },         // compras con XP
   counts:    { 'YYYY-MM-DD': { <idAcción>: n } },  // veces hechas (acciones con meta > 1)
+  minutes:   { 'YYYY-MM-DD': { <idAcción>: n } },  // minutos dedicados (objetivo actual)
   goals:     { <idAcción>: { n, at } },             // meta diaria de veces
   reminders: { at, items: { <idAcción>: ['HH:MM'] } }, // horas de aviso
   setup:     ms,                             // cuándo se pasó por la bienvenida
