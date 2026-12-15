@@ -62,3 +62,19 @@ FIVE.XP_PER_MILESTONE = 100;
 FIVE.XP_PER_PERFECT_DAY = 25;
 /** Por cada objetivo (hobby o proyecto del hueco de foco) que se da por conseguido. */
 FIVE.XP_PER_OBJECTIVE = 200;
+
+// ── Racha amable, versión mínima (ajustables) ───────────────
+/**
+ * Racha que perdona: si fallas hasta GRACE_DAYS días seguidos y vuelves, la racha sigue
+ * (los días fallados no suman). Solo se perdona una vez cada GRACE_COOLDOWN días.
+ * GRACE_DAYS = 0 vuelve a la regla estricta: un día sin marcar corta la racha.
+ */
+FIVE.GRACE_DAYS = 1;
+FIVE.GRACE_COOLDOWN = 7;
+
+/**
+ * Versión mínima: marcar «lo mínimo» mantiene la racha y da menos XP que hacerlo completo.
+ * MINIMAL_FULL_DAY: ¿un día con alguna acción en su versión mínima cuenta como «día completo»?
+ */
+FIVE.XP_PER_MINIMAL = 4;
+FIVE.MINIMAL_FULL_DAY = false;

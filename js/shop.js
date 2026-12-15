@@ -105,7 +105,7 @@
 
   /** Mejor racha por tipo de hábito: { fe: 70, agua: 12, todos: 70, … }. */
   F.masteryRuns = function (state) {
-    var best = { todos: 0 }, dates = Object.keys(state.days).sort();
+    var best = { todos: 0 };
     F.ACTIONS_DEF.forEach(function (def) {
       var run = 0, prev = null;
       function close() {
@@ -114,10 +114,9 @@
         if (t) best[t] = Math.max(best[t] || 0, run);
         best.todos = Math.max(best.todos, run);
       }
-      dates.forEach(function (key) {
-        if (!state.days[key][def.id]) return;
-        if (prev && F.addDays(prev, 1) === key && F.sameEpoch(state, def.id, prev, key)) run++;
-        else { close(); run = 1; }
+      F.eachRun(state, def.id, function (key, r) {
+        if (r === 1) close();
+        run = r;
         prev = key;
       });
       close();

@@ -10,11 +10,56 @@
     return !!(day && day[actionId]);
   };
 
-  F.setDone = function (state, actionId, key, done) {
+  /**
+   * Marca o desmarca. Con `minimal`, queda hecha en su versión mínima (cuenta para la racha,
+   * da menos XP). Marcar sin `minimal` la deja completa; desmarcar borra ambas cosas.
+   */
+  F.setDone = function (state, actionId, key, done, minimal) {
     var day = state.days[key] || {};
     if (done) day[actionId] = true; else delete day[actionId];
     if (Object.keys(day).length) state.days[key] = day; else delete state.days[key];
+    var mins = state.minimal[key] || {};
+    if (done && minimal) mins[actionId] = true; else delete mins[actionId];
+    if (Object.keys(mins).length) state.minimal[key] = mins; else delete state.minimal[key];
     state.stamps[key] = Date.now();
+  };
+
+  // ── Versión mínima ───────────────────────────────────────
+  /** ¿Se hizo ese día solo en su versión mínima? (`days` manda: si no está hecha, no cuenta). */
+  F.isMinimal = function (state, actionId, key) {
+    return F.isDone(state, actionId, key) && !!(state.minimal[key] && state.minimal[key][actionId]);
+  };
+
+  /** Texto de la versión mínima del hábito («2 minutos», «5 flexiones»), o ''. */
+  F.miniOf = function (state, actionId) {
+    var m = state.minis[actionId];
+    return (m && m.text) || '';
+  };
+
+  /** ¿Se puede marcar «lo mínimo»? Solo hábitos de un toque con versión mínima escrita. */
+  F.canMinimal = function (state, actionId) {
+    return !!F.miniOf(state, actionId) && F.goalOf(state, actionId) === 1;
+  };
+
+  F.setMini = function (state, actionId, text) {
+    text = (text || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (text === F.miniOf(state, actionId)) return false;
+    state.minis[actionId] = { text: text, at: Date.now() };
+    return true;
+  };
+
+  /** Acciones hechas en versión mínima en todo el historial. */
+  F.minimalCount = function (state) {
+    var n = 0;
+    for (var k in state.minimal) for (var id in state.minimal[k]) if (F.isDone(state, id, k)) n++;
+    return n;
+  };
+
+  /** Día completo: las cinco hechas (y, según F.MINIMAL_FULL_DAY, ninguna solo en su mínimo). */
+  F.isPerfect = function (state, key) {
+    if (F.countDone(state, key) !== F.ACTIONS_DEF.length) return false;
+    if (F.MINIMAL_FULL_DAY) return true;
+    return !F.ACTIONS_DEF.some(function (d) { return F.isMinimal(state, d.id, key); });
   };
 
   // ── Acciones de varias veces al día (agua: vasos) ────────
@@ -135,7 +180,7 @@
   };
 
   /**
-   * Sustituye el hábito desde hoy: nombre nuevo, racha desde cero, meta de 1 vez y sin avisos.
+   * Sustituye el hábito desde hoy: nombre nuevo, racha desde cero, meta de 1 vez, sin versión mínima y sin avisos.
    * Si hoy ya estaba marcado el hábito anterior, esa marca de hoy se quita (el día empieza
    * limpio para el nuevo). Todo lo anterior a hoy queda intacto.
    */
@@ -156,6 +201,7 @@
       state.stamps[today] = now;
     }
     state.goals[actionId] = { n: 1, at: now };
+    if (F.miniOf(state, actionId)) state.minis[actionId] = { text: '', at: now }; // la versión mínima era del hábito anterior
     // El objetivo actual conserva sus horas de aviso: el siguiente objetivo también se trabaja a diario.
     if (actionId !== F.focusId(state)) F.setReminderTimes(state, actionId, []);
   };

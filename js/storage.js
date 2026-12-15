@@ -15,7 +15,9 @@
  *   minutes: { 'YYYY-MM-DD': { <actionId>: n } },  // tiempo dedicado ese día (objetivo actual)
  *   goals: { <actionId>: { n, at } },               // meta diaria (veces) de cada acción
  *   reminders: { at, items: { <actionId>: ['HH:MM', …] } },  // horas de aviso
- *   objectives: [{ action, name, from, to, days, minutes, at }]       // objetivos conseguidos (hueco de foco)
+ *   objectives: [{ action, name, from, to, days, minutes, at }],      // objetivos conseguidos (hueco de foco)
+ *   minimal: { 'YYYY-MM-DD': { <actionId>: true } },  // hecha solo en su versión mínima ese día
+ *   minis: { <actionId>: { text, at } }               // texto de la versión mínima de cada hábito
  * }
  *
  * `days` sigue siendo la fuente de verdad de lo completado (rachas, XP, calendario):
@@ -43,6 +45,8 @@
       minutes: {},
       goals: {},
       objectives: [],
+      minimal: {},
+      minis: {},
       reminders: { at: 0, items: {} }
     };
   }
@@ -68,6 +72,8 @@
     if (!isObj(s.minutes)) s.minutes = {};
     if (!isObj(s.goals)) s.goals = {};
     if (!Array.isArray(s.objectives)) s.objectives = [];
+    if (!isObj(s.minimal)) s.minimal = {};
+    if (!isObj(s.minis)) s.minis = {};
     if (!isObj(s.reminders) || !isObj(s.reminders.items)) s.reminders = { at: 0, items: {} };
     F.normalizeProfile(s);
     return s;

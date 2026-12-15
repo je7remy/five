@@ -28,6 +28,15 @@
       '</div></div>';
   }
 
+  /** Versión mínima: solo para hábitos de un toque. Se guarda al cerrar la edición. */
+  function miniEditor(state, id) {
+    if (F.goalOf(state, id) > 1) return '';
+    return '<div class="ed-sec col"><span class="ed-label">Versión mínima <small>para los días difíciles</small></span>' +
+      '<input class="name-input mini-input" id="miniInput" maxlength="40" enterkeyhint="done" autocomplete="off" value="' + esc(F.miniOf(state, id)) +
+        '" placeholder="Ej.: 2 minutos, 5 flexiones, una página" aria-label="Versión mínima del hábito">' +
+      '<span class="ed-note">Hacer lo mínimo mantiene la racha y da +' + F.XP_PER_MINIMAL + ' XP. Completo da +' + F.XP_PER_COMPLETION + '.</span></div>';
+  }
+
   var PUSH_TEXT = {
     'needs-login': 'Para recibir avisos, activa la copia en la nube (arriba).',
     denied: 'Las notificaciones están bloqueadas para esta app en los ajustes del teléfono.',
@@ -126,7 +135,9 @@
       var a = F.getAction(state, def.id);
       var done = F.isDone(state, def.id, key);
       var name = F.nameOn(state, def.id, key);
-      var streak = F.streakFor(state, def.id, key);
+      var info = F.streakInfo(state, def.id, key), streak = info.n;
+      var minimal = F.isMinimal(state, def.id, key);
+      var total = F.totalDays(state, def.id, key);
       var formed = F.isFormed(state, def.id, key);
       var editing = ui.editing === def.id;
       var isToday = key === F.todayKey();
@@ -155,6 +166,7 @@
               '" aria-label="Nombre de la acción">' +
             '<div class="swatches" role="group" aria-label="Color">' + swatches + '</div>' +
             goalEditor(state, def.id) +
+            miniEditor(state, def.id) +
             reminderEditor(state, def.id) +
             '<div class="editor-row"><span class="hint">Renombrar conserva la racha</span>' +
               '<button type="button" class="done-btn" data-finish="1">Listo</button></div>' +
@@ -173,12 +185,17 @@
       var meta;
       if (multi && !isToday) meta = 'Ese día: ' + cnt + ' de ' + goalN;
       else if (multi && !done) meta = 'Llevas ' + cnt + ' de ' + goalN + (isToday && !cnt ? ' · toca para sumar' : '');
+      else if (minimal) meta = 'Hiciste lo mínimo · toca para completarlo';
+      else if (pending && isToday && info.grace) meta = 'Ayer se quedó sin marcar: hazla hoy y la racha sigue';
       else if (pending && isToday) meta = 'Márcala y suma el día ' + (streak + 1);
+      else if (streak === 0 && total) meta = (isToday ? 'Empieza otra racha' : 'Sin racha') + ' · llevas ' + total + (total === 1 ? ' día' : ' días') + ' en total';
       else if (streak === 0) meta = isToday ? 'Hoy empieza la racha' : 'Sin racha';
       else if (!formed) meta = 'Faltan ' + (F.MILESTONE_DAYS - streak) + ' para el hábito';
       else meta = 'Siguiente meta: ' + goal;
+      // Si hubo cortes, el total recuerda que el progreso no se ha perdido.
+      if (streak > 0 && total > streak && !minimal && !(multi && !done)) meta += ' · ' + total + ' en total';
 
-      var cls = 'action' + (isFocus ? ' focus' : '') + (ui.timing === def.id ? ' timing' : '') + (done ? ' done' : '') + (formed ? ' formed' : '') + (pending ? ' pending' : '') +
+      var cls = 'action' + (isFocus ? ' focus' : '') + (ui.timing === def.id ? ' timing' : '') + (done ? ' done' : '') + (formed ? ' formed' : '') + (pending ? ' pending' : '') + (minimal ? ' minimal' : '') +
         (ui.celebrate === def.id ? ' celebrate' : '');
 
       var badge = formed ? '<span class="badge" title="21 días seguidos alcanzados: meta simbólica">✦ Hábito</span>' : '';
@@ -200,6 +217,8 @@
             '<span class="title">' + label + badge + '</span>' +
             '<span class="meta">' + meta + '</span>' +
             '<span class="track"><span class="fill" style="width:' + progress + '%"></span></span>' +
+            (!done && !multi && key <= F.todayKey() && F.canMinimal(state, def.id)
+              ? '<button type="button" class="mini-btn" data-mini="' + def.id + '">o lo mínimo: ' + esc(F.miniOf(state, def.id)) + '</button>' : '') +
             (isFocus && name ? timeButton(state, def.id, key, ui) : '') +
           '</span>' +
           count + minus +
@@ -214,12 +233,12 @@
     $('daySub').textContent = key === today ? F.longDate(key) : 'Día anterior · puedes corregirlo';
     $('backToday').hidden = key === today;
 
-    var n = F.countDone(state, key), total = F.ACTIONS_DEF.length;
-    $('dayCount').className = 'day-count' + (n === total ? ' full' : '');
+    var n = F.countDone(state, key), total = F.ACTIONS_DEF.length, perfect = F.isPerfect(state, key);
+    $('dayCount').className = 'day-count' + (perfect ? ' full' : '');
     $('dayCount').innerHTML = F.slotOrder(state).map(function (id) {
       var a = F.getAction(state, id);
-      return '<i class="' + (F.isDone(state, id, key) ? 'on' : '') + '" style="--c:' + a.color + '"></i>';
-    }).join('') + '<span>' + (n === total ? 'Día completo' : n + ' / ' + total) + '</span>';
+      return '<i class="' + (F.isDone(state, id, key) ? 'on' : '') + (F.isMinimal(state, id, key) ? ' min' : '') + '" style="--c:' + a.color + '"></i>';
+    }).join('') + '<span>' + (perfect ? 'Día completo' : n === total ? '5 / 5 · con mínimos' : n + ' / ' + total) + '</span>';
 
     if (ui.editing) {
       var input = $('nameInput');
@@ -276,21 +295,24 @@
     var habits = F.ACTIONS_DEF.map(function (def) {
       var best = F.bestStreak(state, def.id, true);
       var now = F.streakFor(state, def.id, F.todayKey());
+      var all = F.totalDays(state, def.id, F.todayKey());
       var a = F.getAction(state, def.id);
       var name = F.nameOn(state, def.id, F.todayKey()) || 'Sin definir';
       return '<li style="--c:' + a.color + '"><span class="hb-name">' + esc(name) +
         (F.isFormed(state, def.id, F.todayKey()) ? ' <span class="hb-star">✦</span>' : '') + '</span>' +
-        '<span class="hb-num">' + now + ' <small>· mejor ' + best + '</small></span></li>';
+        '<span class="hb-num">' + now + ' <small>· mejor ' + best + ' · total ' + all + '</small></span></li>';
     }).join('');
     panel.innerHTML =
       '<p class="lv-big">Nivel ' + info.level + '</p>' +
       '<p class="xp-line">' + state.xp + ' XP en total · faltan ' + (info.need - info.into) + ' para el nivel ' + (info.level + 1) + '</p>' +
       '<p class="xp-line">' + total + ' acciones · ' + perfect + (perfect === 1 ? ' día completo' : ' días completos') + ' · ' +
         state.milestones.length + (state.milestones.length === 1 ? ' hito' : ' hitos') + '</p>' +
-      '<p class="sec">Rachas (actual · mejor)</p><ul class="hb">' + habits + '</ul>' +
+      '<p class="sec">Rachas (actual · mejor · días en total)</p><ul class="hb">' + habits + '</ul>' +
       '<p class="sec">Hábitos formados</p><ul class="ml">' + list + '</ul>' +
       '<p class="fine">+' + F.XP_PER_COMPLETION + ' por acción · +' + F.XP_PER_PERFECT_DAY + ' por día completo · +' +
-        F.XP_PER_MILESTONE + ' por cada ' + F.MILESTONE_DAYS + ' días seguidos. Los 21 días son una meta simbólica.</p>';
+        F.XP_PER_MILESTONE + ' por cada ' + F.MILESTONE_DAYS + ' días seguidos · +' + F.XP_PER_MINIMAL + ' por hacer lo mínimo. ' +
+        (F.GRACE_DAYS ? 'Si un día se te pasa y vuelves al siguiente, la racha sigue (una vez cada ' + F.GRACE_COOLDOWN + ' días). ' : '') +
+        'Los 21 días son una meta simbólica.</p>';
   };
 
   // ── Nube ──────────────────────────────────────────────────
