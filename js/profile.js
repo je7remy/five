@@ -17,12 +17,14 @@
   }
 
   /** Avatar con su marco. `frame` permite dibujar otro marco (vista previa en la tienda). */
-  F.avatarHtml = function (state, frame, cls) {
+  F.avatarHtml = function (state, frame, cls, aura) {
     var p = state.profile;
     var inner = p.photo
       ? '<img src="' + p.photo + '" alt="">'
       : (initial(state) || '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4 21c1-4.5 4.2-6.5 8-6.5s7 2 8 6.5"/></svg>');
-    return '<span class="av' + (frame ? ' fr ' + frame : '') + (cls ? ' ' + cls : '') + '"><span class="av-in">' + inner + '</span></span>';
+    var halo = aura ? '<span class="aura ' + aura + '" aria-hidden="true"></span>' : '';
+    return '<span class="av' + (frame ? ' fr ' + frame : '') + (aura ? ' has-aura' : '') + (cls ? ' ' + cls : '') + '">' + halo +
+      '<span class="av-in">' + inner + '</span></span>';
   };
 
   F.bannerHtml = function (state, banner, cls) {
@@ -41,7 +43,7 @@
   /** Avatar pequeño del encabezado. */
   F.renderMe = function (state) {
     var eq = F.visibleEquip(state);
-    $('meBtn').innerHTML = F.avatarHtml(state, eq.frame, 'av-sm');
+    $('meBtn').innerHTML = F.avatarHtml(state, eq.frame, 'av-sm', eq.aura);
   };
 
   // ── Vista de perfil ───────────────────────────────────────
@@ -62,7 +64,7 @@
       '<section class="card">' +
         F.bannerHtml(state, eq.banner) +
         '<div class="card-body">' +
-          F.avatarHtml(state, eq.frame, 'av-lg') +
+          F.avatarHtml(state, eq.frame, 'av-lg', eq.aura) +
           '<div class="card-id">' +
             '<p class="pf-name' + (p.name ? '' : ' empty') + '">' + esc(p.name || 'Tu nombre') + '</p>' +
             '<p class="pf-motto">' + esc(p.motto || F.DEFAULT_MOTTO) + '</p>' +
@@ -91,7 +93,7 @@
         '</section>';
     }
 
-    var shop = ['frame', 'banner', 'badge'].map(function (kind) {
+    var shop = ['aura', 'frame', 'banner', 'badge'].map(function (kind) {
       var items = F.CATALOG.filter(function (it) { return it.kind === kind; }).map(function (it) {
         return itemHtml(state, it, stats, bal, ui);
       }).join('');
@@ -160,6 +162,7 @@
 
     var preview;
     if (it.kind === 'frame') preview = '<div class="pv pv-frame">' + F.avatarHtml(state, it.id, 'av-pv') + '</div>';
+    else if (it.kind === 'aura') preview = '<div class="pv pv-frame pv-aura">' + F.avatarHtml(state, '', 'av-pv', it.id) + '</div>';
     else if (it.kind === 'banner') preview = '<div class="pv pv-banner">' + F.bannerHtml(state, it.id, 'bn-pv') + '</div>';
     else preview = '<div class="pv pv-badge">' + badgeHtml(it) + '</div>';
 
