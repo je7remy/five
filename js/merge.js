@@ -7,7 +7,7 @@
  * - Los hitos se unen (son permanentes).
  * - Los colores: gana el cambiado más tarde (`colorAt`); sin fecha, el local.
  * - El perfil: gana el editado más tarde; las compras se unen (ver shop.js).
- * - Las veces de cada día (`counts`) siguen al día ganador. Si la otra copia viene de una
+ * - Las veces (`counts`) y los minutos dedicados (`minutes`) de cada día siguen al día ganador. Si la otra copia viene de una
  *   versión antigua de la app (sin `counts`), se conservan las de esta.
  * - Metas y recordatorios: gana el cambiado más tarde (`at`).
  * - Si solo una de las dos copias tiene historial (p. ej. alguien pasó por la bienvenida en un
@@ -26,27 +26,33 @@
     return Object.keys(byFrom).sort().map(function (k) { return byFrom[k]; });
   }
 
-  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'goals', 'reminders', 'setup', 'objectives'];
+  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   F.mergeStates = function (local, remote) {
-    var localHasCounts = !!(local && local.counts), remoteHasCounts = !!(remote && remote.counts);
+    // Datos por día que acompañan a `days` (veces de agua, minutos dedicados). Una copia de una
+    // versión que aún no conocía el campo no lo trae: entonces se conserva el de la otra copia.
+    var PER_DAY = ['counts', 'minutes'];
+    var has = { local: {}, remote: {} };
+    PER_DAY.forEach(function (f) { has.local[f] = !!(local && local[f]); has.remote[f] = !!(remote && remote[f]); });
     var extra = {};
     [remote, local].forEach(function (s) { // lo local gana si ambos traen el mismo campo desconocido
       for (var k in s || {}) if (KNOWN.indexOf(k) === -1) extra[k] = clone(s[k]);
     });
     local = F.normalize(clone(local));
     remote = F.normalize(clone(remote));
-    var out = { v: 1, objectives: [], actions: [], days: {}, stamps: {}, milestones: [], xp: 0, counts: {}, goals: {}, reminders: null };
+    var out = { v: 1, objectives: [], actions: [], days: {}, stamps: {}, milestones: [], xp: 0, counts: {}, minutes: {}, goals: {}, reminders: null };
     for (var x in extra) out[x] = extra[x];
 
-    /** Veces del día `k` según la copia ganadora (o la otra, si la ganadora es de una versión sin `counts`). */
-    function takeCounts(k, src) {
-      var c = src.counts[k];
-      if (src === remote && !remoteHasCounts) c = local.counts[k];
-      if (src === local && !localHasCounts) c = remote.counts[k];
-      if (c) out.counts[k] = clone(c);
+    /** Datos por día de `k` según la copia ganadora (o la otra, si la ganadora es de una versión sin ese campo). */
+    function takePerDay(k, src) {
+      PER_DAY.forEach(function (f) {
+        var c = src[f][k];
+        if (src === remote && !has.remote[f]) c = local[f][k];
+        if (src === local && !has.local[f]) c = remote[f][k];
+        if (c) out[f][k] = clone(c);
+      });
     }
 
     var dates = {};
@@ -61,15 +67,17 @@
         [local.days[k], remote.days[k]].forEach(function (d) { for (var id in d || {}) day[id] = true; });
         if (Object.keys(day).length) out.days[k] = day;
         if (ls) out.stamps[k] = ls;
-        var cnt = {};
-        [local.counts[k], remote.counts[k]].forEach(function (c) { for (var id in c || {}) cnt[id] = Math.max(cnt[id] || 0, c[id]); });
-        if (Object.keys(cnt).length) out.counts[k] = cnt;
+        PER_DAY.forEach(function (f) {
+          var cnt = {};
+          [local[f][k], remote[f][k]].forEach(function (c) { for (var id in c || {}) cnt[id] = Math.max(cnt[id] || 0, c[id]); });
+          if (Object.keys(cnt).length) out[f][k] = cnt;
+        });
         return;
       }
       src = ls > rs ? local : remote;
       if (src.days[k]) out.days[k] = clone(src.days[k]);
       out.stamps[k] = Math.max(ls, rs);
-      takeCounts(k, src);
+      takePerDay(k, src);
     });
 
     out.actions = local.actions.map(function (a) {

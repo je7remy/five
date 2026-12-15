@@ -128,15 +128,17 @@
     var current = F.nameOn(state, id, today);
     var since = F.epochOf(state, id, today);
     var days = Object.keys(state.days).filter(function (k) { return k >= since && state.days[k][id]; }).length;
+    var mins = F.totalMinutes(state, id, today);
     var now = current
       ? '<li class="ob-now" style="--c:' + a.color + '"><span class="ob-name">' + esc(current) + '</span>' +
           '<span class="ob-meta">En curso · ' + days + (days === 1 ? ' día dedicado' : ' días dedicados') +
+          (mins ? ' · ' + F.formatMinutes(mins) : '') +
           (since ? ' desde el ' + F.longDate(since) : '') + '</span></li>'
       : '';
     var done = state.objectives.slice().reverse().map(function (o) {
       return '<li><span class="ob-name">✦ ' + esc(o.name || 'Objetivo') + '</span>' +
         '<span class="ob-meta">' + F.longDate(o.from) + ' → ' + F.longDate(o.to) + ' · ' + o.days + (o.days === 1 ? ' día' : ' días') +
-        ' · +' + F.XP_PER_OBJECTIVE + ' XP</span></li>';
+        (o.minutes ? ' · ' + F.formatMinutes(o.minutes) : '') + ' · +' + F.XP_PER_OBJECTIVE + ' XP</span></li>';
     }).join('');
     if (!now && !done) return '';
     return '<section class="objs"><h4>Objetivos <small>' + state.objectives.length +

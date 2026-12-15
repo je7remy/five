@@ -150,8 +150,52 @@
       if (!Object.keys(state.counts[today]).length) delete state.counts[today];
       state.stamps[today] = now;
     }
+    if (state.minutes[today] && state.minutes[today][actionId]) {
+      delete state.minutes[today][actionId];
+      if (!Object.keys(state.minutes[today]).length) delete state.minutes[today];
+      state.stamps[today] = now;
+    }
     state.goals[actionId] = { n: 1, at: now };
-    F.setReminderTimes(state, actionId, []);
+    // El objetivo actual conserva sus horas de aviso: el siguiente objetivo también se trabaja a diario.
+    if (actionId !== F.focusId(state)) F.setReminderTimes(state, actionId, []);
+  };
+
+  // ── Tiempo dedicado (objetivo actual) ────────────────────
+  F.MAX_MINUTES = 24 * 60;
+
+  F.minutesOf = function (state, actionId, key) {
+    return (state.minutes[key] && state.minutes[key][actionId]) || 0;
+  };
+
+  /**
+   * Suma (o resta) minutos a un día. Anotar tiempo marca el día como hecho (si trabajaste en
+   * ello, cuenta); quitar tiempo no lo desmarca, eso se hace tocando la tarjeta.
+   */
+  F.addMinutes = function (state, actionId, key, delta) {
+    var n = Math.max(0, Math.min(F.MAX_MINUTES, F.minutesOf(state, actionId, key) + delta));
+    var day = state.minutes[key] || {};
+    if (n) day[actionId] = n; else delete day[actionId];
+    if (Object.keys(day).length) state.minutes[key] = day; else delete state.minutes[key];
+    if (n && delta > 0 && !F.isDone(state, actionId, key)) F.setDone(state, actionId, key, true);
+    state.stamps[key] = Date.now();
+    return n;
+  };
+
+  /** Minutos dedicados al hábito u objetivo que ocupa el hueco en esa fecha (desde que empezó). */
+  F.totalMinutes = function (state, actionId, key) {
+    var start = F.epochOf(state, actionId, key), sum = 0;
+    for (var k in state.minutes) {
+      if (k >= start && k <= key && state.minutes[k][actionId]) sum += state.minutes[k][actionId];
+    }
+    return sum;
+  };
+
+  /** «1 h 15 min», «45 min», «3 h». Con `short`: «1h 15m», «45 min», «3h». */
+  F.formatMinutes = function (m, short) {
+    var h = Math.floor(m / 60), r = m % 60;
+    if (!h) return r + ' min';
+    if (short) return h + 'h' + (r ? ' ' + r + 'm' : '');
+    return h + ' h' + (r ? ' ' + r + ' min' : '');
   };
 
   // ── Objetivo actual (hueco de foco) ──────────────────────
@@ -185,6 +229,7 @@
       from: start || worked[0] || today,
       to: today,
       days: worked.length,
+      minutes: F.totalMinutes(state, actionId, today),
       at: Date.now()
     };
     state.objectives.push(rec);
