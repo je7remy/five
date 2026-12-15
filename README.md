@@ -23,6 +23,7 @@ Antes se llamaba FIVE: los datos guardados y el enlace no cambiaron.
 - [Perfil y tienda de decoraciones](#perfil-y-tienda-de-decoraciones)
 - [Agua y acciones de varias veces al día](#agua-y-acciones-de-varias-veces-al-día)
 - [Avisos (notificaciones)](#avisos-notificaciones)
+- [Maestrías](#maestrías)
 - [Copia en la nube (Supabase)](#copia-en-la-nube-supabase)
 - [Uso e instalación](#uso-e-instalación)
 - [Datos y reglas](#datos-y-reglas)
@@ -187,6 +188,28 @@ reduce a 192×192 antes de guardarse, para que sincronice rápido.
 |---|
 | <img src="docs/capturas/perfil-escritorio-perfil.png" width="640"> |
 
+## Maestrías
+
+Un adorno especial que va **sobre tu foto** cuando llevas **66 días seguidos** en un mismo hábito. No se compran: se ganan,
+y se ponen o se quitan desde el perfil (uno a la vez).
+
+| Maestría | Hábito | Adorno |
+|---|---|---|
+| Alas y aureola | orar, rezar, leer la Biblia… | aureola dorada, alas y resplandor |
+| Manantial | beber agua | ondas que giran y gotas |
+| Fuerza viva | ejercicio, correr, caminar, gimnasio, yoga… | llamas y un rayo |
+| Loto | meditar, respirar | loto y anillos de calma |
+| Páginas | leer, libros | libro abierto y destellos |
+| Corona constante | cualquier hábito | corona y rayos de luz |
+
+El tipo se reconoce por el **nombre** que tenía el hábito durante la racha (no por el hueco), así que funciona con los
+hábitos de cualquier persona y con «Cambiar por otro hábito». Todas las insignias, marcos y banners anteriores (incluidos
+Fe constante, Cuerpo fuerte y Mente en calma) se mantienen.
+
+| Maestría puesta | En la tienda |
+|---|---|
+| <img src="docs/capturas/maestria-perfil.png" width="230"> | <img src="docs/capturas/maestrias.png" width="230"> |
+
 ## Copia en la nube (Supabase)
 
 Es opcional: sin configurar, la app funciona igual, pero solo en ese dispositivo. La app publicada ya está conectada.
@@ -242,7 +265,7 @@ Notas:
   stamps:    { 'YYYY-MM-DD': ms },           // última modificación de cada día (para fusionar)
   milestones:[{ action, date, days, name }], // hitos de 21 días, permanentes
   xp:        number,                         // derivada del historial
-  profile:   { name, motto, photo, frame, banner, badges: [], at },
+  profile:   { name, motto, photo, frame, aura, banner, badges: [], at },
   purchases: { <idDecoración>: ms },         // compras con XP
   counts:    { 'YYYY-MM-DD': { <idAcción>: n } },  // veces hechas (acciones con meta > 1)
   goals:     { <idAcción>: { n, at } },             // meta diaria de veces
