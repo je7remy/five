@@ -18,6 +18,7 @@ Antes se llamaba FIVE: los datos guardados y el enlace no cambiaron.
 - [Rachas, hábito a los 21 días y metas](#rachas-hábito-a-los-21-días-y-metas)
 - [Experiencia (XP) y niveles](#experiencia-xp-y-niveles)
 - [Bienvenida: cada persona elige sus cinco](#bienvenida-cada-persona-elige-sus-cinco)
+- [Objetivo actual](#objetivo-actual)
 - [Personalizar las cinco acciones](#personalizar-las-cinco-acciones)
 - [Perfil y tienda de decoraciones](#perfil-y-tienda-de-decoraciones)
 - [Agua y acciones de varias veces al día](#agua-y-acciones-de-varias-veces-al-día)
@@ -94,6 +95,21 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 | Bienvenida |
 |---|
 | <img src="docs/capturas/bienvenida.png" width="260"> |
+
+## Objetivo actual
+
+- De los cinco, uno es el **objetivo actual**: el hobby o proyecto en el que te enfocas ahora. Va siempre el último,
+  destacado, y se marca cada día como los demás (racha incluida).
+- Cuando lo consigues, en su ✎ pulsas **«✦ Lo conseguí»** y escribes el siguiente. El terminado se guarda en el perfil
+  (nombre, desde, hasta y días dedicados), suma **+200 XP** y cuenta para los logros «Objetivo logrado», «Tres objetivos»
+  y «Diez objetivos». El nuevo empieza hoy con la racha en cero.
+- «Cambiar de objetivo sin terminarlo» también existe: guarda el historial pero no cuenta como conseguido.
+- Para quien pasó por la bienvenida es el quinto. Para quien ya usaba la app es el del hobby (id `hobby`), que pasa a
+  mostrarse en último lugar.
+
+| Objetivo actual | Lo conseguí | Objetivos en el perfil |
+|---|---|---|
+| <img src="docs/capturas/objetivo-inicio.png" width="230"> | <img src="docs/capturas/objetivo-lo-consegui.png" width="230"> | <img src="docs/capturas/objetivo-perfil.png" width="230"> |
 
 ## Personalizar las cinco acciones
 
@@ -231,7 +247,8 @@ Notas:
   counts:    { 'YYYY-MM-DD': { <idAcción>: n } },  // veces hechas (acciones con meta > 1)
   goals:     { <idAcción>: { n, at } },             // meta diaria de veces
   reminders: { at, items: { <idAcción>: ['HH:MM'] } }, // horas de aviso
-  setup:     ms                              // cuándo se pasó por la bienvenida
+  setup:     ms,                             // cuándo se pasó por la bienvenida
+  objectives:[{ action, name, from, to, days, at }] // objetivos conseguidos (suman XP)
 }
 ```
 

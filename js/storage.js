@@ -13,7 +13,8 @@
  *   purchases: { <idDecoración>: ms },                                 // compras con XP
  *   counts: { 'YYYY-MM-DD': { <actionId>: n } },   // veces hechas ese día (acciones con meta > 1)
  *   goals: { <actionId>: { n, at } },               // meta diaria (veces) de cada acción
- *   reminders: { at, items: { <actionId>: ['HH:MM', …] } }   // horas de aviso
+ *   reminders: { at, items: { <actionId>: ['HH:MM', …] } },  // horas de aviso
+ *   objectives: [{ action, name, from, to, days, at }]       // objetivos conseguidos (hueco de foco)
  * }
  *
  * `days` sigue siendo la fuente de verdad de lo completado (rachas, XP, calendario):
@@ -39,6 +40,7 @@
       xp: 0,
       counts: {},
       goals: {},
+      objectives: [],
       reminders: { at: 0, items: {} }
     };
   }
@@ -62,6 +64,7 @@
     if (typeof s.xp !== 'number') s.xp = 0;
     if (!isObj(s.counts)) s.counts = {};
     if (!isObj(s.goals)) s.goals = {};
+    if (!Array.isArray(s.objectives)) s.objectives = [];
     if (!isObj(s.reminders) || !isObj(s.reminders.items)) s.reminders = { at: 0, items: {} };
     F.normalizeProfile(s);
     return s;

@@ -63,25 +63,46 @@
   F.suggestionChips = suggestionChips;
 
   /** Cambiar por otro hábito: distinto de renombrar, la racha empieza de cero. */
-  function replaceEditor(ui, current) {
+  function replaceEditor(ui, current, isFocus) {
     if (!ui.replacing) {
-      return '<div class="ed-sec col replace"><button type="button" class="link" data-replace="open">Cambiar por otro hábito</button></div>';
+      return '<div class="ed-sec col replace"><button type="button" class="link" data-replace="open">' +
+        (isFocus ? 'Cambiar de objetivo sin terminarlo' : 'Cambiar por otro hábito') + '</button></div>';
+    }
+    if (ui.replacing === 'achieve') {
+      return '<div class="ed-sec col replace open achieve">' +
+        '<span class="ed-label">✦ ¡Lo conseguiste!</span>' +
+        '<p class="ed-note">«' + esc(current || 'Tu objetivo') + '» se guarda en tu perfil como objetivo logrado, con sus fechas y los días que le dedicaste. ' +
+          'Suma +' + F.XP_PER_OBJECTIVE + ' XP. ¿Cuál es tu siguiente objetivo?</p>' +
+        '<input class="name-input" id="replaceInput" maxlength="40" enterkeyhint="done" autocomplete="off" placeholder="Tu siguiente objetivo o hobby" aria-label="Siguiente objetivo">' +
+        '<div class="editor-row"><button type="button" class="link" data-replace="cancel">Cancelar</button>' +
+          '<button type="button" class="done-btn" data-replace="go">Guardar y empezar</button></div>' +
+      '</div>';
     }
     return '<div class="ed-sec col replace open">' +
-      '<span class="ed-label">Nuevo hábito</span>' +
-      '<p class="ed-note">' + (current ? '«' + esc(current) + '» se queda en tu historial con sus días e hitos. ' : '') +
+      '<span class="ed-label">' + (isFocus ? 'Otro objetivo' : 'Nuevo hábito') + '</span>' +
+      '<p class="ed-note">' + (current ? '«' + esc(current) + '» se queda en tu historial con sus días e hitos' + (isFocus ? ', pero no cuenta como conseguido' : '') + '. ' : '') +
         'El nuevo empieza hoy con la racha en cero. La XP ganada no se pierde.</p>' +
-      '<input class="name-input" id="replaceInput" maxlength="40" enterkeyhint="done" autocomplete="off" placeholder="¿Qué hábito quieres empezar?" aria-label="Nombre del nuevo hábito">' +
-      '<div class="chips">' + suggestionChips([current]) + '</div>' +
+      '<input class="name-input" id="replaceInput" maxlength="40" enterkeyhint="done" autocomplete="off" placeholder="' + (isFocus ? 'Tu nuevo objetivo o hobby' : '¿Qué hábito quieres empezar?') + '" aria-label="Nombre del nuevo hábito">' +
+      (isFocus ? '' : '<div class="chips">' + suggestionChips([current]) + '</div>') +
       '<div class="editor-row"><button type="button" class="link" data-replace="cancel">Cancelar</button>' +
         '<button type="button" class="done-btn" data-replace="go">Empezar de cero</button></div>' +
     '</div>';
   }
 
+  /** Solo en el objetivo actual: darlo por conseguido. */
+  function achieveButton(isFocus, name) {
+    if (!isFocus || !name) return '';
+    return '<div class="ed-sec col achieve-sec"><span class="ed-label">Objetivo actual</span>' +
+      '<button type="button" class="achieve-btn" data-replace="achieve">✦ Lo conseguí</button>' +
+      '<span class="ed-note">Cuando lo termines, ciérralo aquí y elige el siguiente. Se guarda en tu perfil.</span></div>';
+  }
+
   // ── Acciones ──────────────────────────────────────────────
   F.renderActions = function (state, ui) {
     var key = ui.selected;
-    var html = F.ACTIONS_DEF.map(function (def) {
+    var focusId = F.focusId(state);
+    var html = F.slotOrder(state).map(function (id) {
+      var def = { id: id }, isFocus = id === focusId;
       var a = F.getAction(state, def.id);
       var done = F.isDone(state, def.id, key);
       var name = F.nameOn(state, def.id, key);
@@ -108,7 +129,7 @@
             ' aria-label="Color ' + c + '" aria-pressed="' + on + '"></button>';
         }).join('');
         return '<div class="action editing" data-id="' + def.id + '"' + style + '>' +
-          '<div class="editor">' + (ui.replacing ? replaceEditor(ui, name) :
+          '<div class="editor">' + (ui.replacing ? replaceEditor(ui, name, isFocus) :
             '<input class="name-input" id="nameInput" maxlength="40" enterkeyhint="done" autocomplete="off" value="' + esc(name) +
               '" placeholder="Nombre del hábito' +
               '" aria-label="Nombre de la acción">' +
@@ -117,14 +138,15 @@
             reminderEditor(state, def.id) +
             '<div class="editor-row"><span class="hint">Renombrar conserva la racha</span>' +
               '<button type="button" class="done-btn" data-finish="1">Listo</button></div>' +
-            replaceEditor(ui, name)) +
+            achieveButton(isFocus, name) +
+            replaceEditor(ui, name, isFocus)) +
           '</div>' +
         '</div>';
       }
 
       var label = name
         ? '<span class="name">' + esc(name) + '</span>'
-        : '<span class="name empty">Sin definir</span>';
+        : '<span class="name empty">' + (isFocus ? 'Tu objetivo o hobby actual' : 'Sin definir') + '</span>';
 
       var goalN = F.goalOf(state, def.id), multi = goalN > 1;
       var cnt = multi ? F.countOf(state, def.id, key) : 0;
@@ -135,7 +157,7 @@
       else if (!formed) meta = 'Faltan ' + (F.MILESTONE_DAYS - streak) + ' para el hábito';
       else meta = 'Siguiente meta: ' + goal;
 
-      var cls = 'action' + (done ? ' done' : '') + (formed ? ' formed' : '') + (pending ? ' pending' : '') +
+      var cls = 'action' + (isFocus ? ' focus' : '') + (done ? ' done' : '') + (formed ? ' formed' : '') + (pending ? ' pending' : '') +
         (ui.celebrate === def.id ? ' celebrate' : '');
 
       var badge = formed ? '<span class="badge" title="21 días seguidos alcanzados: meta simbólica">✦ Hábito</span>' : '';
@@ -153,7 +175,8 @@
 
       return '<div class="' + cls + (multi ? ' multi' : '') + '" data-id="' + def.id + '" role="button" tabindex="0" aria-pressed="' + done + '"' + aria + style + '>' +
           check +
-          '<span class="body"><span class="title">' + label + badge + '</span>' +
+          '<span class="body">' + (isFocus ? '<span class="focus-tag">Objetivo actual</span>' : '') +
+            '<span class="title">' + label + badge + '</span>' +
             '<span class="meta">' + meta + '</span>' +
             '<span class="track"><span class="fill" style="width:' + progress + '%"></span></span>' +
           '</span>' +
@@ -170,9 +193,9 @@
 
     var n = F.countDone(state, key), total = F.ACTIONS_DEF.length;
     $('dayCount').className = 'day-count' + (n === total ? ' full' : '');
-    $('dayCount').innerHTML = F.ACTIONS_DEF.map(function (def) {
-      var a = F.getAction(state, def.id);
-      return '<i class="' + (F.isDone(state, def.id, key) ? 'on' : '') + '" style="--c:' + a.color + '"></i>';
+    $('dayCount').innerHTML = F.slotOrder(state).map(function (id) {
+      var a = F.getAction(state, id);
+      return '<i class="' + (F.isDone(state, id, key) ? 'on' : '') + '" style="--c:' + a.color + '"></i>';
     }).join('') + '<span>' + (n === total ? 'Día completo' : n + ' / ' + total) + '</span>';
 
     if (ui.editing) {

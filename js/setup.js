@@ -54,12 +54,14 @@
     var values = ui.setupValues || F.ACTIONS_DEF.map(function () { return ''; });
     var used = values.map(function (v) { return v.trim(); });
     var filled = used.filter(Boolean).length;
+    var focus = 'quinta'; // tras la bienvenida, el objetivo actual es el quinto (F.focusId)
     var rows = F.ACTIONS_DEF.map(function (def, i) {
-      var a = F.getAction(state, def.id);
-      return '<label class="su-row" style="--c:' + a.color + ';--c-line:' + F.rgba(a.color, .38) + '">' +
+      var a = F.getAction(state, def.id), isFocus = def.id === focus;
+      return (isFocus ? '<p class="su-label su-focus">Tu objetivo o hobby actual <small>en lo que te enfocas ahora; cuando lo consigas, lo cierras y eliges el siguiente</small></p>' : '') +
+        '<label class="su-row" style="--c:' + a.color + ';--c-line:' + F.rgba(a.color, .38) + '">' +
         '<span class="su-dot">' + (i + 1) + '</span>' +
         '<input class="name-input" id="setup' + i + '" data-slot="' + i + '" maxlength="40" autocomplete="off" enterkeyhint="next"' +
-          ' placeholder="Hábito ' + (i + 1) + '" value="' + esc(values[i] || '') + '" aria-label="Hábito ' + (i + 1) + '">' +
+          ' placeholder="' + (isFocus ? 'Ej.: terminar mi app, aprender guitarra' : 'Hábito ' + (i + 1)) + '" value="' + esc(values[i] || '') + '" aria-label="Hábito ' + (i + 1) + '">' +
       '</label>';
     }).join('');
     var chips = F.SUGGESTIONS.filter(function (sg) { return used.indexOf(sg.name) === -1; }).map(function (sg) {
@@ -69,8 +71,8 @@
     $('setupIn').innerHTML =
       '<div class="su-head">' +
         '<p class="su-kicker">Constante</p>' +
-        '<h2 class="su-title">Elige tus cinco hábitos</h2>' +
-        '<p class="su-sub">Cinco cosas que quieras hacer cada día. Cada una lleva su racha, sus hitos y su experiencia.</p>' +
+        '<h2 class="su-title">Elige tus cinco</h2>' +
+        '<p class="su-sub">Cuatro hábitos para cada día y un objetivo en el que enfocarte. Cada uno lleva su racha, sus hitos y su experiencia.</p>' +
       '</div>' +
       '<div class="su-rows">' + rows + '</div>' +
       '<p class="su-label">Ideas <small>toca una para usarla y cámbiala si quieres</small></p>' +

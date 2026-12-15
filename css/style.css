@@ -566,7 +566,7 @@ body.sheet-open { overflow: hidden; }
 .bal { font-family: var(--mono); font-size: 1rem; font-weight: 700; color: #f7d774; white-space: nowrap; }
 .bal small { font-size: .6rem; font-weight: 500; color: var(--muted); letter-spacing: .04em; }
 .shop-note { color: var(--muted2); font-size: .74rem; margin-top: 4px; }
-.shop h4 { margin: 20px 0 8px; font-family: var(--mono); font-size: .64rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.shop h4, .objs h4 { margin: 20px 0 8px; font-family: var(--mono); font-size: .64rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .shop h4 small { letter-spacing: .04em; text-transform: none; color: var(--muted2); font-weight: 400; }
 .items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .it {
@@ -643,3 +643,39 @@ body.setup-open { overflow: hidden; }
 .replace > .link { align-self: flex-start; color: var(--muted); font-size: .82rem; }
 .replace.open { gap: 8px; border-top: 0; padding-top: 0; }
 .replace .chips { max-height: 128px; overflow-y: auto; }
+
+/* ── Objetivo actual (hueco de foco) ── */
+.action.focus {
+  margin-top: 10px; border-width: 1.5px;
+  box-shadow: 0 0 0 1px var(--c-line), 0 10px 30px -12px var(--c-glow);
+}
+.focus-tag {
+  display: block; margin-bottom: 3px; font-family: var(--mono); font-size: .6rem; font-weight: 700;
+  letter-spacing: .18em; text-transform: uppercase; color: var(--c);
+}
+.action.done .focus-tag { color: rgba(11, 12, 16, .7); }
+.achieve-sec { gap: 6px; }
+.achieve-btn {
+  min-height: 46px; border-radius: 12px; font-weight: 750; font-size: .98rem; color: var(--ink);
+  background: linear-gradient(135deg, #f7d774, var(--c));
+}
+.achieve-btn:active { transform: scale(.97); }
+.replace.achieve .ed-label { color: var(--c); font-size: 1rem; }
+.su-focus { margin-top: 8px; }
+.su-focus small { display: block; margin: 2px 0 0; }
+
+/* Perfil: objetivos */
+.objs { margin-top: 18px; }
+.objs h4 small { font-weight: 400; color: var(--muted); font-size: .72rem; margin-left: 6px; letter-spacing: 0; text-transform: none; }
+.ob-list { list-style: none; display: grid; gap: 8px; margin-top: 10px; }
+.ob-list li {
+  display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.ob-list li.ob-now { border-color: var(--c); }
+.ob-name { font-weight: 650; }
+.ob-meta { font-family: var(--mono); font-size: .7rem; color: var(--muted); }
+.ob-empty { color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.i-meta1 { --bc: #f7d774; }
+.i-meta3 { --bc: linear-gradient(135deg, #f7d774, #f2994a); }
+.i-meta10 { --bc: linear-gradient(135deg, #f7d774, #ec6a5c, #9a88f2); }
