@@ -193,14 +193,19 @@ reduce a 192×192 antes de guardarse, para que sincronice rápido.
 Un adorno especial que va **sobre tu foto** cuando llevas **66 días seguidos** en un mismo hábito. No se compran: se ganan,
 y se ponen o se quitan desde el perfil (uno a la vez).
 
+Son **animados** (SVG propio y CSS, no GIF: nítidos a cualquier tamaño, fondo transparente y ligeros): alas que aletean
+y aureola que flota, corrientes de agua que giran, llamas vivas con un rayo que estalla, ondas de calma que se expanden,
+un libro que pasa sus páginas y una corona con rayos y gemas en órbita. Solo se animan `transform` y `opacity`, y con
+«reducir movimiento» se quedan quietos. [Vídeo](docs/capturas/maestrias-animadas.mp4).
+
 | Maestría | Hábito | Adorno |
 |---|---|---|
-| Alas y aureola | orar, rezar, leer la Biblia… | aureola dorada, alas y resplandor |
-| Manantial | beber agua | ondas que giran y gotas |
-| Fuerza viva | ejercicio, correr, caminar, gimnasio, yoga… | llamas y un rayo |
-| Loto | meditar, respirar | loto y anillos de calma |
-| Páginas | leer, libros | libro abierto y destellos |
-| Corona constante | cualquier hábito | corona y rayos de luz |
+| Alas y aureola | orar, rezar, leer la Biblia… | alas que aletean, aureola que flota, haces de luz y destellos |
+| Manantial | beber agua | corrientes que giran en sentidos opuestos, gota y burbujas |
+| Fuerza viva | ejercicio, correr, caminar, gimnasio, yoga… | llamas vivas, rayo que estalla, anillo de energía y chispas |
+| Loto | meditar, respirar | loto que respira, ondas que se expanden, luces flotantes |
+| Páginas | leer, libros | libro con una página que pasa sola, anillo y destellos |
+| Corona constante | cualquier hábito | corona brillante, dos capas de rayos y gemas en órbita |
 
 El tipo se reconoce por el **nombre** que tenía el hábito durante la racha (no por el hueco), así que funciona con los
 hábitos de cualquier persona y con «Cambiar por otro hábito». Todas las insignias, marcos y banners anteriores (incluidos
