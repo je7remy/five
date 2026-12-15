@@ -1,83 +1,211 @@
 # Constante
 
-Cinco acciones. Todos los días. (Antes se llamaba FIVE; los datos y el enlace no cambian.)
+**Cinco acciones. Todos los días. Un paso más para estar mejor que ayer.**
+
+Constante es una aplicación web mínima para cumplir cinco acciones diarias y ver cómo la constancia se acumula.
+Antes se llamaba FIVE: los datos guardados y el enlace no cambiaron.
+
+👉 Abrir la app: **https://je7remy.github.io/five/**
+
+<p align="center">
+  <img src="docs/capturas/inicio.png" width="260" alt="Pantalla principal en el móvil">
+  <img src="docs/capturas/perfil-movil-perfil.png" width="260" alt="Perfil con banner, marco e insignias">
+</p>
+
+## Índice
+
+- [La pantalla principal](#la-pantalla-principal)
+- [Rachas, hábito a los 21 días y metas](#rachas-hábito-a-los-21-días-y-metas)
+- [Experiencia (XP) y niveles](#experiencia-xp-y-niveles)
+- [Personalizar las cinco acciones](#personalizar-las-cinco-acciones)
+- [Perfil y tienda de decoraciones](#perfil-y-tienda-de-decoraciones)
+- [Copia en la nube (Supabase)](#copia-en-la-nube-supabase)
+- [Uso e instalación](#uso-e-instalación)
+- [Datos y reglas](#datos-y-reglas)
+- [Estructura del código](#estructura-del-código)
+
+## La pantalla principal
 
 Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arriba a la derecha.
-Toca una acción para marcarla; vuelve a tocar para desmarcarla. Todo se guarda solo.
 
-## Uso
+- **Toca una acción** para marcarla: cambia a una tonalidad llena de su color al momento. Vuelve a tocarla para desmarcarla.
+  No hay ventanas de confirmación y todo se guarda solo.
+- Las acciones iniciales son **Orar a Dios**, **Beber agua**, **Hacer ejercicio**, **Trabajar en el hobby actual**
+  y una **quinta acción** sin nombre, que defines tú.
+- Junto a «Hoy», cinco puntos de colores muestran cuántas llevas en el día.
+- **El calendario** pinta cada día según cuántas acciones se cumplieron (más claro = más completas; blanco = las cinco).
+  Toca un día pasado para verlo o corregirlo. «Volver a hoy» te devuelve. Los días futuros no se pueden marcar.
+- Bajo el nombre de la app están tu **avatar** (abre el perfil), tu **nivel** (abre el resumen) y el estado de la **nube**.
 
-- Abre `index.html` en el navegador (funciona sin servidor).
-- Para instalarla como app (PWA) y usarla sin conexión, sírvela por HTTPS, por ejemplo con GitHub Pages
-  (Settings → Pages → Branch `main` / root).
-- El ✎ de cada acción permite cambiar su nombre y su color. El nombre rige desde hoy:
-  los días anteriores conservan el nombre que tenían. El color se aplica a toda la acción.
+| Al marcar | Día completo | Escritorio |
+|---|---|---|
+| <img src="docs/capturas/inicio.png" width="230"> | <img src="docs/capturas/dia-completo.png" width="230"> | <img src="docs/capturas/escritorio.png" width="420"> |
 
-## Reglas
+## Rachas, hábito a los 21 días y metas
 
-- Cada acción lleva su propia racha. Un día sin marcar la interrumpe; el día de hoy no la rompe hasta que termina.
-- Al llegar a 21 días seguidos se registra un hito permanente (objetivo simbólico, no una garantía científica).
-  La racha sigue contando después.
-- XP = 10 por acción completada + 25 por día completo (las cinco) + 100 por hito. Se recalcula desde el historial, así nunca se duplica.
-- Niveles: se derivan de la XP (100 XP para el nivel 2, y cada nivel pide 50 más que el anterior). No se guardan aparte.
-- Cada tarjeta muestra la racha actual; con 21 días aparece «✦ Hábito» (meta simbólica) y la barra pasa a la siguiente meta
-  (30, 50, 66, 100, 150, 200, 365…). Al marcar hay un +XP flotante, y destellos al completar el día, al llegar a una meta o al subir de nivel.
-- Los días pasados se pueden corregir desde el calendario. Los días futuros no.
-- Los datos se guardan primero en `localStorage` del dispositivo (clave `five.v1`), y la app funciona sin conexión.
-  Si configuras la nube, cada cambio se copia también en Supabase.
+- Cada acción lleva **su propia racha** de días seguidos, en grande a la derecha de la tarjeta.
+- Un día sin marcar la interrumpe. **Hoy no la rompe** hasta que termina: mientras no la marques, la tarjeta dice
+  «Márcala y suma el día N».
+- La barra de cada tarjeta avanza hacia los **21 días**. Al llegar se registra un **hito permanente** (no se borra aunque
+  después desmarques) y la acción muestra **«✦ Hábito»**, con borde y halo.
+- Los 21 días son una **meta simbólica y motivadora**, no una garantía científica de que el hábito quede formado.
+  La racha sigue contando después y la barra pasa a la siguiente meta: 30, 50, 66, 100, 150, 200, 365…
+- Al alcanzar una meta (3, 7, 14, 21, 30…) aparece un mensaje breve de reconocimiento con destellos.
 
-## Perfil y tienda
+| Hito de 21 días |
+|---|
+| <img src="docs/capturas/hito-21.png" width="260"> |
 
-- El avatar junto al nivel abre tu perfil: banner, foto (o inicial), nombre, lema e insignias, con tu nivel, XP total,
-  hábitos formados y mejor racha. «Editar» cambia foto, nombre y lema. La foto se reduce a 192×192 antes de guardarse.
-- La tienda vende marcos de avatar, banners e insignias con XP. **Gastar no baja el nivel ni la XP total**:
-  el saldo es XP total − precio de lo comprado, y se deriva de `purchases`, así que no se duplica ni se pierde.
-  Si al desmarcar días la XP queda por debajo de lo gastado, el saldo se queda en 0 y lo comprado se conserva.
-- Comprar pide dos toques (el botón cambia a «Confirmar»), sin ventanas emergentes. Lo comprado se pone al momento.
-- Algunas decoraciones son logros: no se compran, se ganan (primer hábito de 21 días, 30 días completos, rachas…).
-- Todas las decoraciones son propias, en CSS y SVG (`js/shop.js` tiene el catálogo y los precios).
+## Experiencia (XP) y niveles
+
+| Qué | XP |
+|---|---|
+| Cada acción completada | +10 |
+| Día completo (las cinco el mismo día) | +25 |
+| Cada hito de 21 días seguidos | +100 |
+
+- La XP **se recalcula siempre desde el historial**: recargar no la duplica y desmarcar un error la devuelve.
+- **Niveles**: el nivel 2 pide 100 XP y cada nivel siguiente pide 50 más que el anterior (100, 150, 200, 250…).
+- Al marcar aparece un **+XP flotante**. Al completar el día hay una ola de brillo sobre las cinco, y al subir de nivel,
+  una animación en el nivel. En móviles compatibles hay una vibración corta.
+- Toca el **nivel** para ver el resumen: XP total, lo que falta para el siguiente nivel, acciones, días completos,
+  la racha actual y la mejor de cada acción, y los hábitos formados con su fecha.
+
+| Resumen del nivel |
+|---|
+| <img src="docs/capturas/panel-nivel.png" width="260"> |
+
+## Personalizar las cinco acciones
+
+- El **✎** de cada tarjeta abre la edición dentro de la misma tarjeta: **nombre** y **color** (paleta de 10 colores).
+- El nombre nuevo rige **desde hoy**: los días anteriores conservan el nombre que tenían. El historial nunca se pierde
+  porque cada acción tiene un identificador fijo.
+- El color se aplica a toda la acción al momento.
+- Toca «Listo», pulsa Intro o toca fuera de la tarjeta para guardar.
+- En el móvil, la app respeta la muesca y la barra de inicio, los botones miden al menos 40 px y los campos no hacen zoom al escribir.
+
+| Editar nombre y color |
+|---|
+| <img src="docs/capturas/editar.png" width="260"> |
+
+## Perfil y tienda de decoraciones
+
+Toca tu **avatar**, junto al nivel, para abrir tu perfil. Se abre en una vista aparte: las cinco acciones siguen siendo la pantalla principal.
+
+**El perfil** muestra banner, foto (o tu inicial), nombre, lema, hasta 3 insignias y tus números: nivel, XP total,
+hábitos formados y mejor racha. Con **Editar** cambias la foto, el nombre y el lema. La foto se recorta en cuadrado y se
+reduce a 192×192 antes de guardarse, para que sincronice rápido.
+
+**La tienda** vende decoraciones con XP. Todas son diseño propio, en CSS y SVG:
+
+| Tipo | Se compran | Se ganan (logros) |
+|---|---|---|
+| Marcos del avatar | Brote 150 · Amanecer 300 · Marea 450 · Pulso 650 · Aurora 1200 · Sol interior 2500 (pide nivel 10) | Laurel (primer hábito de 21 días) · Cinco de cinco (30 días completos) |
+| Banners | Calma 100 · Bosque 300 · Cumbre 500 · Océano 700 · Alba 1000 · Noche serena 1800 | Jardín (3 hábitos formados, con los colores de tus acciones) |
+| Insignias (hasta 3 a la vez) | Mejor que ayer 300 · Mente en calma 400 · Cuerpo fuerte 400 · Fe constante 400 | Primer paso · Día completo · Siete días · Hábito formado · Cien días |
+
+- **Gastar no baja tu nivel ni tu XP total.** Lo que baja es el **saldo para gastar**: XP total menos el precio de lo comprado.
+  Cada acción que marcas suma al saldo.
+- Si al desmarcar días la XP queda por debajo de lo gastado, el saldo se queda en 0 y **lo comprado se conserva**.
+- Para comprar hay que tocar dos veces: la primera vez el botón cambia a «Confirmar». Lo comprado se pone al momento.
+- Toca **Usar** o **En uso** para poner o quitar una decoración.
+- Los logros se desbloquean solos al cumplir su requisito, y un aviso te lo dice al marcar.
+
+| Perfil | Tras comprar | Marcos | Banners |
+|---|---|---|---|
+| <img src="docs/capturas/perfil-movil-perfil.png" width="200"> | <img src="docs/capturas/perfil-movil-compra.png" width="200"> | <img src="docs/capturas/perfil-movil-marcos.png" width="200"> | <img src="docs/capturas/perfil-movil-banners.png" width="200"> |
+
+| Perfil en escritorio |
+|---|
+| <img src="docs/capturas/perfil-escritorio-perfil.png" width="640"> |
 
 ## Copia en la nube (Supabase)
 
-Opcional. Sin configurar, la app funciona igual, pero solo en ese dispositivo.
+Es opcional: sin configurar, la app funciona igual, pero solo en ese dispositivo. La app publicada ya está conectada.
+
+- Todo se guarda **primero en el dispositivo** y la app funciona sin conexión. Tras cada cambio se hace
+  «traer → fusionar → subir», así que varios dispositivos acaban con los mismos datos.
+- **Entrar**: toca «Sin copia en la nube» bajo el nivel, escribe tu correo y abre el enlace que te llega
+  **en el mismo dispositivo**. No hay contraseñas.
+- El indicador muestra el estado: guardado en la nube, sincronizando, sin conexión o error.
+- **Fusión sin pérdidas**: cada día gana su versión modificada más tarde; los nombres se conservan por fecha; los hitos
+  nunca se borran; el perfil editado más tarde gana; las compras se unen (nunca se pierde una).
+- Cerrar sesión no borra nada del dispositivo.
+
+| Entrar a la nube |
+|---|
+| <img src="docs/capturas/nube.png" width="260"> |
+
+### Configurar tu propio proyecto de Supabase
 
 1. Crea un proyecto gratuito en supabase.com.
-2. **SQL Editor → New query**: pega `supabase/schema.sql` y pulsa **Run**. Esto crea la tabla y la protege para que cada usuario solo vea lo suyo.
-3. **Authentication → URL Configuration**: en *Site URL* (y en *Redirect URLs*) pon la dirección donde abres la app.
-4. (Recomendado para el móvil instalado) **Authentication → Emails**: en las plantillas *Magic link* y *Confirm signup* añade
-   `{{ .Token }}`, para recibir un código de 6 dígitos además del enlace.
-5. **Project Settings → API**: copia la *Project URL* y la clave pública (*publishable* o *anon*) en `js/config.js`.
+2. **SQL Editor → New query**: pega `supabase/schema.sql` y pulsa **Run**. Esto crea la tabla `five_state`, la protege
+   para que cada usuario solo vea lo suyo (RLS) y da los permisos de la API.
+3. **Authentication → URL Configuration**: en *Site URL* y en *Redirect URLs* pon la dirección donde abres la app
+   (por ejemplo `https://je7remy.github.io/five/` y `https://je7remy.github.io/five/**`).
+4. **Project Settings → API**: copia la *Project URL* y la clave pública (*publishable* o *anon*) en `js/config.js`.
    Nunca pongas ahí la clave secreta (*service_role* / *secret*).
-6. En la app, toca «Sin copia en la nube» bajo la XP, escribe tu correo y abre el enlace que te llega (en el mismo dispositivo).
 
-Cómo se fusionan los datos entre dispositivos: cada día gana su versión más reciente; los nombres se conservan
-por fecha; los hitos nunca se borran. Cerrar sesión no borra nada del dispositivo.
+Notas:
+- En el plan gratuito sin SMTP propio no se pueden editar las plantillas de correo, así que el correo trae solo un enlace, no un código.
+- Supabase puede pausar un proyecto gratuito tras unos días sin actividad. Los datos se conservan y se reactiva desde el panel.
+  Con uso diario no debería ocurrir. Conviene comprobar las condiciones actuales del plan gratuito en supabase.com, porque pueden cambiar.
 
-Nota: en el plan gratuito, Supabase puede pausar un proyecto tras 7 días sin actividad. Los datos se conservan y se reactiva
-desde el panel. Con uso diario no debería ocurrir.
+## Uso e instalación
 
-Al publicar cambios en los archivos, sube el número de `CACHE` en `sw.js` para que la app instalada se actualice.
+- **En línea**: abre https://je7remy.github.io/five/. GitHub Pages publica automáticamente la rama `main`.
+- **Como app (PWA)**: desde el navegador del móvil, «Añadir a pantalla de inicio». Funciona sin conexión.
+- **En local**: abre `index.html` en el navegador (funciona sin servidor, aunque la PWA necesita HTTPS).
+- Al publicar cambios en los archivos, sube el número de `CACHE` en `sw.js` para que la app instalada se actualice.
+  Si en el móvil sigues viendo la versión anterior, cierra la app y vuelve a abrirla.
 
-## Estructura
+## Datos y reglas
+
+- Cada día empieza con las cinco acciones pendientes y cada fecha conserva su propio registro.
+- Las rachas se calculan por acción; omitir un día la interrumpe. Los días pasados se pueden corregir desde el calendario.
+- Se usa la fecha local del dispositivo. Si la app sigue abierta a medianoche, pasa sola al día nuevo.
+- Los datos viven en `localStorage`, clave **`five.v1`** (no cambiar: ahí está todo el historial):
+
+```
+{
+  v: 1,
+  actions:   [{ id, color, colorAt?, names: [{ from: 'YYYY-MM-DD', name, at? }] }],
+  days:      { 'YYYY-MM-DD': { <idAcción>: true } },
+  stamps:    { 'YYYY-MM-DD': ms },           // última modificación de cada día (para fusionar)
+  milestones:[{ action, date, days, name }], // hitos de 21 días, permanentes
+  xp:        number,                         // derivada del historial
+  profile:   { name, motto, photo, frame, banner, badges: [], at },
+  purchases: { <idDecoración>: ms }          // compras con XP
+}
+```
+
+- Ids fijos de las acciones: `orar`, `agua`, `ejercicio`, `hobby`, `quinta`.
+- Niveles, saldo y logros no se guardan: se calculan a partir de estos datos.
+- Si los datos guardados no se pueden leer, se apartan en otra clave en vez de borrarse.
+
+## Estructura del código
 
 ```
 index.html
-css/style.css
-js/definitions.js  definición de las cinco acciones y constantes
-js/dates.js        fechas locales del dispositivo
-js/storage.js      persistencia (localStorage)
-js/record.js       registro diario y nombres por fecha
-js/streaks.js      rachas e hitos de 21 días
-js/levels.js       niveles, metas de racha y «hábito formado» (derivados)
-js/xp.js           experiencia acumulada
-js/effects.js      celebraciones visuales (+XP, destellos, vibración)
-js/config.js       URL y clave pública de Supabase (opcional)
-js/merge.js        fusión de datos entre dispositivos
-js/cloud.js        acceso por correo y sincronización con Supabase
+css/style.css        estilos (incluye el arte SVG de marcos y banners)
+js/definitions.js    las cinco acciones, paleta y constantes de XP
+js/config.js         URL y clave pública de Supabase (opcional)
+js/dates.js          fechas locales del dispositivo
+js/storage.js        persistencia (localStorage)
+js/record.js         registro diario, nombres por fecha y colores
+js/streaks.js        rachas e hitos de 21 días
+js/levels.js         niveles, metas de racha y «hábito formado» (derivados)
+js/xp.js             experiencia acumulada
+js/shop.js           catálogo, saldo, compras, logros y datos del perfil
+js/effects.js        celebraciones visuales (+XP, destellos, vibración)
+js/merge.js          fusión de datos entre dispositivos
+js/cloud.js          acceso por correo y sincronización con Supabase
+js/render.js         interfaz: acciones, calendario, nivel y nube
+js/profile.js        interfaz: perfil y tienda
+js/app.js            arranque y eventos
 supabase/schema.sql  tabla y políticas de seguridad
-js/render.js       interfaz
-js/app.js          arranque y eventos
 manifest.json, sw.js, icons/   preparación PWA
+docs/capturas/       capturas de este README
 ```
 
-Sin dependencias externas (Supabase se usa con `fetch`, sin su librería).
+JavaScript sin dependencias externas ni módulos (funciona también abriendo el archivo). Supabase se usa con `fetch`, sin su librería.
