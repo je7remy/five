@@ -59,6 +59,9 @@
     { id: 'i-cinco',     kind: 'badge', icon: '✦5', name: 'Cinco hábitos',     price: 0, text: 'Cinco hábitos formados (21 días cada uno).', need: { formed: 5 } },
     { id: 'i-mil',       kind: 'badge', icon: 'M',  name: 'Mil acciones',      price: 0, text: 'Mil veces cumpliste lo que te propusiste.', need: { done: 1000 } },
     { id: 'i-nivel5',    kind: 'badge', icon: 'V',  name: 'Nivel 5',           price: 0, text: 'Llegaste al nivel 5.', need: { level: 5 } },
+    { id: 'i-meta1',     kind: 'badge', icon: '◎',  name: 'Objetivo logrado',  price: 0, text: 'Conseguiste tu primer objetivo.', need: { objectives: 1 } },
+    { id: 'i-meta3',     kind: 'badge', icon: '◎3', name: 'Tres objetivos',    price: 0, text: 'Tres objetivos conseguidos, uno tras otro.', need: { objectives: 3 } },
+    { id: 'i-meta10',    kind: 'badge', icon: '◎10', name: 'Diez objetivos',   price: 0, text: 'Diez objetivos conseguidos.', need: { objectives: 10 } },
     { id: 'i-nivel20',   kind: 'badge', icon: 'XX', name: 'Nivel 20',          price: 0, text: 'Llegaste al nivel 20.', need: { level: 20 } },
     { id: 'i-mejor',   kind: 'badge', icon: '↑', name: 'Mejor que ayer',   price: 300, text: 'La única comparación que vale.' },
     { id: 'i-mente',   kind: 'badge', icon: '◐', name: 'Mente en calma',   price: 400, text: 'Cuidar lo que piensas.' },
@@ -131,7 +134,8 @@
       perfect: F.perfectDays(state),
       streak: best,
       done: F.totalCompletions(state),
-      active: F.activeDays(state)
+      active: F.activeDays(state),
+      objectives: state.objectives.length
     };
   };
 
@@ -141,7 +145,8 @@
     perfect: function (n) { return n === 1 ? 'Completa un día' : n + ' días completos'; },
     streak: function (n) { return 'Racha de ' + n + ' días'; },
     done: function (n) { return n === 1 ? 'Marca una acción' : n + ' acciones'; },
-    active: function (n) { return n + ' días activos'; }
+    active: function (n) { return n + ' días activos'; },
+    objectives: function (n) { return n === 1 ? 'Consigue un objetivo' : n + ' objetivos'; }
   };
 
   /** ¿Se cumple el requisito? Devuelve { ok, text, have, want }. */

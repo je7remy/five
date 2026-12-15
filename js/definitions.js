@@ -60,3 +60,5 @@ FIVE.XP_PER_COMPLETION = 10;
 FIVE.XP_PER_MILESTONE = 100;
 /** Bono por completar las cinco acciones el mismo día. */
 FIVE.XP_PER_PERFECT_DAY = 25;
+/** Por cada objetivo (hobby o proyecto del hueco de foco) que se da por conseguido. */
+FIVE.XP_PER_OBJECTIVE = 200;

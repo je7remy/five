@@ -154,6 +154,44 @@
     F.setReminderTimes(state, actionId, []);
   };
 
+  // ── Objetivo actual (hueco de foco) ──────────────────────
+  /**
+   * Uno de los cinco huecos es el «objetivo actual»: el hobby o proyecto en el que la persona
+   * se enfoca hasta conseguirlo. Para quien pasó por la bienvenida es el quinto (`quinta`);
+   * para quien ya usaba la app antes, el del hobby (`hobby`). Siempre se muestra el último.
+   */
+  F.focusId = function (state) {
+    return state.focus || (state.setup ? 'quinta' : 'hobby');
+  };
+
+  /** Orden en pantalla: los cuatro hábitos y, al final, el objetivo actual. */
+  F.slotOrder = function (state) {
+    var focus = F.focusId(state);
+    return F.ACTIONS_DEF.map(function (d) { return d.id; }).filter(function (id) { return id !== focus; }).concat([focus]);
+  };
+
+  /**
+   * «Lo conseguí»: guarda el objetivo en `state.objectives` (nombre, desde, hasta, días dedicados)
+   * y empieza el siguiente desde hoy con F.replaceHabit. Devuelve el registro guardado.
+   */
+  F.achieveObjective = function (state, actionId, nextName) {
+    var today = F.todayKey(), start = F.epochOf(state, actionId, today);
+    var worked = Object.keys(state.days).filter(function (k) {
+      return k >= start && k <= today && state.days[k][actionId];
+    }).sort();
+    var rec = {
+      action: actionId,
+      name: F.nameOn(state, actionId, today),
+      from: start || worked[0] || today,
+      to: today,
+      days: worked.length,
+      at: Date.now()
+    };
+    state.objectives.push(rec);
+    F.replaceHabit(state, actionId, nextName);
+    return rec;
+  };
+
   /** Cambia el color de la acción (no afecta al historial). `colorAt` permite fusionar entre dispositivos. */
   F.setColor = function (state, actionId, color) {
     var a = F.getAction(state, actionId);

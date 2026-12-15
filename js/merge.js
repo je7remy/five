@@ -13,6 +13,7 @@
  * - Si solo una de las dos copias tiene historial (p. ej. alguien pasó por la bienvenida en un
  *   dispositivo nuevo antes de entrar en su cuenta), sus hábitos y metas mandan: así nadie
  *   sobrescribe sus hábitos de verdad con los de una bienvenida vacía.
+ * - Los objetivos conseguidos se unen (nunca se pierde uno).
  * - Campos que esta versión no conoce (de versiones futuras) se conservan, no se borran.
  */
 (function (F) {
@@ -25,7 +26,7 @@
     return Object.keys(byFrom).sort().map(function (k) { return byFrom[k]; });
   }
 
-  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'goals', 'reminders', 'setup'];
+  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'goals', 'reminders', 'setup', 'objectives'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -37,7 +38,7 @@
     });
     local = F.normalize(clone(local));
     remote = F.normalize(clone(remote));
-    var out = { v: 1, actions: [], days: {}, stamps: {}, milestones: [], xp: 0, counts: {}, goals: {}, reminders: null };
+    var out = { v: 1, objectives: [], actions: [], days: {}, stamps: {}, milestones: [], xp: 0, counts: {}, goals: {}, reminders: null };
     for (var x in extra) out[x] = extra[x];
 
     /** Veces del día `k` según la copia ganadora (o la otra, si la ganadora es de una versión sin `counts`). */
@@ -97,6 +98,13 @@
       out.actions = clone(withHistory.actions);
       out.goals = clone(withHistory.goals);
     }
+    var seenObj = {};
+    out.objectives = [];
+    local.objectives.concat(remote.objectives).forEach(function (o) {
+      var k = o.action + '|' + o.from + '|' + o.to;
+      if (!seenObj[k]) { seenObj[k] = true; out.objectives.push(clone(o)); }
+    });
+    out.objectives.sort(function (x, y) { return x.to < y.to ? -1 : x.to > y.to ? 1 : 0; });
     var setup = Math.max(local.setup || 0, remote.setup || 0);
     if (setup) out.setup = setup;
     out.reminders = clone((remote.reminders.at || 0) > (local.reminders.at || 0) ? remote.reminders : local.reminders);

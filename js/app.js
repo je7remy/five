@@ -169,8 +169,8 @@
   function replaceAction(what) {
     var id = ui.editing;
     if (!id) return;
-    if (what === 'open' || what === 'cancel') {
-      ui.replacing = what === 'open';
+    if (what === 'open' || what === 'achieve' || what === 'cancel') {
+      ui.replacing = what === 'cancel' ? false : what === 'achieve' ? 'achieve' : 'replace';
       rerenderEditing();
       var ri = document.getElementById('replaceInput');
       if (ri) ri.focus();
@@ -180,15 +180,34 @@
     var value = input ? input.value.trim().replace(/\s+/g, ' ') : '';
     if (!value) { if (input) input.focus(); return; }
     var old = F.nameOn(state, id, F.todayKey());
-    F.replaceHabit(state, id, value);
+    var achieving = ui.replacing === 'achieve';
+    var levelBefore = F.levelInfo(state.xp).level, earnedBefore = earnedIds();
+    var rec = achieving ? F.achieveObjective(state, id, value) : (F.replaceHabit(state, id, value), null);
     F.detectMilestones(state);
     commit();
     ui.replacing = false;
     render(); // sin conservar lo escrito: el nombre ya es el nuevo
     F.renderXp(state, ui);
-    F.replay(list.querySelector('.action.editing'), 'pop');
-    F.buzz([15, 50, 30]);
-    F.notify('Empiezas «' + value + '» hoy.' + (old ? ' «' + old + '» queda en tu historial.' : ''));
+    var card = list.querySelector('.action.editing');
+    F.replay(card, 'pop');
+    if (!achieving) {
+      F.buzz([15, 50, 30]);
+      F.notify('Empiezas «' + value + '» hoy.' + (old ? ' «' + old + '» queda en tu historial.' : ''));
+      return;
+    }
+    // Objetivo conseguido: la celebración más grande de la app.
+    F.burst(card, state.actions.map(function (a) { return a.color; }).concat(['#ffffff']), 48);
+    F.floatText(card, '+' + F.XP_PER_OBJECTIVE + ' XP', F.getAction(state, id).color);
+    F.buzz([20, 60, 20, 60, 60]);
+    var msgs = ['✦ Objetivo conseguido: «' + rec.name + '», ' + rec.days + (rec.days === 1 ? ' día' : ' días') + ' de trabajo. Ahora, «' + value + '».'];
+    var level = F.levelInfo(state.xp).level;
+    if (level > levelBefore) { F.replay(document.getElementById('xpToggle'), 'level-up'); msgs.unshift('Subes al nivel ' + level + '.'); }
+    var fresh = earnedIds().filter(function (x) { return earnedBefore.indexOf(x) === -1; });
+    if (fresh.length) {
+      msgs.push('Nuevo logro: ' + fresh.map(function (x) { return F.item(x).name; }).join(', '));
+      F.replay(document.getElementById('meBtn'), 'level-up');
+    }
+    F.notify(msgs.join(' · '));
   }
 
   /** Cambia el color al momento, sin redibujar la tarjeta (así no se pierde lo escrito). */
@@ -587,8 +606,9 @@
   function intro() {
     var el = document.getElementById('intro');
     if (!el) return;
+    var order = F.slotOrder(state);
     el.querySelectorAll('i').forEach(function (bar, i) {
-      var a = state.actions[i];
+      var a = F.getAction(state, order[i]);
       if (a) bar.style.setProperty('--c', a.color);
     });
     setTimeout(function () {

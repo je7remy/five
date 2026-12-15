@@ -105,7 +105,7 @@
         '<span class="sh-title">Perfil</span>' +
         '<button type="button" class="sh-btn" data-p="edit">' + (ui.profileEdit ? 'Cerrar' : 'Editar') + '</button>' +
       '</header>' +
-      card + edit +
+      card + edit + objectivesHtml(state) +
       '<section class="shop">' +
         '<div class="shop-head"><h3>Tienda</h3><span class="bal" id="balance">◆ ' + bal + ' <small>XP para gastar</small></span></div>' +
         '<p class="shop-note">Gastar no baja tu nivel ni tu XP total. Cada acción que marcas suma al saldo.</p>' +
@@ -115,6 +115,28 @@
     if (ui.profileEdit && ui.focusProfile) { var n = $('pfName'); if (n) n.focus(); }
     ui.focusProfile = false;
   };
+
+  /** Objetivo actual y objetivos conseguidos (los más recientes primero). */
+  function objectivesHtml(state) {
+    var today = F.todayKey(), id = F.focusId(state), a = F.getAction(state, id);
+    var current = F.nameOn(state, id, today);
+    var since = F.epochOf(state, id, today);
+    var days = Object.keys(state.days).filter(function (k) { return k >= since && state.days[k][id]; }).length;
+    var now = current
+      ? '<li class="ob-now" style="--c:' + a.color + '"><span class="ob-name">' + esc(current) + '</span>' +
+          '<span class="ob-meta">En curso · ' + days + (days === 1 ? ' día dedicado' : ' días dedicados') +
+          (since ? ' desde el ' + F.longDate(since) : '') + '</span></li>'
+      : '';
+    var done = state.objectives.slice().reverse().map(function (o) {
+      return '<li><span class="ob-name">✦ ' + esc(o.name || 'Objetivo') + '</span>' +
+        '<span class="ob-meta">' + F.longDate(o.from) + ' → ' + F.longDate(o.to) + ' · ' + o.days + (o.days === 1 ? ' día' : ' días') +
+        ' · +' + F.XP_PER_OBJECTIVE + ' XP</span></li>';
+    }).join('');
+    if (!now && !done) return '';
+    return '<section class="objs"><h4>Objetivos <small>' + state.objectives.length +
+      (state.objectives.length === 1 ? ' conseguido' : ' conseguidos') + '</small></h4>' +
+      '<ul class="ob-list">' + now + (done || '<li class="ob-empty">Cuando consigas tu objetivo actual, ciérralo con ✎ → «Lo conseguí» y aparecerá aquí.</li>') + '</ul></section>';
+  }
 
   function itemHtml(state, it, stats, bal, ui) {
     var owned = F.owns(state, it, stats);
