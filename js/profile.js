@@ -1,0 +1,150 @@
+/**
+ * profile.js — Dibujo del perfil (avatar, banner, insignias) y de la tienda.
+ * No modifica el estado; los eventos están en app.js.
+ */
+(function (F) {
+  function $(id) { return document.getElementById(id); }
+
+  function esc(t) {
+    return String(t).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function initial(state) {
+    var n = (state.profile.name || '').trim();
+    return n ? esc(n.charAt(0).toUpperCase()) : '';
+  }
+
+  /** Avatar con su marco. `frame` permite dibujar otro marco (vista previa en la tienda). */
+  F.avatarHtml = function (state, frame, cls) {
+    var p = state.profile;
+    var inner = p.photo
+      ? '<img src="' + p.photo + '" alt="">'
+      : (initial(state) || '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4 21c1-4.5 4.2-6.5 8-6.5s7 2 8 6.5"/></svg>');
+    return '<span class="av' + (frame ? ' fr ' + frame : '') + (cls ? ' ' + cls : '') + '"><span class="av-in">' + inner + '</span></span>';
+  };
+
+  F.bannerHtml = function (state, banner, cls) {
+    var style = '';
+    if (banner === 'b-jardin') {
+      // Colinas con los colores de tus cinco acciones.
+      style = ' style="' + state.actions.map(function (a, i) { return '--a' + (i + 1) + ':' + a.color; }).join(';') + '"';
+    }
+    return '<div class="banner' + (banner ? ' ' + banner : '') + (cls ? ' ' + cls : '') + '"' + style + '></div>';
+  };
+
+  function badgeHtml(it) {
+    return '<span class="bdg ' + it.id + '" title="' + esc(it.text) + '"><i>' + esc(it.icon) + '</i>' + esc(it.name) + '</span>';
+  }
+
+  /** Avatar pequeño del encabezado. */
+  F.renderMe = function (state) {
+    var eq = F.visibleEquip(state);
+    $('meBtn').innerHTML = F.avatarHtml(state, eq.frame, 'av-sm');
+  };
+
+  // ── Vista de perfil ───────────────────────────────────────
+  F.renderProfile = function (state, ui) {
+    var sheet = $('profile');
+    sheet.hidden = !ui.profileOpen;
+    document.body.classList.toggle('sheet-open', !!ui.profileOpen);
+    if (!ui.profileOpen) return;
+
+    var stats = F.progressStats(state);
+    var eq = F.visibleEquip(state, stats);
+    var p = state.profile;
+    var bal = F.balance(state);
+
+    var badges = eq.badges.map(function (id) { return badgeHtml(F.item(id)); }).join('');
+
+    var card =
+      '<section class="card">' +
+        F.bannerHtml(state, eq.banner) +
+        '<div class="card-body">' +
+          F.avatarHtml(state, eq.frame, 'av-lg') +
+          '<div class="card-id">' +
+            '<p class="pf-name' + (p.name ? '' : ' empty') + '">' + esc(p.name || 'Tu nombre') + '</p>' +
+            '<p class="pf-motto">' + esc(p.motto || F.DEFAULT_MOTTO) + '</p>' +
+          '</div>' +
+          (badges ? '<div class="bdgs">' + badges + '</div>' : '') +
+          '<div class="pf-stats">' +
+            '<span><b>' + stats.level + '</b>Nivel</span>' +
+            '<span><b>' + state.xp + '</b>XP total</span>' +
+            '<span><b>' + stats.formed + '</b>' + (stats.formed === 1 ? 'Hábito' : 'Hábitos') + '</span>' +
+            '<span><b>' + stats.streak + '</b>Mejor racha</span>' +
+          '</div>' +
+        '</div>' +
+      '</section>';
+
+    var edit = '';
+    if (ui.profileEdit) {
+      edit =
+        '<section class="pf-edit">' +
+          '<div class="pf-photo">' + F.avatarHtml(state, '', 'av-md') +
+            '<button type="button" class="pill" data-p="photo">' + (p.photo ? 'Cambiar foto' : 'Subir foto') + '</button>' +
+            (p.photo ? '<button type="button" class="pill ghost" data-p="nophoto">Quitar</button>' : '') +
+          '</div>' +
+          '<label>Nombre<input id="pfName" maxlength="32" autocomplete="nickname" value="' + esc(p.name) + '" placeholder="¿Cómo te llamas?"></label>' +
+          '<label>Lema<input id="pfMotto" maxlength="70" value="' + esc(p.motto) + '" placeholder="' + esc(F.DEFAULT_MOTTO) + '"></label>' +
+          '<button type="button" class="pill solid" data-p="save">Listo</button>' +
+        '</section>';
+    }
+
+    var shop = ['frame', 'banner', 'badge'].map(function (kind) {
+      var items = F.CATALOG.filter(function (it) { return it.kind === kind; }).map(function (it) {
+        return itemHtml(state, it, stats, bal, ui);
+      }).join('');
+      return '<h4>' + F.KIND_LABEL[kind] + (kind === 'badge' ? ' <small>hasta ' + F.MAX_BADGES + ' a la vez</small>' : '') + '</h4>' +
+        '<div class="items items-' + kind + '">' + items + '</div>';
+    }).join('');
+
+    $('profileIn').innerHTML =
+      '<header class="sh-top">' +
+        '<button type="button" class="sh-btn" data-p="close" aria-label="Cerrar perfil">‹ Volver</button>' +
+        '<span class="sh-title">Perfil</span>' +
+        '<button type="button" class="sh-btn" data-p="edit">' + (ui.profileEdit ? 'Cerrar' : 'Editar') + '</button>' +
+      '</header>' +
+      card + edit +
+      '<section class="shop">' +
+        '<div class="shop-head"><h3>Tienda</h3><span class="bal" id="balance">◆ ' + bal + ' <small>XP para gastar</small></span></div>' +
+        '<p class="shop-note">Gastar no baja tu nivel ni tu XP total. Cada acción que marcas suma al saldo.</p>' +
+        shop +
+      '</section>';
+
+    if (ui.profileEdit && ui.focusProfile) { var n = $('pfName'); if (n) n.focus(); }
+    ui.focusProfile = false;
+  };
+
+  function itemHtml(state, it, stats, bal, ui) {
+    var owned = F.owns(state, it, stats);
+    var on = owned && F.isEquipped(state, it.id);
+    var need = F.needStatus(it, stats);
+    var btn, sub = '';
+
+    if (owned) {
+      btn = '<button type="button" class="it-btn' + (on ? ' on' : '') + '" data-equip="' + it.id + '">' + (on ? 'En uso ✓' : 'Usar') + '</button>';
+    } else if (!need.ok) {
+      btn = '<button type="button" class="it-btn lock" disabled>' + esc(need.text) + '</button>';
+      sub = '<span class="it-need"><span style="width:' + (need.have / need.want * 100) + '%"></span></span>';
+    } else if (bal < it.price) {
+      btn = '<button type="button" class="it-btn" disabled>◆ ' + it.price + '</button>';
+      sub = '<span class="it-sub">Te faltan ' + (it.price - bal) + ' XP</span>';
+    } else {
+      var confirm = ui.confirmBuy === it.id;
+      btn = '<button type="button" class="it-btn buy' + (confirm ? ' confirm' : '') + '" data-buy="' + it.id + '">' +
+        (confirm ? 'Confirmar ◆ ' + it.price : '◆ ' + it.price) + '</button>';
+    }
+
+    var preview;
+    if (it.kind === 'frame') preview = '<div class="pv pv-frame">' + F.avatarHtml(state, it.id, 'av-pv') + '</div>';
+    else if (it.kind === 'banner') preview = '<div class="pv pv-banner">' + F.bannerHtml(state, it.id, 'bn-pv') + '</div>';
+    else preview = '<div class="pv pv-badge">' + badgeHtml(it) + '</div>';
+
+    var cls = 'it' + (owned ? ' owned' : '') + (on ? ' on' : '') + (!owned && !need.ok ? ' locked' : '') +
+      (it.price === 0 ? ' earned' : '');
+    return '<div class="' + cls + '" data-item="' + it.id + '">' + preview +
+      '<div class="it-info"><span class="it-name">' + esc(it.name) + (it.price === 0 ? ' <em>logro</em>' : '') + '</span>' +
+      '<span class="it-text">' + esc(it.text) + '</span></div>' + sub + btn + '</div>';
+  }
+})(window.FIVE);

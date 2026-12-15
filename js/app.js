@@ -12,7 +12,11 @@
     focusName: false,
     celebrate: null,
     xpOpen: false,
-    cloudOpen: false
+    cloudOpen: false,
+    profileOpen: false,
+    profileEdit: false,
+    focusProfile: false,
+    confirmBuy: null
   };
 
   function commit() {
@@ -26,6 +30,15 @@
     F.renderCalendar(state, ui);
     F.renderXp(state, ui);
     F.renderCloud(ui);
+    F.renderMe(state);
+    F.renderProfile(state, ui);
+  }
+
+  /** Logros (decoraciones que se ganan) que ya están desbloqueados. */
+  function earnedIds() {
+    var stats = F.progressStats(state);
+    return F.CATALOG.filter(function (it) { return it.price === 0 && F.owns(state, it, stats); })
+      .map(function (it) { return it.id; });
   }
 
   function selectDate(key) {
@@ -43,6 +56,7 @@
     var marking = !F.isDone(state, id, key);
     var levelBefore = F.levelInfo(state.xp).level;
     var xpBefore = state.xp;
+    var earnedBefore = marking ? earnedIds() : [];
 
     F.setDone(state, id, key, marking);
     var added = F.detectMilestones(state);
@@ -50,11 +64,11 @@
     ui.celebrate = added.length ? added[added.length - 1].action : null;
     render();
     ui.celebrate = null;
-    if (marking) celebrate(id, key, added, levelBefore, state.xp - xpBefore);
+    if (marking) celebrate(id, key, added, levelBefore, state.xp - xpBefore, earnedBefore);
   }
 
   /** Reconocimiento al marcar: +XP, día completo, metas de racha y subida de nivel. */
-  function celebrate(id, key, added, levelBefore, gained) {
+  function celebrate(id, key, added, levelBefore, gained, earnedBefore) {
     var card = list.querySelector('[data-id="' + id + '"]');
     var color = F.getAction(state, id).color;
     var streak = F.streakEndingAt(state, id, key);
@@ -84,6 +98,11 @@
     if (level > levelBefore) {
       F.replay(document.getElementById('xpToggle'), 'level-up');
       msgs.unshift('Subes al nivel ' + level + '.');
+    }
+    var fresh = earnedIds().filter(function (x) { return earnedBefore.indexOf(x) === -1; });
+    if (fresh.length) {
+      msgs.push('Nuevo logro: ' + fresh.map(function (x) { return F.item(x).name; }).join(', ') + '. Míralo en tu perfil');
+      F.replay(document.getElementById('meBtn'), 'level-up');
     }
     if (msgs.length) F.notify(msgs.join(' · '));
   }
@@ -212,6 +231,126 @@
     if (what === 'back') { F.cloud.codeSent = false; F.cloud.error = ''; F.cloud.status = 'out'; F.renderCloud(ui); }
   });
 
+  // ── Perfil y tienda ───────────────────────────────────────
+  var sheet = document.getElementById('profile');
+  var buyTimer = null;
+
+  function openProfile() {
+    if (ui.profileOpen) return;
+    ui.profileOpen = true;
+    ui.xpOpen = false;
+    ui.cloudOpen = false;
+    try { history.pushState({ perfil: 1 }, ''); } catch (_) {}
+    render();
+    sheet.scrollTop = 0;
+  }
+
+  /** Cierra la vista. `fromHistory`: ya se volvió atrás (botón atrás de Android). */
+  function closeProfile(fromHistory) {
+    if (!ui.profileOpen) return;
+    saveProfileFields();
+    ui.profileOpen = false;
+    ui.profileEdit = false;
+    ui.confirmBuy = null;
+    render();
+    if (!fromHistory && history.state && history.state.perfil) history.back();
+  }
+
+  function saveProfileFields() {
+    if (!ui.profileEdit) return;
+    var n = document.getElementById('pfName'), m = document.getElementById('pfMotto');
+    var changed = false;
+    if (n) changed = F.setProfileField(state, 'name', n.value.trim().replace(/\s+/g, ' ')) || changed;
+    if (m) changed = F.setProfileField(state, 'motto', m.value.trim().replace(/\s+/g, ' ')) || changed;
+    if (changed) commit();
+  }
+
+  function rerenderProfile() {
+    var y = sheet.scrollTop;
+    F.renderProfile(state, ui);
+    F.renderMe(state);
+    sheet.scrollTop = y;
+  }
+
+  document.getElementById('meBtn').addEventListener('click', openProfile);
+  window.addEventListener('popstate', function () { if (ui.profileOpen) closeProfile(true); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && ui.profileOpen && !e.target.closest('input')) closeProfile();
+  });
+
+  sheet.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.matches('#pfName, #pfMotto')) {
+      e.preventDefault();
+      saveProfileFields();
+      ui.profileEdit = false;
+      rerenderProfile();
+    }
+  });
+
+  sheet.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-p], [data-buy], [data-equip]');
+    if (!b) {
+      if (ui.confirmBuy) { ui.confirmBuy = null; rerenderProfile(); }
+      return;
+    }
+    var p = b.getAttribute('data-p');
+    if (p === 'close') return closeProfile();
+    if (p === 'edit') {
+      if (ui.profileEdit) saveProfileFields();
+      ui.profileEdit = !ui.profileEdit;
+      ui.focusProfile = ui.profileEdit;
+      return rerenderProfile();
+    }
+    if (p === 'save') { saveProfileFields(); ui.profileEdit = false; return rerenderProfile(); }
+    if (p === 'photo') { saveProfileFields(); return document.getElementById('photoInput').click(); }
+    if (p === 'nophoto') {
+      saveProfileFields();
+      if (F.setProfileField(state, 'photo', '')) commit();
+      return rerenderProfile();
+    }
+
+    var equip = b.getAttribute('data-equip');
+    if (equip) {
+      if (F.toggleEquip(state, equip)) { commit(); F.buzz(8); }
+      ui.confirmBuy = null;
+      return rerenderProfile();
+    }
+
+    var buy = b.getAttribute('data-buy');
+    if (buy) {
+      clearTimeout(buyTimer);
+      if (ui.confirmBuy !== buy) {
+        // Primer toque: pedir confirmación en el mismo botón (sin ventanas emergentes).
+        ui.confirmBuy = buy;
+        buyTimer = setTimeout(function () { ui.confirmBuy = null; if (ui.profileOpen) rerenderProfile(); }, 4000);
+        return rerenderProfile();
+      }
+      ui.confirmBuy = null;
+      if (!F.buy(state, buy)) return rerenderProfile();
+      if (!F.isEquipped(state, buy)) F.toggleEquip(state, buy);
+      commit();
+      rerenderProfile();
+      var it = F.item(buy);
+      var card = sheet.querySelector('[data-item="' + buy + '"]');
+      F.burst(card, state.actions.map(function (a) { return a.color; }), 30);
+      F.replay(sheet.querySelector('.card'), 'pop');
+      F.buzz([15, 50, 30]);
+      F.notify(it.name + ' es tuyo y ya lo llevas puesto. Te quedan ' + F.balance(state) + ' XP.');
+    }
+  });
+
+  document.getElementById('photoInput').addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    F.shrinkPhoto(file, function (url) {
+      if (!url) { F.notify('No se pudo leer esa imagen.'); return; }
+      saveProfileFields(); // no perder lo escrito en nombre y lema
+      if (F.setProfileField(state, 'photo', url)) commit();
+      rerenderProfile();
+    });
+  });
+
   F.cloud.onChange = function () { F.renderCloud(ui); };
 
   /** Recibe la copia de la nube, la fusiona con la local y devuelve el resultado a subir. */
@@ -222,7 +361,7 @@
     }
     state.xp = F.computeXp(state);
     F.save(state);
-    if (!ui.editing) render();
+    if (!ui.editing && !ui.profileEdit) render();
     return state;
   };
 
@@ -240,7 +379,7 @@
 
   // ── Otras pestañas: mantener los datos sincronizados ──────
   window.addEventListener('storage', function (e) {
-    if (e.key === 'five.v1') { state = F.load(); render(); }
+    if (e.key === 'five.v1') { state = F.load(); if (!ui.profileEdit) render(); }
   });
 
   // Pide al navegador que no borre estos datos por falta de espacio.

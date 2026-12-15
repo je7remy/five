@@ -1,0 +1,202 @@
+/**
+ * shop.js — Perfil y tienda de decoraciones.
+ *
+ * Dos cantidades distintas:
+ * - XP total (state.xp): se calcula desde el historial, define el nivel y nunca baja al comprar.
+ * - Saldo: XP total menos el precio de lo comprado. Se deriva de `state.purchases`
+ *   ({ idDecoración: ms }), así que una compra no puede duplicarse ni perderse al sincronizar.
+ *
+ * Algunas decoraciones no se compran: se ganan al cumplir un requisito (hitos, nivel, rachas).
+ * Otras se compran pero piden antes un requisito.
+ *
+ * Perfil (state.profile): { name, motto, photo (dataURL pequeño), frame, banner, badges: [], at }.
+ */
+(function (F) {
+  F.MAX_BADGES = 3;
+  F.DEFAULT_MOTTO = 'Un paso más para estar mejor que ayer.';
+
+  /**
+   * Catálogo. kind: frame (marco del avatar) | banner | badge (insignia).
+   * price: XP que cuesta (0 = no se compra, se gana). need: requisito opcional.
+   */
+  F.CATALOG = [
+    // ── Marcos ──
+    { id: 'f-brote',    kind: 'frame', name: 'Brote',          price: 150,  text: 'Lo pequeño, regado a diario, crece.' },
+    { id: 'f-amanecer', kind: 'frame', name: 'Amanecer',       price: 300,  text: 'Cada mañana es otra oportunidad.' },
+    { id: 'f-marea',    kind: 'frame', name: 'Marea',          price: 450,  text: 'Agua, calma y constancia.' },
+    { id: 'f-pulso',    kind: 'frame', name: 'Pulso',          price: 650,  text: 'Un corazón que entrena.' },
+    { id: 'f-aurora',   kind: 'frame', name: 'Aurora',         price: 1200, text: 'Luz que se gana poco a poco.' },
+    { id: 'f-sol',      kind: 'frame', name: 'Sol interior',   price: 2500, text: 'Brilla quien no se rinde.', need: { level: 10 } },
+    { id: 'f-laurel',   kind: 'frame', name: 'Laurel',         price: 0,    text: 'Tu primer hábito formado.', need: { formed: 1 } },
+    { id: 'f-cinco',    kind: 'frame', name: 'Cinco de cinco', price: 0,    text: 'Treinta días completos.', need: { perfect: 30 } },
+
+    // ── Banners ──
+    { id: 'b-calma',     kind: 'banner', name: 'Calma',        price: 100,  text: 'Respirar hondo antes de empezar.' },
+    { id: 'b-bosque',    kind: 'banner', name: 'Bosque',       price: 300,  text: 'Raíces que no se ven, pero sostienen.' },
+    { id: 'b-cumbre',    kind: 'banner', name: 'Cumbre',       price: 500,  text: 'Paso a paso también se sube.' },
+    { id: 'b-oceano',    kind: 'banner', name: 'Océano',       price: 700,  text: 'Ola tras ola, sin prisa.' },
+    { id: 'b-alba',      kind: 'banner', name: 'Alba',         price: 1000, text: 'Hoy un poco mejor que ayer.' },
+    { id: 'b-estrellas', kind: 'banner', name: 'Noche serena', price: 1800, text: 'Descanso: también es progreso.' },
+    { id: 'b-jardin',    kind: 'banner', name: 'Jardín',       price: 0,    text: 'Tres hábitos formados.', need: { formed: 3 } },
+
+    // ── Insignias ──
+    { id: 'i-paso',    kind: 'badge', icon: '●', name: 'Primer paso',      price: 0,   text: 'Marcaste tu primera acción.', need: { done: 1 } },
+    { id: 'i-dia',     kind: 'badge', icon: '◉', name: 'Día completo',     price: 0,   text: 'Las cinco en un mismo día.', need: { perfect: 1 } },
+    { id: 'i-semana',  kind: 'badge', icon: '7', name: 'Siete días',       price: 0,   text: 'Una racha de una semana.', need: { streak: 7 } },
+    { id: 'i-habito',  kind: 'badge', icon: '✦', name: 'Hábito formado',   price: 0,   text: '21 días seguidos en una acción.', need: { formed: 1 } },
+    { id: 'i-cien',    kind: 'badge', icon: 'C', name: 'Cien días',        price: 0,   text: 'Una racha de cien días.', need: { streak: 100 } },
+    { id: 'i-mejor',   kind: 'badge', icon: '↑', name: 'Mejor que ayer',   price: 300, text: 'La única comparación que vale.' },
+    { id: 'i-mente',   kind: 'badge', icon: '◐', name: 'Mente en calma',   price: 400, text: 'Cuidar lo que piensas.' },
+    { id: 'i-cuerpo',  kind: 'badge', icon: '▲', name: 'Cuerpo fuerte',    price: 400, text: 'Cuidar lo que te sostiene.' },
+    { id: 'i-fe',      kind: 'badge', icon: '✚', name: 'Fe constante',     price: 400, text: 'Volver cada día a lo esencial.' }
+  ];
+
+  F.KIND_LABEL = { frame: 'Marcos', banner: 'Banners', badge: 'Insignias' };
+
+  F.item = function (id) {
+    for (var i = 0; i < F.CATALOG.length; i++) if (F.CATALOG[i].id === id) return F.CATALOG[i];
+    return null;
+  };
+
+  // ── Datos ─────────────────────────────────────────────────
+  F.freshProfile = function () {
+    return { name: '', motto: '', photo: '', frame: '', banner: '', badges: [], at: 0 };
+  };
+
+  /** Completa el perfil y las compras sin borrar nada (llamado desde normalize). */
+  F.normalizeProfile = function (s) {
+    var p = s.profile && typeof s.profile === 'object' ? s.profile : {};
+    var base = F.freshProfile();
+    for (var k in base) if (typeof p[k] !== typeof base[k]) p[k] = base[k];
+    if (!Array.isArray(p.badges)) p.badges = [];
+    if (p.photo && !/^data:image\//.test(p.photo)) p.photo = '';
+    s.profile = p;
+    if (!s.purchases || typeof s.purchases !== 'object' || Array.isArray(s.purchases)) s.purchases = {};
+  };
+
+  /** Fusión: el perfil editado más tarde gana; las compras se unen (nunca se pierde una). */
+  F.mergeProfile = function (out, local, remote) {
+    out.profile = (remote.profile.at || 0) > (local.profile.at || 0) ? remote.profile : local.profile;
+    out.purchases = {};
+    [local.purchases, remote.purchases].forEach(function (p) {
+      for (var id in p) {
+        if (!out.purchases[id] || p[id] < out.purchases[id]) out.purchases[id] = p[id];
+      }
+    });
+  };
+
+  // ── Saldo ─────────────────────────────────────────────────
+  F.spentXp = function (state) {
+    var sum = 0;
+    for (var id in state.purchases) { var it = F.item(id); if (it) sum += it.price; }
+    return sum;
+  };
+
+  /** XP disponible para gastar. Si al desmarcar baja la XP, el saldo se queda en 0 y lo comprado se conserva. */
+  F.balance = function (state) { return Math.max(0, state.xp - F.spentXp(state)); };
+
+  // ── Requisitos ────────────────────────────────────────────
+  F.progressStats = function (state) {
+    var formed = {}, best = 0;
+    state.milestones.forEach(function (m) { formed[m.action] = true; });
+    F.ACTIONS_DEF.forEach(function (def) {
+      if (F.isFormed(state, def.id, F.todayKey())) formed[def.id] = true;
+      best = Math.max(best, F.bestStreak(state, def.id));
+    });
+    return {
+      level: F.levelInfo(state.xp).level,
+      formed: Object.keys(formed).length,
+      perfect: F.perfectDays(state),
+      streak: best,
+      done: F.totalCompletions(state)
+    };
+  };
+
+  var NEED_TEXT = {
+    level: function (n) { return 'Nivel ' + n; },
+    formed: function (n) { return n === 1 ? 'Forma un hábito (21 días)' : 'Forma ' + n + ' hábitos'; },
+    perfect: function (n) { return n === 1 ? 'Completa un día' : n + ' días completos'; },
+    streak: function (n) { return 'Racha de ' + n + ' días'; },
+    done: function (n) { return n === 1 ? 'Marca una acción' : n + ' acciones'; }
+  };
+
+  /** ¿Se cumple el requisito? Devuelve { ok, text, have, want }. */
+  F.needStatus = function (it, stats) {
+    if (!it.need) return { ok: true };
+    var k = Object.keys(it.need)[0], want = it.need[k], have = stats[k] || 0;
+    return { ok: have >= want, text: NEED_TEXT[k](want), have: Math.min(have, want), want: want };
+  };
+
+  F.owns = function (state, it, stats) {
+    if (state.purchases[it.id]) return true;
+    return it.price === 0 && F.needStatus(it, stats || F.progressStats(state)).ok;
+  };
+
+  /** Compra si alcanza el saldo y se cumple el requisito. Devuelve true si se compró. */
+  F.buy = function (state, id) {
+    var it = F.item(id);
+    if (!it || it.price === 0 || state.purchases[id]) return false;
+    if (!F.needStatus(it, F.progressStats(state)).ok) return false;
+    if (F.balance(state) < it.price) return false;
+    state.purchases[id] = Date.now();
+    return true;
+  };
+
+  /** Pone o quita una decoración. Las insignias admiten hasta MAX_BADGES a la vez. */
+  F.toggleEquip = function (state, id) {
+    var it = F.item(id), p = state.profile;
+    if (!it || !F.owns(state, it)) return false;
+    if (it.kind === 'badge') {
+      var i = p.badges.indexOf(id);
+      if (i !== -1) p.badges.splice(i, 1);
+      else { p.badges.push(id); if (p.badges.length > F.MAX_BADGES) p.badges.shift(); }
+    } else {
+      p[it.kind] = p[it.kind] === id ? '' : id;
+    }
+    p.at = Date.now();
+    return true;
+  };
+
+  F.isEquipped = function (state, id) {
+    var it = F.item(id), p = state.profile;
+    if (!it) return false;
+    return it.kind === 'badge' ? p.badges.indexOf(id) !== -1 : p[it.kind] === id;
+  };
+
+  /** Lo equipado que ya no se posee (p. ej. tras desmarcar días) no se muestra, pero no se borra. */
+  F.visibleEquip = function (state, stats) {
+    var p = state.profile;
+    function ok(id) { var it = F.item(id); return it && F.owns(state, it, stats) ? id : ''; }
+    return {
+      frame: ok(p.frame),
+      banner: ok(p.banner),
+      badges: p.badges.filter(function (id) { return ok(id); })
+    };
+  };
+
+  F.setProfileField = function (state, field, value) {
+    if (state.profile[field] === value) return false;
+    state.profile[field] = value;
+    state.profile.at = Date.now();
+    return true;
+  };
+
+  /** Reduce una foto a 192×192 (recorte cuadrado centrado) para que ocupe pocos KB al sincronizar. */
+  F.shrinkPhoto = function (file, done) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var size = 192, c = document.createElement('canvas');
+        c.width = c.height = size;
+        var s = Math.min(img.width, img.height);
+        c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+        done(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = function () { done(''); };
+      img.src = reader.result;
+    };
+    reader.onerror = function () { done(''); };
+    reader.readAsDataURL(file);
+  };
+})(window.FIVE);

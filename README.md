@@ -26,6 +26,17 @@ Toca una acción para marcarla; vuelve a tocar para desmarcarla. Todo se guarda 
 - Los datos se guardan primero en `localStorage` del dispositivo (clave `five.v1`), y la app funciona sin conexión.
   Si configuras la nube, cada cambio se copia también en Supabase.
 
+## Perfil y tienda
+
+- El avatar junto al nivel abre tu perfil: banner, foto (o inicial), nombre, lema e insignias, con tu nivel, XP total,
+  hábitos formados y mejor racha. «Editar» cambia foto, nombre y lema. La foto se reduce a 192×192 antes de guardarse.
+- La tienda vende marcos de avatar, banners e insignias con XP. **Gastar no baja el nivel ni la XP total**:
+  el saldo es XP total − precio de lo comprado, y se deriva de `purchases`, así que no se duplica ni se pierde.
+  Si al desmarcar días la XP queda por debajo de lo gastado, el saldo se queda en 0 y lo comprado se conserva.
+- Comprar pide dos toques (el botón cambia a «Confirmar»), sin ventanas emergentes. Lo comprado se pone al momento.
+- Algunas decoraciones son logros: no se compran, se ganan (primer hábito de 21 días, 30 días completos, rachas…).
+- Todas las decoraciones son propias, en CSS y SVG (`js/shop.js` tiene el catálogo y los precios).
+
 ## Copia en la nube (Supabase)
 
 Opcional. Sin configurar, la app funciona igual, pero solo en ese dispositivo.
