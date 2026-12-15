@@ -20,6 +20,8 @@ FIVE.ACTIONS_DEF = [
 /** Días consecutivos del hito simbólico. */
 FIVE.MILESTONE_DAYS = 21;
 
-/** Experiencia: cada acción completada y cada hito alcanzado. */
+/** Experiencia: cada acción completada, cada día completo y cada hito alcanzado. */
 FIVE.XP_PER_COMPLETION = 10;
 FIVE.XP_PER_MILESTONE = 100;
+/** Bono por completar las cinco acciones el mismo día. */
+FIVE.XP_PER_PERFECT_DAY = 25;

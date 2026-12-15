@@ -18,7 +18,10 @@ Toca una acción para marcarla; vuelve a tocar para desmarcarla. Todo se guarda 
 - Cada acción lleva su propia racha. Un día sin marcar la interrumpe; el día de hoy no la rompe hasta que termina.
 - Al llegar a 21 días seguidos se registra un hito permanente (objetivo simbólico, no una garantía científica).
   La racha sigue contando después.
-- XP = 10 por acción completada + 100 por hito. Se recalcula desde el historial, así nunca se duplica.
+- XP = 10 por acción completada + 25 por día completo (las cinco) + 100 por hito. Se recalcula desde el historial, así nunca se duplica.
+- Niveles: se derivan de la XP (100 XP para el nivel 2, y cada nivel pide 50 más que el anterior). No se guardan aparte.
+- Cada tarjeta muestra la racha actual; con 21 días aparece «✦ Hábito» (meta simbólica) y la barra pasa a la siguiente meta
+  (30, 50, 66, 100, 150, 200, 365…). Al marcar hay un +XP flotante, y destellos al completar el día, al llegar a una meta o al subir de nivel.
 - Los días pasados se pueden corregir desde el calendario. Los días futuros no.
 - Los datos se guardan primero en `localStorage` del dispositivo (clave `five.v1`), y la app funciona sin conexión.
   Si configuras la nube, cada cambio se copia también en Supabase.
@@ -54,7 +57,9 @@ js/dates.js        fechas locales del dispositivo
 js/storage.js      persistencia (localStorage)
 js/record.js       registro diario y nombres por fecha
 js/streaks.js      rachas e hitos de 21 días
+js/levels.js       niveles, metas de racha y «hábito formado» (derivados)
 js/xp.js           experiencia acumulada
+js/effects.js      celebraciones visuales (+XP, destellos, vibración)
 js/config.js       URL y clave pública de Supabase (opcional)
 js/merge.js        fusión de datos entre dispositivos
 js/cloud.js        acceso por correo y sincronización con Supabase

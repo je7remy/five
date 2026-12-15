@@ -19,7 +19,9 @@
   <div class="brand">
     <h1>FIVE</h1>
     <button class="xp" id="xpToggle" aria-expanded="false" aria-controls="xpPanel">
-      <span id="xpValue">0</span> XP
+      <span class="lvl">Nivel <b id="lvlValue">1</b></span>
+      <span class="lvl-bar"><span class="lvl-fill" id="lvlFill"></span></span>
+      <span class="xp-num"><span id="xpValue">0</span> / <span id="xpNext">100</span> XP</span>
     </button>
     <div class="xp-panel" id="xpPanel" hidden></div>
     <button class="cloud-btn" id="cloudToggle" aria-expanded="false" aria-controls="cloudPanel" hidden></button>
@@ -38,7 +40,10 @@
 
 <main class="center">
   <div class="day">
-    <h2 id="dayLabel">Hoy</h2>
+    <div class="day-row">
+      <h2 id="dayLabel">Hoy</h2>
+      <div class="day-count" id="dayCount" aria-live="polite"></div>
+    </div>
     <p id="daySub"></p>
     <button class="back" id="backToday" hidden>Volver a hoy</button>
   </div>
@@ -53,7 +58,9 @@
 <script src="js/storage.js"></script>
 <script src="js/record.js"></script>
 <script src="js/streaks.js"></script>
+<script src="js/levels.js"></script>
 <script src="js/xp.js"></script>
+<script src="js/effects.js"></script>
 <script src="js/merge.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/render.js"></script>
