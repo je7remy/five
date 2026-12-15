@@ -4,8 +4,8 @@
 (function (F) {
   /** Días consecutivos completados que terminan exactamente en `key`. */
   F.streakEndingAt = function (state, actionId, key) {
-    var n = 0;
-    while (F.isDone(state, actionId, key)) { n++; key = F.addDays(key, -1); }
+    var n = 0, start = F.epochOf(state, actionId, key); // la racha no cruza el cambio de hábito
+    while (key >= start && F.isDone(state, actionId, key)) { n++; key = F.addDays(key, -1); }
     return n;
   };
 
@@ -15,7 +15,9 @@
    */
   F.streakFor = function (state, actionId, key) {
     if (F.isDone(state, actionId, key)) return F.streakEndingAt(state, actionId, key);
-    if (key === F.todayKey()) return F.streakEndingAt(state, actionId, F.addDays(key, -1));
+    var prev = F.addDays(key, -1);
+    // Si hoy empezó un hábito nuevo en este hueco, la racha de ayer era del anterior.
+    if (key === F.todayKey() && F.sameEpoch(state, actionId, prev, key)) return F.streakEndingAt(state, actionId, prev);
     return 0;
   };
 
@@ -31,7 +33,7 @@
       var run = 0, prev = null;
       dates.forEach(function (key) {
         if (!state.days[key][a.id]) return;
-        run = (prev && F.addDays(prev, 1) === key) ? run + 1 : 1;
+        run = (prev && F.addDays(prev, 1) === key && F.sameEpoch(state, a.id, prev, key)) ? run + 1 : 1;
         prev = key;
         if (run !== F.MILESTONE_DAYS) return;
         var exists = state.milestones.some(function (m) { return m.action === a.id && m.date === key; });
@@ -46,8 +48,9 @@
     return added;
   };
 
-  /** ¿La acción había alcanzado algún hito en (o antes de) esa fecha? */
+  /** ¿El hábito vigente en esa fecha había alcanzado algún hito en (o antes de) ella? */
   F.hasMilestone = function (state, actionId, key) {
-    return state.milestones.some(function (m) { return m.action === actionId && m.date <= key; });
+    var start = F.epochOf(state, actionId, key);
+    return state.milestones.some(function (m) { return m.action === actionId && m.date <= key && m.date >= start; });
   };
 })(window.FIVE);

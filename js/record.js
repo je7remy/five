@@ -112,6 +112,48 @@
     return true;
   };
 
+  // ── Cambiar un hábito por otro ───────────────────────────
+  /**
+   * Cada hueco (id) puede alojar distintos hábitos a lo largo del tiempo. Una entrada de
+   * `names` con `fresh: true` marca el día en que empezó un hábito nuevo en ese hueco:
+   * las rachas, los hitos y los logros no cruzan esa fecha. Los días anteriores siguen
+   * guardados con el nombre del hábito de entonces. Versiones antiguas de la app ven
+   * esa entrada como un simple cambio de nombre, así que nada se rompe.
+   */
+  F.epochOf = function (state, actionId, key) {
+    var names = F.getAction(state, actionId).names, start = '';
+    for (var i = 0; i < names.length; i++) {
+      if (names[i].from > key) break;
+      if (names[i].fresh) start = names[i].from;
+    }
+    return start;
+  };
+
+  /** ¿Pertenecen las dos fechas al mismo hábito del hueco? */
+  F.sameEpoch = function (state, actionId, a, b) {
+    return F.epochOf(state, actionId, a) === F.epochOf(state, actionId, b);
+  };
+
+  /**
+   * Sustituye el hábito desde hoy: nombre nuevo, racha desde cero, meta de 1 vez y sin avisos.
+   * Si hoy ya estaba marcado el hábito anterior, esa marca de hoy se quita (el día empieza
+   * limpio para el nuevo). Todo lo anterior a hoy queda intacto.
+   */
+  F.replaceHabit = function (state, actionId, newName) {
+    var a = F.getAction(state, actionId), today = F.todayKey(), now = Date.now();
+    var names = a.names, last = names[names.length - 1];
+    if (last.from === today) { last.name = newName; last.fresh = true; last.at = now; }
+    else names.push({ from: today, name: newName, fresh: true, at: now });
+    if (F.isDone(state, actionId, today)) F.setDone(state, actionId, today, false);
+    if (state.counts[today] && state.counts[today][actionId]) {
+      delete state.counts[today][actionId];
+      if (!Object.keys(state.counts[today]).length) delete state.counts[today];
+      state.stamps[today] = now;
+    }
+    state.goals[actionId] = { n: 1, at: now };
+    F.setReminderTimes(state, actionId, []);
+  };
+
   /** Cambia el color de la acción (no afecta al historial). `colorAt` permite fusionar entre dispositivos. */
   F.setColor = function (state, actionId, color) {
     var a = F.getAction(state, actionId);

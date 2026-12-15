@@ -10,6 +10,9 @@
  * - Las veces de cada día (`counts`) siguen al día ganador. Si la otra copia viene de una
  *   versión antigua de la app (sin `counts`), se conservan las de esta.
  * - Metas y recordatorios: gana el cambiado más tarde (`at`).
+ * - Si solo una de las dos copias tiene historial (p. ej. alguien pasó por la bienvenida en un
+ *   dispositivo nuevo antes de entrar en su cuenta), sus hábitos y metas mandan: así nadie
+ *   sobrescribe sus hábitos de verdad con los de una bienvenida vacía.
  * - Campos que esta versión no conoce (de versiones futuras) se conservan, no se borran.
  */
 (function (F) {
@@ -22,7 +25,7 @@
     return Object.keys(byFrom).sort().map(function (k) { return byFrom[k]; });
   }
 
-  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'goals', 'reminders'];
+  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'goals', 'reminders', 'setup'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -88,6 +91,14 @@
       var g = !a ? b : !b ? a : ((b.at || 0) > (a.at || 0) ? b : a);
       if (g) out.goals[def.id] = clone(g);
     });
+    var lh = Object.keys(local.days).length, rh = Object.keys(remote.days).length;
+    if (!lh !== !rh) {
+      var withHistory = rh ? remote : local;
+      out.actions = clone(withHistory.actions);
+      out.goals = clone(withHistory.goals);
+    }
+    var setup = Math.max(local.setup || 0, remote.setup || 0);
+    if (setup) out.setup = setup;
     out.reminders = clone((remote.reminders.at || 0) > (local.reminders.at || 0) ? remote.reminders : local.reminders);
 
     F.mergeProfile(out, local, remote);

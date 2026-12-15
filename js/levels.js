@@ -57,16 +57,25 @@
     return F.streakFor(state, actionId, key) >= F.MILESTONE_DAYS || F.hasMilestone(state, actionId, key);
   };
 
-  /** Mejor racha histórica de una acción. */
-  F.bestStreak = function (state, actionId) {
+  /**
+   * Mejor racha de una acción. Con `onlyCurrent`, solo la del hábito que ocupa ahora el hueco
+   * (para el panel); sin él, la mejor de todos los hábitos que pasaron por ahí (para los logros).
+   */
+  F.bestStreak = function (state, actionId, onlyCurrent) {
     var best = 0, run = 0, prev = null;
+    var from = onlyCurrent ? F.epochOf(state, actionId, F.todayKey()) : '';
     Object.keys(state.days).sort().forEach(function (key) {
-      if (!state.days[key][actionId]) return;
-      run = (prev && F.addDays(prev, 1) === key) ? run + 1 : 1;
+      if (key < from || !state.days[key][actionId]) return;
+      run = (prev && F.addDays(prev, 1) === key && F.sameEpoch(state, actionId, prev, key)) ? run + 1 : 1;
       prev = key;
       if (run > best) best = run;
     });
     return best;
+  };
+
+  /** Días con al menos una acción hecha. */
+  F.activeDays = function (state) {
+    return Object.keys(state.days).filter(function (k) { return F.countDone(state, k) > 0; }).length;
   };
 
   /** Días con las cinco acciones completadas. */

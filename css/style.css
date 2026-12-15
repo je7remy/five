@@ -484,12 +484,26 @@ button:focus-visible, .action:focus-visible { outline: 2px solid var(--muted); o
   background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12);
 }
 .bdg i {
-  width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-style: normal;
-  font-size: .62rem; font-weight: 800; color: var(--ink); background: var(--bc, var(--text));
+  min-width: 18px; height: 18px; padding: 0 3px; border-radius: 9px; display: grid; place-items: center; font-style: normal;
+  font-size: .62rem; letter-spacing: -.04em; font-weight: 800; color: var(--ink); background: var(--bc, var(--text));
 }
 .i-paso { --bc: #c0c6d2; }
 .i-dia { --bc: linear-gradient(135deg, #e3bd5f, #ec6a5c, #9a88f2, #4fb0e6, #58cf98); }
 .i-semana { --bc: #4fb0e6; }
+.i-tres { --bc: #b6d65a; }
+.i-quincena { --bc: #5fd0d0; }
+.i-mes { --bc: #9a88f2; }
+.i-66 { --bc: #58cf98; }
+.i-anio { --bc: linear-gradient(135deg, #f7d774, #f2994a); }
+.i-activo { --bc: #c0c6d2; }
+.i-activo100 { --bc: #f08fc0; }
+.i-activo365 { --bc: linear-gradient(135deg, #f08fc0, #9a88f2); }
+.i-semana5 { --bc: #4fb0e6; }
+.i-cien5 { --bc: linear-gradient(135deg, #4fb0e6, #58cf98); }
+.i-cinco { --bc: linear-gradient(135deg, #e3bd5f, #ec6a5c, #9a88f2, #4fb0e6, #58cf98); }
+.i-mil { --bc: #f2994a; }
+.i-nivel5 { --bc: #e3bd5f; }
+.i-nivel20 { --bc: linear-gradient(135deg, #e3bd5f, #f7d774); }
 .i-habito { --bc: #e3bd5f; border-color: rgba(227, 189, 95, .5); }
 .i-cien { --bc: linear-gradient(135deg, #fff1c1, #e3a63a); border-color: rgba(227, 189, 95, .6); box-shadow: 0 0 12px -4px #e3bd5f; }
 .i-mejor { --bc: #58cf98; }
@@ -593,3 +607,39 @@ body.sheet-open { overflow: hidden; }
   .me .av-sm { --s: 34px; }
 }
 .card-body > .av.f-laurel, .card-body > .av.f-sol { margin-bottom: 16px; }
+
+/* ── Bienvenida: elegir los cinco hábitos ── */
+body.setup-open { overflow: hidden; }
+.sheet.setup { z-index: 9; }
+.setup .sheet-in { display: grid; gap: 16px; padding-top: 18px; }
+.su-kicker { font-size: .68rem; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); }
+.su-title { font-size: 1.6rem; font-weight: 750; letter-spacing: -.015em; margin-top: 6px; }
+.su-sub { color: var(--muted); font-size: .92rem; line-height: 1.45; margin-top: 6px; }
+.su-rows { display: grid; gap: 8px; }
+.su-row { display: flex; align-items: center; gap: 10px; }
+.su-dot {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--c); color: var(--ink); font-family: var(--mono); font-weight: 700; font-size: .85rem;
+}
+.su-label { font-size: .84rem; font-weight: 600; }
+.su-label small { font-weight: 400; color: var(--muted); font-size: .74rem; margin-left: 4px; }
+.su-chips { --c-line: var(--border); }
+.chip.sug { padding: 0 12px; font-family: var(--sans); font-size: .84rem; color: var(--text); }
+.chip.sug:active { transform: scale(.95); }
+.su-note { font-size: .76rem; color: var(--muted); line-height: 1.45; }
+.su-foot {
+  position: sticky; bottom: calc(-1 * max(28px, calc(env(safe-area-inset-bottom) + 16px)));
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 0 max(16px, env(safe-area-inset-bottom)); background: var(--bg); color: var(--muted); font-size: .88rem;
+}
+.su-go {
+  min-height: 48px; padding: 0 24px; border-radius: 14px; font-weight: 700; font-size: 1rem;
+  background: var(--text); color: var(--ink);
+}
+.su-go:disabled { opacity: .35; cursor: default; }
+
+/* Cambiar por otro hábito (dentro del editor) */
+.replace { border-top: 1px solid var(--c-line); padding-top: 10px; }
+.replace > .link { align-self: flex-start; color: var(--muted); font-size: .82rem; }
+.replace.open { gap: 8px; border-top: 0; padding-top: 0; }
+.replace .chips { max-height: 128px; overflow-y: auto; }
