@@ -22,6 +22,11 @@
     return F.dateKey(d);
   };
 
+  /** Días de `a` a `b` (b − a). Redondea para no fallar en los cambios de hora. */
+  F.daysBetween = function (a, b) {
+    return Math.round((F.parseKey(b) - F.parseKey(a)) / 86400000);
+  };
+
   F.MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
     'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   F.WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];

@@ -780,3 +780,17 @@ body.setup-open { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) { .aura i { animation: none !important; } .aura .s { display: none; } }
 .pv-aura { padding: 26px 0 30px; }
+
+/* ── Versión mínima ─────────────────────────────────────── */
+.mini-btn {
+  justify-self: start; margin-top: 6px; padding: 5px 10px; min-height: 30px;
+  font: inherit; font-size: .74rem; color: var(--c); background: transparent;
+  border: 1px dashed var(--c-line); border-radius: 999px; cursor: pointer;
+}
+.mini-btn:hover { background: var(--c-soft); }
+/* Hecha solo en su mínimo: tono intermedio, ni pendiente ni completa. */
+.action.done.minimal {
+  background: var(--c-soft); background: color-mix(in srgb, var(--c) 52%, var(--bg));
+  border-style: dashed;
+}
+.day-count i.on.min { opacity: .5; }

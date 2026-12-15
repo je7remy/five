@@ -9,7 +9,8 @@
   };
 
   F.computeXp = function (state) {
-    return F.totalCompletions(state) * F.XP_PER_COMPLETION +
+    return F.totalCompletions(state) * F.XP_PER_COMPLETION -
+      F.minimalCount(state) * (F.XP_PER_COMPLETION - F.XP_PER_MINIMAL) +
       F.perfectDays(state) * F.XP_PER_PERFECT_DAY +
       state.milestones.length * F.XP_PER_MILESTONE +
       state.objectives.length * F.XP_PER_OBJECTIVE;

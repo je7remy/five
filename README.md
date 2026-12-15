@@ -52,24 +52,32 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 ## Rachas, hábito a los 21 días y metas
 
 - Cada acción lleva **su propia racha** de días seguidos, en grande a la derecha de la tarjeta.
-- Un día sin marcar la interrumpe. **Hoy no la rompe** hasta que termina: mientras no la marques, la tarjeta dice
-  «Márcala y suma el día N».
+- **La racha perdona un día.** Si un día se te pasa y vuelves al siguiente, la racha sigue (el día fallado no suma).
+  Dos días seguidos sin marcar la cortan, y solo se perdona una vez cada 7 días. **Hoy no la rompe** hasta que termina:
+  mientras no la marques, la tarjeta dice «Márcala y suma el día N» (o «Ayer se quedó sin marcar: hazla hoy y la racha sigue»).
+- **Versión mínima.** Cada hábito de un toque puede tener una versión mínima para los días difíciles («2 minutos»,
+  «5 flexiones»). El botón «o lo mínimo» la marca: mantiene la racha y da menos XP; tocar la tarjeta después la completa.
+- **Total de días.** Si la racha se cortó alguna vez, la tarjeta muestra también los días hechos en total
+  («Márcala y suma el día 7 · 38 en total»), y el panel de nivel enseña actual · mejor · total.
+- Todo es ajustable en `js/definitions.js`: `GRACE_DAYS` (0 = regla estricta), `GRACE_COOLDOWN`, `XP_PER_MINIMAL`,
+  `MINIMAL_FULL_DAY`.
 - La barra de cada tarjeta avanza hacia los **21 días**. Al llegar se registra un **hito permanente** (no se borra aunque
   después desmarques) y la acción muestra **«✦ Hábito»**, con borde y halo.
 - Los 21 días son una **meta simbólica y motivadora**, no una garantía científica de que el hábito quede formado.
   La racha sigue contando después y la barra pasa a la siguiente meta: 30, 50, 66, 100, 150, 200, 365…
 - Al alcanzar una meta (3, 7, 14, 21, 30…) aparece un mensaje breve de reconocimiento con destellos.
 
-| Hito de 21 días |
-|---|
-| <img src="docs/capturas/hito-21.png" width="260"> |
+| Hito de 21 días | Racha que perdona y versión mínima |
+|---|---|
+| <img src="docs/capturas/hito-21.png" width="260"> | <img src="docs/capturas/racha-amable/1-inicio.png" width="260"> |
 
 ## Experiencia (XP) y niveles
 
 | Qué | XP |
 |---|---|
 | Cada acción completada | +10 |
-| Día completo (las cinco el mismo día) | +25 |
+| Acción hecha solo en su versión mínima | +4 |
+| Día completo (las cinco el mismo día, completas) | +25 |
 | Cada hito de 21 días seguidos | +100 |
 
 - La XP **se recalcula siempre desde el historial**: recargar no la duplica y desmarcar un error la devuelve.

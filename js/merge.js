@@ -7,9 +7,9 @@
  * - Los hitos se unen (son permanentes).
  * - Los colores: gana el cambiado más tarde (`colorAt`); sin fecha, el local.
  * - El perfil: gana el editado más tarde; las compras se unen (ver shop.js).
- * - Las veces (`counts`) y los minutos dedicados (`minutes`) de cada día siguen al día ganador. Si la otra copia viene de una
+ * - Las veces (`counts`), los minutos dedicados (`minutes`) y la marca de versión mínima (`minimal`) de cada día siguen al día ganador. Si la otra copia viene de una
  *   versión antigua de la app (sin `counts`), se conservan las de esta.
- * - Metas y recordatorios: gana el cambiado más tarde (`at`).
+ * - Metas, recordatorios y textos de versión mínima (`minis`): gana el cambiado más tarde (`at`).
  * - Si solo una de las dos copias tiene historial (p. ej. alguien pasó por la bienvenida en un
  *   dispositivo nuevo antes de entrar en su cuenta), sus hábitos y metas mandan: así nadie
  *   sobrescribe sus hábitos de verdad con los de una bienvenida vacía.
@@ -26,14 +26,14 @@
     return Object.keys(byFrom).sort().map(function (k) { return byFrom[k]; });
   }
 
-  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives'];
+  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   F.mergeStates = function (local, remote) {
     // Datos por día que acompañan a `days` (veces de agua, minutos dedicados). Una copia de una
     // versión que aún no conocía el campo no lo trae: entonces se conserva el de la otra copia.
-    var PER_DAY = ['counts', 'minutes'];
+    var PER_DAY = ['counts', 'minutes', 'minimal'];
     var has = { local: {}, remote: {} };
     PER_DAY.forEach(function (f) { has.local[f] = !!(local && local[f]); has.remote[f] = !!(remote && remote[f]); });
     var extra = {};
@@ -42,7 +42,7 @@
     });
     local = F.normalize(clone(local));
     remote = F.normalize(clone(remote));
-    var out = { v: 1, objectives: [], actions: [], days: {}, stamps: {}, milestones: [], xp: 0, counts: {}, minutes: {}, goals: {}, reminders: null };
+    var out = { v: 1, objectives: [], actions: [], days: {}, stamps: {}, milestones: [], xp: 0, counts: {}, minutes: {}, minimal: {}, minis: {}, goals: {}, reminders: null };
     for (var x in extra) out[x] = extra[x];
 
     /** Datos por día de `k` según la copia ganadora (o la otra, si la ganadora es de una versión sin ese campo). */
@@ -69,7 +69,9 @@
         if (ls) out.stamps[k] = ls;
         PER_DAY.forEach(function (f) {
           var cnt = {};
-          [local[f][k], remote[f][k]].forEach(function (c) { for (var id in c || {}) cnt[id] = Math.max(cnt[id] || 0, c[id]); });
+          [local[f][k], remote[f][k]].forEach(function (c) {
+            for (var id in c || {}) cnt[id] = c[id] === true ? true : Math.max(cnt[id] || 0, c[id]);
+          });
           if (Object.keys(cnt).length) out[f][k] = cnt;
         });
         return;
@@ -99,12 +101,16 @@
       var a = local.goals[def.id], b = remote.goals[def.id];
       var g = !a ? b : !b ? a : ((b.at || 0) > (a.at || 0) ? b : a);
       if (g) out.goals[def.id] = clone(g);
+      var ma = local.minis[def.id], mb = remote.minis[def.id];
+      var mm = !ma ? mb : !mb ? ma : ((mb.at || 0) > (ma.at || 0) ? mb : ma);
+      if (mm) out.minis[def.id] = clone(mm);
     });
     var lh = Object.keys(local.days).length, rh = Object.keys(remote.days).length;
     if (!lh !== !rh) {
       var withHistory = rh ? remote : local;
       out.actions = clone(withHistory.actions);
       out.goals = clone(withHistory.goals);
+      out.minis = clone(withHistory.minis);
     }
     var seenObj = {};
     out.objectives = [];

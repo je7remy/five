@@ -55,21 +55,27 @@
     render();
   }
 
-  function toggle(id) {
+  /**
+   * Un toque: marca completa, desmarca, o (si solo se hizo lo mínimo) la completa.
+   * `minimal`: marcar solo la versión mínima (botón «o lo mínimo»).
+   */
+  function toggle(id, minimal) {
     var key = ui.selected;
     if (key > F.todayKey()) return;
-    var marking = !F.isDone(state, id, key);
+    var upgrading = !minimal && F.isMinimal(state, id, key);
+    var marking = upgrading || !F.isDone(state, id, key);
     var levelBefore = F.levelInfo(state.xp).level;
     var xpBefore = state.xp;
     var earnedBefore = marking ? earnedIds() : [];
+    var perfectBefore = F.isPerfect(state, key);
 
-    F.setDone(state, id, key, marking);
+    F.setDone(state, id, key, marking, minimal);
     var added = F.detectMilestones(state);
     commit();
     ui.celebrate = added.length ? added[added.length - 1].action : null;
     render();
     ui.celebrate = null;
-    if (marking) celebrate(id, key, added, levelBefore, state.xp - xpBefore, earnedBefore);
+    if (marking) celebrate(id, key, added, levelBefore, state.xp - xpBefore, earnedBefore, { minimal: minimal, upgrading: upgrading, perfectBefore: perfectBefore });
   }
 
   /** Acciones de varias veces al día: cada toque suma (o resta) una vez. */
@@ -117,39 +123,54 @@
   }
 
   function tap(id) {
-    if (F.goalOf(state, id) > 1) addOne(id, 1); else toggle(id);
+    if (F.goalOf(state, id) > 1) addOne(id, 1); else toggle(id, false);
   }
 
   /** Redibuja la tarjeta en edición sin perder lo escrito en el nombre. */
   function rerenderEditing() {
     var input = document.getElementById('nameInput');
     var value = input ? input.value : null;
+    var mini = document.getElementById('miniInput');
+    var miniValue = mini ? mini.value : null;
     F.renderActions(state, ui);
     var again = document.getElementById('nameInput');
     if (again && value !== null) again.value = value;
+    var miniAgain = document.getElementById('miniInput');
+    if (miniAgain && miniValue !== null) miniAgain.value = miniValue;
   }
 
   /** Reconocimiento al marcar: +XP, día completo, metas de racha y subida de nivel. */
-  function celebrate(id, key, added, levelBefore, gained, earnedBefore) {
+  function celebrate(id, key, added, levelBefore, gained, earnedBefore, how) {
+    how = how || {};
     var card = list.querySelector('[data-id="' + id + '"]');
     var color = F.getAction(state, id).color;
-    var streak = F.streakEndingAt(state, id, key);
-    var full = F.countDone(state, key) === F.ACTIONS_DEF.length;
+    var info = F.streakInfo(state, id, key), streak = info.n;
+    var full = F.isPerfect(state, key) && !how.perfectBefore;
     var level = F.levelInfo(state.xp).level;
     var colors = state.actions.map(function (a) { return a.color; });
+    var name = F.nameOn(state, id, key) || 'Tu hábito';
     var msgs = [];
 
     F.replay(card, 'pop');
     F.floatText(card, '+' + gained + ' XP', color);
-    F.buzz(12);
+    F.buzz(how.minimal ? 8 : 12);
+
+    // Lo mínimo cuenta: se reconoce sin hacer tanto ruido. Completarlo después sí se celebra.
+    if (how.minimal) msgs.push(name + ': lo mínimo también cuenta. La racha sigue');
+    else if (how.upgrading) { F.burst(card, [color], 12); msgs.push(name + ': completo'); }
+    if (info.grace && key === F.todayKey()) msgs.push('Racha salvada: volviste a tiempo');
+    else if (streak === 1 && !how.upgrading) {
+      var total = F.totalDays(state, id, key);
+      if (total > 1) msgs.push('Nueva racha · ya llevas ' + total + ' días en total');
+    }
 
     if (added.length) {
       F.burst(card, [color, '#ffffff'], 28);
       F.buzz([20, 60, 20, 60, 40]);
-      msgs.push((F.nameOn(state, id, key) || 'Tu hábito') + ': ' + F.MARK_TEXT[F.MILESTONE_DAYS]);
-    } else if (F.isMark(streak) && streak !== F.MILESTONE_DAYS) {
+      msgs.push(name + ': ' + F.MARK_TEXT[F.MILESTONE_DAYS]);
+    } else if (F.isMark(streak) && streak !== F.MILESTONE_DAYS && !how.upgrading) {
       F.burst(card, [color], 14);
-      msgs.push((F.nameOn(state, id, key) || 'Tu hábito') + ': ' + streak + ' días. ' + (F.MARK_TEXT[streak] || ''));
+      msgs.push(name + ': ' + streak + ' días. ' + (F.MARK_TEXT[streak] || ''));
     }
     if (full) {
       F.burst(document.getElementById('dayCount'), colors, 36);
@@ -173,12 +194,15 @@
     var id = ui.editing;
     if (!id) return;
     var input = document.getElementById('nameInput');
+    var mini = document.getElementById('miniInput');
     ui.editing = null;
     ui.replacing = false;
     if (save && input) {
       var value = input.value.trim().replace(/\s+/g, ' ');
       // Un nombre vacío deja el hábito «sin definir» (el historial conserva los nombres anteriores).
-      if (F.rename(state, id, value)) commit();
+      var changed = F.rename(state, id, value);
+      if (mini) changed = F.setMini(state, id, mini.value) || changed;
+      if (changed) commit();
     }
     render();
   }
@@ -295,6 +319,8 @@
       if (e.target.closest('[data-finish]')) finishEdit(true);
       return;
     }
+    var mb = e.target.closest('[data-mini]');
+    if (mb) { e.stopPropagation(); toggle(mb.getAttribute('data-mini'), true); return; }
     var tb = e.target.closest('[data-time]');
     if (tb) { e.stopPropagation(); timeAction(tb.getAttribute('data-time')); return; }
     if (e.target.closest('.time-panel')) return;

@@ -62,13 +62,10 @@
    * (para el panel); sin él, la mejor de todos los hábitos que pasaron por ahí (para los logros).
    */
   F.bestStreak = function (state, actionId, onlyCurrent) {
-    var best = 0, run = 0, prev = null;
+    var best = 0;
     var from = onlyCurrent ? F.epochOf(state, actionId, F.todayKey()) : '';
-    Object.keys(state.days).sort().forEach(function (key) {
-      if (key < from || !state.days[key][actionId]) return;
-      run = (prev && F.addDays(prev, 1) === key && F.sameEpoch(state, actionId, prev, key)) ? run + 1 : 1;
-      prev = key;
-      if (run > best) best = run;
+    F.eachRun(state, actionId, function (key, run) {
+      if (key >= from && run > best) best = run;
     });
     return best;
   };
@@ -80,6 +77,6 @@
 
   /** Días con las cinco acciones completadas. */
   F.perfectDays = function (state) {
-    return Object.keys(state.days).filter(function (k) { return F.countDone(state, k) === F.ACTIONS_DEF.length; }).length;
+    return Object.keys(state.days).filter(function (k) { return F.isPerfect(state, k); }).length;
   };
 })(window.FIVE);
