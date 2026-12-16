@@ -1014,3 +1014,37 @@ body.share-open { overflow: hidden; }
 @media (max-width: 380px) { .st-rec { grid-template-columns: 1fr; gap: 2px; } .st-rec dd { margin-bottom: 8px; } }
 @media (prefers-reduced-motion: reduce) { .tab-body { animation: none; } .st-track span { transition: none; } }
 .chart .hit.sel { stroke: none; fill: rgba(255, 255, 255, .05); }
+
+/* ── Logros (achievements.js) ─────────────────────────────── */
+.l-perfect5 { --bc: #b6d65a; } .l-perfect30 { --bc: linear-gradient(135deg, #b6d65a, #58cf98); }
+.l-formed3 { --bc: linear-gradient(135deg, #e3bd5f, #58cf98); } .l-racha200 { --bc: linear-gradient(135deg, #fff1c1, #9a88f2); }
+.l-acc100 { --bc: #f2994a; } .l-acc5000 { --bc: linear-gradient(135deg, #f2994a, #ec6a5c); }
+.l-nivel10 { --bc: #d4915c; } .l-nivel30 { --bc: #8fb3e8; } .l-nivel50 { --bc: #f2d16b; }
+.l-tiempo10 { --bc: #9a88f2; } .l-tiempo100 { --bc: linear-gradient(135deg, #9a88f2, #f08fc0); }
+.l-col5 { --bc: #5fd0d0; } .l-colframe { --bc: #c0c6d2; } .l-colbanner { --bc: #4fb0e6; } .l-colsticker { --bc: #f08fc0; }
+.l-vuelta { --bc: #58cf98; } .l-salvada { --bc: #5fd0d0; } .l-anual { --bc: linear-gradient(135deg, #f7d774, #58cf98); }
+.l-nuevo, .l-finde, .l-cinco21 { --bc: linear-gradient(135deg, #e3bd5f, #ec6a5c, #9a88f2, #4fb0e6, #58cf98); }
+.ach { display: grid; gap: 14px; }
+.ach-head { display: grid; gap: 8px; font-size: .86rem; color: var(--muted); }
+.ach-head b { color: var(--text); font-size: 1.6rem; font-weight: 750; margin-right: 4px; }
+.ach-bar { height: 6px; border-radius: 4px; background: rgba(255, 255, 255, .06); overflow: hidden; }
+.ach-bar span { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #e3bd5f, #4fb0e6, #ec6a5c, #9a88f2, #58cf98); }
+.ach-cat h5 { font-size: .8rem; font-weight: 650; margin-bottom: 8px; }
+.ach-cat h5 small { font-family: var(--mono); font-size: .64rem; color: var(--muted2); font-weight: 400; margin-left: 6px; }
+.ach-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.ach-it { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.ach-ic { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--bc, var(--text)); }
+.ach-ic i { font-style: normal; font-weight: 800; font-size: .8rem; letter-spacing: -.04em; color: var(--ink); }
+.ach-it:not(.own) .ach-ic { background: rgba(255, 255, 255, .06); box-shadow: none; }
+.ach-it:not(.own) .ach-ic i { color: var(--muted2); }
+.ach-it.secret .ach-ic { border: 1px dashed var(--muted2); }
+.ach-tx { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ach-tx b { font-size: .88rem; }
+.ach-tx > span:not(.it-need) { font-size: .76rem; color: var(--muted); }
+.ach-tx small { font-family: var(--mono); font-size: .62rem; color: var(--muted2); }
+.ach-it.own .ach-tx small { color: var(--muted); }
+.ach-tx .it-need { margin-top: 4px; }
+.ach-it .it-btn { flex: none; margin: 0; padding: 0 10px; min-height: 36px; font-size: .68rem; }
+.ach-it .it-btn.on { color: var(--text); background: rgba(255, 255, 255, .08); }
+.seg.tabs button { font-size: .8rem; padding: 0 4px; }
+@media (max-width: 360px) { .seg.tabs button { font-size: .72rem; letter-spacing: -.01em; } }

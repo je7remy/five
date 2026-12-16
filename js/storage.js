@@ -8,6 +8,7 @@
  *   days: { 'YYYY-MM-DD': { <actionId>: true } },
  *   stamps: { 'YYYY-MM-DD': ms },   // última modificación de cada día
  *   marks: { 'YYYY-MM-DD': { <actionId>: ms } },  // última modificación de cada acción ese día (fusión por acción)
+ *   earned: { <idLogro>: 'YYYY-MM-DD' },          // fecha en que se obtuvo cada logro (ver achievements.js)
  *   late: { 'YYYY-MM-DD': { <actionId>: true } },  // marcada con más de LATE_XP_DAYS de retraso: sin XP
  *   milestones: [{ action, date, days, name }],
  *   xp: number,
@@ -66,6 +67,7 @@
     if (!s.stamps || typeof s.stamps !== 'object') s.stamps = {};
     if (!isObj(s.marks)) s.marks = {};
     if (!isObj(s.late)) s.late = {};
+    if (!isObj(s.earned)) s.earned = {};
     if (!Array.isArray(s.milestones)) s.milestones = [];
     if (!Array.isArray(s.actions)) s.actions = [];
     var base = fresh();
