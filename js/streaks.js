@@ -9,8 +9,8 @@
    * `lastGrace`: último día en que se perdonó un hueco dentro de esta racha.
    * Nunca cruza el cambio de un hábito por otro en el mismo hueco.
    */
-  F.linkStep = function (state, actionId, prev, key, lastGrace) {
-    if (!prev || !F.sameEpoch(state, actionId, prev, key)) return null;
+  F.linkStep = function (state, actionId, prev, key, lastGrace, epochChecked) {
+    if (!prev || (!epochChecked && !F.sameEpoch(state, actionId, prev, key))) return null;
     var missed = F.daysBetween(prev, key) - 1;
     if (missed === 0) return 'next';
     if (missed < 1 || missed > F.GRACE_DAYS) return null;
@@ -26,9 +26,16 @@
    */
   F.eachRun = function (state, actionId, each, upTo) {
     var run = 0, prev = null, lastGrace = null, step = null;
+    // Fechas en que empezó un hábito nuevo en este hueco: se calculan una vez (antes, en cada paso),
+    // porque esta función se llama muchas veces en cada toque y con años de historial pesaba.
+    var starts = F.getAction(state, actionId).names.filter(function (n) { return n.fresh; }).map(function (n) { return n.from; });
+    function sameEpoch(a, b) {
+      for (var i = 0; i < starts.length; i++) if (starts[i] > a && starts[i] <= b) return false;
+      return true;
+    }
     Object.keys(state.days).sort().forEach(function (key) {
       if ((upTo && key > upTo) || !state.days[key][actionId]) return;
-      step = F.linkStep(state, actionId, prev, key, lastGrace);
+      step = !prev || !sameEpoch(prev, key) ? null : F.linkStep(state, actionId, prev, key, lastGrace, true);
       if (step === 'grace') lastGrace = key;
       if (step) run++; else { run = 1; lastGrace = null; }
       if (each) each(key, run, step, prev);

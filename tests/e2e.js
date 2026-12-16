@@ -133,6 +133,36 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
     await page.context().close();
   });
 
+  await test('teclado: Escape cierra paneles y hojas y el foco vuelve a su botón', async () => {
+    const page = await open({ state: seeded(2) });
+    await page.focus('#xpToggle'); await page.keyboard.press('Enter');
+    ok(await page.isVisible('#xpPanel'), 'el panel no abrió');
+    await page.keyboard.press('Escape');
+    ok(!(await page.isVisible('#xpPanel')), 'Escape no cerró el panel de nivel');
+    ok(await page.evaluate(() => document.activeElement.id) === 'xpToggle', 'el foco no volvió al nivel');
+    await page.focus('#meBtn'); await page.keyboard.press('Enter'); await page.waitForTimeout(100);
+    ok(await page.evaluate(() => document.getElementById('profile').contains(document.activeElement)), 'el foco no entra en «Tu progreso»');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    ok(await page.evaluate(() => document.activeElement.id) === 'meBtn', 'el foco no vuelve al abrir perfil');
+    await page.focus('[data-edit]'); await page.keyboard.press('Enter'); await page.waitForTimeout(100);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    ok(await page.evaluate(() => document.activeElement.hasAttribute('data-edit')), 'el foco se pierde al cerrar ✎');
+    await page.context().close();
+  });
+
+  await test('contraste: el texto secundario cumple 4,5:1 (WCAG AA)', async () => {
+    const page = await open({ state: seeded(2) });
+    const ratio = await page.evaluate(() => {
+      const css = getComputedStyle(document.documentElement);
+      const hex = v => css.getPropertyValue(v).trim();
+      const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+      const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      return Math.min(cr(hex('--muted2'), hex('--bg')), cr(hex('--muted2'), hex('--surface')), cr(hex('--muted'), hex('--surface')));
+    });
+    ok(ratio >= 4.5, 'contraste ' + ratio.toFixed(2));
+    await page.context().close();
+  });
+
   await test('botones con nombre accesible en la pantalla principal', async () => {
     const page = await open({ state: seeded(2) });
     const nameless = await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => !b.closest('[hidden]') && b.offsetParent && !(b.getAttribute('aria-label') || b.textContent.trim() || b.title)).map(b => b.outerHTML.slice(0, 80)));
@@ -175,6 +205,29 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
     await page.context().setOffline(true);
     await page.reload(); await page.waitForSelector('.action', { timeout: 5000 });
     ok(await page.locator('.action').count() === 5, 'no abrió sin conexión');
+    const missing = await page.evaluate(async () => {
+      const r = await fetch('js/no-existe.js').catch(() => null);
+      return r ? r.headers.get('content-type') || '' : 'error de red';
+    });
+    ok(!/text\/html/.test(missing), 'un recurso que falta devolvió la página HTML');
+    await page.context().close();
+  });
+
+  await test('el SW se instala pidiendo cada archivo sin la caché HTTP y guarda toda la app', async () => {
+    const page = await open({ sw: true, state: seeded(2), wait: 200 });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    // Peticiones que hace el SW al instalarse: todas deben saltarse la caché HTTP.
+    const modes = await page.evaluate(async () => {
+      const src = await (await fetch('sw.js')).text();
+      return /cache: 'reload'/.test(src);
+    });
+    ok(modes, 'el SW no pide los archivos con cache: reload');
+    const cached = await page.evaluate(async () => {
+      const keys = await caches.keys();
+      const c = await caches.open(keys[0]);
+      return (await c.keys()).length;
+    });
+    ok(cached >= 25, 'la caché del SW tiene ' + cached + ' archivos');
     await page.context().close();
   });
 

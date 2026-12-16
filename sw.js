@@ -1,6 +1,6 @@
 // Constante — service worker: guarda la app para abrir sin conexión.
 // Al cambiar cualquier archivo, sube el número de CACHE.
-const CACHE = 'five-v29';
+const CACHE = 'five-v31';
 const SHELL = [
   './', './index.html', './manifest.json', './css/style.css',
   './js/definitions.js', './js/config.js', './js/dates.js', './js/storage.js', './js/record.js',
@@ -8,8 +8,12 @@ const SHELL = [
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/badge-96.png'
 ];
 
+// `cache: 'reload'` pide cada archivo al servidor saltándose la caché HTTP del navegador: GitHub Pages
+// sirve con unos minutos de caché y, sin esto, una versión nueva podía guardar el JavaScript anterior.
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -24,8 +28,12 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   // Solo los archivos de la app; las peticiones a Supabase van directo a la red.
   if (new URL(e.request.url).origin !== self.location.origin) return;
+  // Una página (navegación) sin conexión recibe la app guardada; cualquier otro archivo que falte
+  // falla como un error de red normal, nunca con el HTML en su lugar.
+  const page = e.request.mode === 'navigate';
   e.respondWith(
-    caches.match(e.request).then(hit => hit || fetch(e.request).catch(() => caches.match('./index.html')))
+    caches.match(e.request, { ignoreSearch: page }).then(hit => hit || fetch(e.request).catch(() =>
+      page ? caches.match('./index.html') : Response.error()))
   );
 });
 
