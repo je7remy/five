@@ -665,16 +665,18 @@ function cloudEnv(row, opts) {
   opts = opts || {};
   const st = {}, calls = [];
   const c = {
-    console, Date, Math, JSON, Promise, setTimeout, clearTimeout, AbortController,
+    console, Date, Math, JSON, Promise, setTimeout, clearTimeout, AbortController, atob, escape,
     localStorage: { getItem: k => (k in st ? st[k] : null), setItem: (k, v) => { st[k] = String(v); }, removeItem: k => { delete st[k]; } },
     document: { addEventListener() {} }, addEventListener() {}, navigator: { onLine: true },
-    location: { origin: 'https://x', pathname: '/five/', hash: '', search: '' }, history: { replaceState() {} }
+    location: Object.assign({ origin: 'https://x', pathname: '/five/', hash: '', search: '', assign(u) { this.assigned = u; } }, opts.location),
+    history: { replaceState(a, b, u) { opts.replaced = u; } }
   };
   c.window = c; c.FIVE = { CLOUD: { url: 'https://db', key: 'k' } };
   c.fetch = (url, o) => {
     o = o || {}; calls.push({ url, method: o.method || 'GET', auth: o.headers && o.headers.Authorization });
     const reply = (status, body) => Promise.resolve({ ok: status < 300, status, text: () => Promise.resolve(JSON.stringify(body)) });
     if (opts.hang) return new Promise((res, rej) => { o.signal && o.signal.addEventListener('abort', () => { const e = new Error('abort'); e.name = 'AbortError'; rej(e); }); });
+    if (/auth\/v1\/settings/.test(url)) return reply(200, opts.settings || { external: { email: true } });
     if (/auth\/v1\/token/.test(url)) { opts.refreshed = (opts.refreshed || 0) + 1; return reply(200, { access_token: jwt(9e9, 'u'), refresh_token: 'r2', expires_in: 3600 }); }
     if (opts.reject401 && opts.reject401-- > 0) return reply(401, { message: 'JWT expired' });
     if (o.method === 'PATCH') {
@@ -688,7 +690,7 @@ function cloudEnv(row, opts) {
   vm.createContext(c);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'cloud.js'), 'utf8'), c, { filename: 'cloud.js' });
   st['five.session'] = JSON.stringify({ access_token: jwt(9e9, 'u'), refresh_token: 'r', expires_at: 9e12, user_id: 'u' });
-  return { cloud: c.FIVE.cloud, store: st, calls, opts };
+  return { cloud: c.FIVE.cloud, store: st, calls, opts, ctx: c };
 }
 function jwt(exp, sub) { return 'h.' + Buffer.from(JSON.stringify({ exp, sub })).toString('base64') + '.s'; }
 
@@ -749,6 +751,38 @@ testAsync('dos dispositivos: la segunda subida fusiona en vez de pisar', async (
   env.cloud.onRemote = r => { if (r) local = F.mergeStates(local, r); return local; };
   await env.cloud.sync();
   eq(Object.keys(row.data.days[today]).sort(), ['agua', 'orar']);
+});
+
+testAsync('Google: el botón solo aparece si el proveedor está activo en Supabase', async () => {
+  const off = cloudEnv({ user_id: 'u', data: null });
+  delete off.store['five.session'];
+  off.cloud.start(); await new Promise(r => setTimeout(r, 0));
+  eq(off.cloud.providers.google, false);
+  const on = cloudEnv({ user_id: 'u', data: null }, { settings: { external: { email: true, google: true } } });
+  delete on.store['five.session'];
+  on.cloud.start(); await new Promise(r => setTimeout(r, 0));
+  eq(on.cloud.providers.google, true);
+  on.cloud.signInWithGoogle();
+  eq(on.ctx.location.assigned, 'https://db/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent('https://x/five/'));
+});
+
+testAsync('Google: al volver, la sesión del fragmento se guarda y se limpia la dirección', async () => {
+  const tok = jwt(9e9, 'g');
+  const env = cloudEnv({ user_id: 'g', data: null }, { location: { hash: '#access_token=' + tok + '&refresh_token=rg&expires_in=3600&token_type=bearer' } });
+  delete env.store['five.session'];
+  env.cloud.onRemote = () => fresh();
+  env.cloud.start(); await new Promise(r => setTimeout(r, 0));
+  eq(JSON.parse(env.store['five.session']).user_id, 'g');
+  eq(env.opts.replaced, '/five/');
+});
+
+testAsync('Google: si se cancela, se muestra el motivo y no hay sesión', async () => {
+  const env = cloudEnv({ user_id: 'u', data: null }, { location: { search: '?error=access_denied&error_description=The+user+denied' } });
+  delete env.store['five.session'];
+  env.cloud.start();
+  eq(env.cloud.status, 'out');
+  eq(env.cloud.error, 'Se canceló el acceso.');
+  eq(env.opts.replaced, '/five/');
 });
 
 // ── Avisos: reglas de la Edge Function (supabase/functions/recordatorios/logic.ts) ──

@@ -475,6 +475,7 @@
     var b = e.target.closest('[data-cloud]');
     if (!b) return;
     var what = b.getAttribute('data-cloud');
+    if (what === 'google') F.cloud.signInWithGoogle();
     if (what === 'sync') F.cloud.sync();
     if (what === 'logout') F.cloud.logout();
     if (what === 'export') { F.exportData(state); F.notify('Copia descargada.'); }

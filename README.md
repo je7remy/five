@@ -384,8 +384,12 @@ Es opcional: sin configurar, la app funciona igual, pero solo en ese dispositivo
 - Para gastar poca transferencia, primero se pregunta solo la fecha de la copia en la nube; el historial se
   descarga únicamente si otro dispositivo lo cambió. La subida es condicional: si otro dispositivo subió entre medias,
   se vuelve a fusionar con su versión en lugar de pisarla.
-- **Entrar**: toca «Sin copia en la nube» bajo el nivel, escribe tu correo y abre el enlace que te llega
-  **en el mismo dispositivo**. No hay contraseñas.
+- **Entrar**: toca «Sin copia en la nube» bajo el nivel y elige **«Continuar con Google»** o escribe tu correo y abre
+  el enlace que te llega **en el mismo dispositivo**. No hay contraseñas. El botón de Google solo aparece si el proveedor
+  está activo en Supabase (la app lo consulta al abrir).
+- **Correo y Google son la misma cuenta** si el correo es el mismo: Supabase vincula las dos formas de entrar al mismo
+  usuario (vinculación automática de identidades), así que el historial no se separa. Si entras con Google con un correo
+  distinto al que usabas, será otra cuenta.
 - El indicador muestra el estado: guardado en la nube, sincronizando, sin conexión o error.
 - **Fusión sin pérdidas**: cada acción de cada día gana su versión modificada más tarde (`marks`), con sus veces,
   minutos y marca de versión mínima; si una copia la tiene hecha a tiempo, una marca tardía de otro dispositivo no le
@@ -413,7 +417,11 @@ Es opcional: sin configurar, la app funciona igual, pero solo en ese dispositivo
    para que cada usuario solo vea lo suyo (RLS) y da los permisos de la API.
 3. **Authentication → URL Configuration**: en *Site URL* y en *Redirect URLs* pon la dirección donde abres la app
    (por ejemplo `https://je7remy.github.io/five/` y `https://je7remy.github.io/five/**`).
-4. **Project Settings → API**: copia la *Project URL* y la clave pública (*publishable* o *anon*) en `js/config.js`.
+4. *(Opcional)* **Continuar con Google**: en Google Cloud Console crea un cliente OAuth de tipo *Aplicación web* con
+   el origen JavaScript `https://je7remy.github.io` y el URI de redirección `https://<tu-proyecto>.supabase.co/auth/v1/callback`
+   (lo muestra Supabase en *Authentication → Sign In / Providers → Google*). Pega ahí el *Client ID* y el *Client secret*
+   y activa Google. Guía oficial: https://supabase.com/docs/guides/auth/social-sign-in/auth-google
+5. **Project Settings → API**: copia la *Project URL* y la clave pública (*publishable* o *anon*) en `js/config.js`.
    Nunca pongas ahí la clave secreta (*service_role* / *secret*).
 
 Notas:
@@ -536,7 +544,7 @@ js/share.js          imágenes para compartir (canvas) y hoja de compartir
 js/effects.js        celebraciones visuales (+XP, destellos, vibración)
 js/push.js           avisos: permiso y suscripción Web Push de este dispositivo
 js/merge.js          fusión de datos entre dispositivos
-js/cloud.js          acceso por correo y sincronización con Supabase
+js/cloud.js          acceso por correo o Google y sincronización con Supabase
 js/render.js         interfaz: acciones, calendario, nivel y nube
 js/profile.js        interfaz: perfil y tienda
 js/setup.js          bienvenida: elegir los cinco hábitos
