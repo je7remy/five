@@ -305,6 +305,18 @@ test('rendimiento: logros con dos años de datos en menos de 100 ms', () => {
   console.log('      (' + ms.toFixed(0) + ' ms)'); ok(ms < 100, ms.toFixed(0) + ' ms');
 });
 
+test('rendimiento: un toque completo con dos años de historial en menos de 60 ms', () => {
+  const s = fresh();
+  for (let i = 730; i >= 1; i--) { const d = {}; F.ACTIONS_DEF.forEach((x, j) => { if ((i + j) % 9) d[x.id] = true; }); s.days[ago(i)] = d; }
+  s.xp = F.computeXp(s);
+  const t = process.hrtime.bigint();
+  // Lo que hace la app en cada toque: marcar, hitos y maestrías, desafíos, XP y logros.
+  F.setDone(s, 'orar', today, true); F.detectMilestones(s); F.checkChallenges(s); s.xp = F.computeXp(s); F.recordEarned(s);
+  F.progressStats(s);
+  const ms = Number(process.hrtime.bigint() - t) / 1e6;
+  console.log('      (' + ms.toFixed(0) + ' ms)'); ok(ms < 60, ms.toFixed(0) + ' ms');
+});
+
 console.log('Maestrías');
 
 test('rachas de 66, 100, 200 y 365 días quedan registradas y suman XP', () => {

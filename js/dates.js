@@ -22,9 +22,23 @@
     return F.dateKey(d);
   };
 
-  /** Días de `a` a `b` (b − a). Redondea para no fallar en los cambios de hora. */
+  /**
+   * Número de día de una fecha 'YYYY-MM-DD' (días desde 1970). Se calcula en UTC, así que los
+   * cambios de hora no lo afectan, y se recuerda: las rachas lo piden miles de veces por toque.
+   */
+  var dayNums = {}, dayCount = 0;
+  function dayNum(key) {
+    var n = dayNums[key];
+    if (n === undefined) {
+      if (++dayCount > 20000) { dayNums = {}; dayCount = 1; }
+      n = dayNums[key] = Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10)) / 86400000;
+    }
+    return n;
+  }
+
+  /** Días de `a` a `b` (b − a). */
   F.daysBetween = function (a, b) {
-    return Math.round((F.parseKey(b) - F.parseKey(a)) / 86400000);
+    return dayNum(b) - dayNum(a);
   };
 
   F.MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
