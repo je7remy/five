@@ -160,7 +160,9 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 
 ## Avisos (notificaciones)
 
-- ✎ → «Avisos»: añade una o varias horas por acción (por ejemplo, agua a las 10:00, 13:00 y 16:00).
+- Arriba, bajo «Guardado en la nube», está **«Activar avisos»**: abre un panel con todas las horas de aviso de los cinco,
+  el botón para activarlos en ese dispositivo y **«Enviarme un aviso de prueba»** para comprobar que llegan.
+- También desde ✎ → «Avisos»: añade una o varias horas por acción (por ejemplo, agua a las 10:00, 13:00 y 16:00).
 - Solo avisa **si la acción aún no está hecha** ese día. Para el agua dice cuántos llevas.
 - Hace falta la copia en la nube con sesión iniciada. La primera vez, la app pide permiso de notificaciones en ese
   dispositivo («Activar avisos en este dispositivo»). Se pueden desactivar con «desactivar» o desde los ajustes del teléfono.
