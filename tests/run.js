@@ -13,7 +13,7 @@ const ctx = {
 };
 ctx.window = ctx;
 vm.createContext(ctx);
-['definitions', 'dates', 'storage', 'record', 'streaks', 'levels', 'xp', 'shop', 'links', 'stickers', 'merge', 'backup']
+['definitions', 'dates', 'storage', 'record', 'streaks', 'levels', 'xp', 'shop', 'ranks', 'links', 'stickers', 'merge', 'backup']
   .forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), ctx, { filename: f + '.js' }));
 const F = ctx.FIVE;
 
@@ -185,6 +185,43 @@ test('importar un archivo exportado lo combina sin borrar', () => {
   const file = JSON.stringify({ formato: 'constante.datos', version: 1, datos: (() => { const b = fresh(); b.days[ago(50)] = { agua: true }; return b; })() });
   const m = F.mergeStates(a, F.parseImport(file));
   ok(F.isDone(m, 'orar', ago(1)) && F.isDone(m, 'agua', ago(50)));
+});
+
+console.log('Rangos y niveles');
+
+test('rangos por nivel: Semilla 1, Brote 5, Raíz 10, Roble 20, Cumbre 30, Faro 50', () => {
+  eq([1, 4, 5, 9, 10, 19, 20, 30, 49, 50, 80].map(n => F.rankOf(n).name),
+    ['Semilla', 'Semilla', 'Brote', 'Brote', 'Raíz', 'Raíz', 'Roble', 'Cumbre', 'Cumbre', 'Faro', 'Faro']);
+});
+
+test('xpForLevel es la inversa de levelInfo', () => {
+  for (let n = 1; n < 60; n++) { eq(F.levelInfo(F.xpForLevel(n)).level, n); eq(F.levelInfo(F.xpForLevel(n) - 1).level, Math.max(1, n - 1)); }
+});
+
+test('la XP por día suma la XP total', () => {
+  const s = fresh();
+  for (let i = 30; i >= 0; i--) F.ACTIONS_DEF.forEach(d => { s.days[ago(i)] = s.days[ago(i)] || {}; s.days[ago(i)][d.id] = true; });
+  F.detectMilestones(s);
+  s.objectives.push({ action: 'quinta', name: 'x', from: ago(30), to: ago(2), days: 28, at: 1 });
+  const by = F.xpByDay(s); let sum = 0; for (const k in by) sum += by[k];
+  eq(sum, F.computeXp(s)); eq(sum, 31 * 75 + 5 * 100 + 200);
+});
+
+test('historial de niveles: fechas crecientes y llega al nivel actual', () => {
+  const s = fresh();
+  for (let i = 40; i >= 0; i--) s.days[ago(i)] = { orar: true, agua: true };
+  s.xp = F.computeXp(s);
+  const h = F.levelHistory(s);
+  eq(h[h.length - 1].level, F.levelInfo(s.xp).level);
+  ok(h.every((x, i) => !i || x.date >= h[i - 1].date));
+});
+
+test('títulos: solo los de rangos alcanzados; uno no desbloqueado no se puede elegir', () => {
+  const s = fresh(); s.xp = F.xpForLevel(10);
+  eq(F.titlesFor(s).map(t => t.name), ['Primer paso', 'En crecimiento', 'Con raíces']);
+  ok(!F.setTitle(s, 'rank:faro')); ok(F.setTitle(s, 'rank:brote'));
+  eq(F.currentTitle(s).name, 'En crecimiento');
+  s.xp = 0; eq(F.currentTitle(s).name, 'Primer paso', 'si baja la XP se muestra el del rango actual');
 });
 
 console.log('\n' + passed + ' pruebas correctas' + (failed ? ', ' + failed + ' fallidas' : ''));

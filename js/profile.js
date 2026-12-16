@@ -71,6 +71,7 @@
           F.avatarHtml(state, eq.frame, 'av-lg', eq.aura) +
           '<div class="card-id">' +
             '<p class="pf-name' + (p.name ? '' : ' empty') + '">' + esc(p.name || 'Tu nombre') + '</p>' +
+            titleHtml(state) +
             '<p class="pf-motto">' + esc(p.motto || F.DEFAULT_MOTTO) + '</p>' +
           '</div>' +
           (badges ? '<div class="bdgs">' + badges + '</div>' : '') +
@@ -96,6 +97,7 @@
           '</div>' +
           '<label>Nombre<input id="pfName" maxlength="32" autocomplete="nickname" value="' + esc(p.name) + '" placeholder="¿Cómo te llamas?"></label>' +
           '<label>Lema<input id="pfMotto" maxlength="70" value="' + esc(p.motto) + '" placeholder="' + esc(F.DEFAULT_MOTTO) + '"></label>' +
+          titlePicker(state) +
           F.linksEditorHtml(state) +
           '<button type="button" class="pill solid" data-p="save">Listo</button>' +
         '</section>';
@@ -128,6 +130,23 @@
     if (ui.profileEdit && ui.focusProfile) { var n = $('pfName'); if (n) n.focus(); }
     ui.focusProfile = false;
   };
+
+  /** Título y rango bajo el nombre. */
+  function titleHtml(state) {
+    var t = F.currentTitle(state), rank = F.rankOf(F.levelInfo(state.xp).level);
+    return '<p class="pf-title" style="--rk:' + t.rank.color + '">' + F.rankGlyph(t.rank) + esc(t.name) +
+      '<span> · ' + esc(rank.name) + '</span></p>';
+  }
+
+  /** Elegir qué título mostrar entre los desbloqueados. */
+  function titlePicker(state) {
+    var cur = F.currentTitle(state).id;
+    return '<div class="pf-titles"><span class="lbl">Título</span><div class="chips">' +
+      F.titlesFor(state).map(function (t) {
+        var on = t.id === cur;
+        return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-title="' + t.id + '" aria-pressed="' + on + '" style="--rk:' + t.rank.color + '">' + esc(t.name) + '</button>';
+      }).join('') + '</div></div>';
+  }
 
   /** Objetivo actual y objetivos conseguidos (los más recientes primero). */
   function objectivesHtml(state) {

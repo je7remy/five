@@ -286,11 +286,13 @@
   // ── Experiencia ───────────────────────────────────────────
   F.renderXp = function (state, ui) {
     var info = F.levelInfo(state.xp);
+    var rank = F.rankOf(info.level), next = F.nextRank(info.level);
     $('lvlValue').textContent = info.level;
+    $('rkGlyph').innerHTML = F.rankGlyph(rank);
     $('lvlFill').style.width = info.pct + '%';
     $('xpValue').textContent = info.into;
     $('xpNext').textContent = info.need;
-    $('xpToggle').setAttribute('aria-label', 'Nivel ' + info.level + ', ' + state.xp + ' XP en total');
+    $('xpToggle').setAttribute('aria-label', 'Nivel ' + info.level + ', rango ' + rank.name + ', ' + state.xp + ' XP en total');
     var panel = $('xpPanel');
     panel.hidden = !ui.xpOpen;
     $('xpToggle').setAttribute('aria-expanded', ui.xpOpen);
@@ -313,13 +315,31 @@
         (F.isFormed(state, def.id, F.todayKey()) ? ' <span class="hb-star">✦</span>' : '') + '</span>' +
         '<span class="hb-num">' + now + ' <small>· mejor ' + best + ' · total ' + all + '</small></span></li>';
     }).join('');
+    var unlocks = F.nextUnlocks(state, 3).map(function (u) {
+      return '<li><span class="nu-lv">Nivel ' + u.level + '</span><span>' + esc(u.text) + '</span></li>';
+    }).join('');
+    var hist = F.levelHistory(state).slice(-5).reverse().map(function (h) {
+      return '<li><span class="ml-name">Nivel ' + h.level + (F.rankOf(h.level).from === h.level ? ' · ' + F.rankOf(h.level).name : '') + '</span>' +
+        '<span class="ml-date">' + F.longDate(h.date) + '</span></li>';
+    }).join('');
+    var ranks = F.RANKS.map(function (r) {
+      var on = info.level >= r.from;
+      return '<li class="rk-step' + (on ? ' on' : '') + (r === rank ? ' cur' : '') + '" style="--rk:' + r.color + '" title="' + esc(r.name + ' · desde el nivel ' + r.from) + '">' +
+        F.rankGlyph(r) + '<span>' + r.name + '</span></li>';
+    }).join('');
     panel.innerHTML =
-      '<p class="lv-big">Nivel ' + info.level + '</p>' +
-      '<p class="xp-line">' + state.xp + ' XP en total · faltan ' + (info.need - info.into) + ' para el nivel ' + (info.level + 1) + '</p>' +
+      '<div class="rk-head" style="--rk:' + rank.color + '">' + F.rankGlyph(rank, 'big') +
+        '<div><p class="lv-big">' + rank.name + ' · Nivel ' + info.level + '</p>' +
+        '<p class="xp-line">' + esc(rank.text) + '</p></div></div>' +
+      '<ol class="rk-path" aria-label="Rangos">' + ranks + '</ol>' +
+      '<p class="xp-line">' + state.xp + ' XP en total · faltan ' + (info.need - info.into) + ' para el nivel ' + (info.level + 1) +
+        (next ? ' · ' + (F.xpForLevel(next.from) - state.xp) + ' para ' + next.name : '') + '</p>' +
       '<p class="xp-line">' + total + ' acciones · ' + perfect + (perfect === 1 ? ' día completo' : ' días completos') + ' · ' +
         state.milestones.length + (state.milestones.length === 1 ? ' hito' : ' hitos') + '</p>' +
+      (unlocks ? '<p class="sec">Próximos desbloqueos</p><ul class="nu">' + unlocks + '</ul>' : '') +
       '<p class="sec">Rachas (actual · mejor · días en total)</p><ul class="hb">' + habits + '</ul>' +
       '<p class="sec">Hábitos formados</p><ul class="ml">' + list + '</ul>' +
+      (hist ? '<p class="sec">Últimos niveles</p><ul class="ml">' + hist + '</ul>' : '') +
       '<p class="fine">+' + F.XP_PER_COMPLETION + ' por acción · +' + F.XP_PER_PERFECT_DAY + ' por día completo · +' +
         F.XP_PER_MILESTONE + ' por cada ' + F.MILESTONE_DAYS + ' días seguidos · +' + F.XP_PER_MINIMAL + ' por hacer lo mínimo. ' +
         (F.GRACE_DAYS ? 'Si un día se te pasa y vuelves al siguiente, la racha sigue (una vez cada ' + F.GRACE_COOLDOWN + ' días). ' : '') +
