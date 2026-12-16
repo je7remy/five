@@ -12,6 +12,8 @@ create table if not exists public.push_subs (
   updated_at timestamptz not null default now()
 );
 create index if not exists push_subs_user on public.push_subs (user_id);
+-- Intentos fallidos seguidos del aviso pendiente (la función reintenta hasta 3 veces). 2026-12-16.
+alter table public.push_subs add column if not exists fails smallint not null default 0;
 
 alter table public.push_subs enable row level security;
 grant select, insert, update, delete on table public.push_subs to authenticated;

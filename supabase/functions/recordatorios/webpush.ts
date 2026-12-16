@@ -3,27 +3,30 @@
 
 const enc = new TextEncoder();
 
-export function b64u(bytes: Uint8Array): string {
+/** Bytes sobre un ArrayBuffer normal (lo que piden WebCrypto y fetch). */
+type Bytes = Uint8Array<ArrayBuffer>;
+
+export function b64u(bytes: Bytes): string {
   let s = '';
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export function unb64u(str: string): Uint8Array {
+export function unb64u(str: string): Bytes {
   const s = atob(str.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (str.length % 4)) % 4));
   const out = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
   return out;
 }
 
-function concat(...parts: Uint8Array[]): Uint8Array {
+function concat(...parts: Bytes[]): Bytes {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let o = 0;
   for (const p of parts) { out.set(p, o); o += p.length; }
   return out;
 }
 
-async function hmac(key: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
+async function hmac(key: Bytes, data: Bytes): Promise<Bytes> {
   const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return new Uint8Array(await crypto.subtle.sign('HMAC', k, data));
 }
@@ -48,7 +51,7 @@ async function vapidHeader(endpoint: string, vapid: Vapid): Promise<string> {
 }
 
 /** Cifra `payload` para una suscripción (p256dh y auth en base64url). Devuelve el cuerpo aes128gcm. */
-export async function encrypt(payload: Uint8Array, p256dh: string, authSecret: string, salt?: Uint8Array): Promise<Uint8Array> {
+export async function encrypt(payload: Bytes, p256dh: string, authSecret: string, salt?: Bytes): Promise<Bytes> {
   const uaPublic = unb64u(p256dh);
   const auth = unb64u(authSecret);
   salt = salt || crypto.getRandomValues(new Uint8Array(16));
@@ -78,19 +81,22 @@ export async function encrypt(payload: Uint8Array, p256dh: string, authSecret: s
 export type Sub = { endpoint: string; p256dh: string; auth: string };
 
 /** Envía un mensaje. Devuelve el código HTTP del servicio push (201 = aceptado; 404/410 = suscripción caducada). */
-export async function sendPush(sub: Sub, data: unknown, vapid: Vapid, ttl = 3600): Promise<number> {
+/**
+ * `topic` (opcional, hasta 32 caracteres [A-Za-z0-9_-]): el servicio Push sustituye un mensaje aún no
+ * entregado con el mismo topic, así un reintento no llega como dos avisos.
+ * La petición se corta a los 10 s (un error de red se trata como resultado ambiguo).
+ */
+export async function sendPush(sub: Sub, data: unknown, vapid: Vapid, ttl = 3600, topic?: string): Promise<number> {
   const body = await encrypt(enc.encode(JSON.stringify(data)), sub.p256dh, sub.auth);
-  const res = await fetch(sub.endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: await vapidHeader(sub.endpoint, vapid),
-      'Content-Encoding': 'aes128gcm',
-      'Content-Type': 'application/octet-stream',
-      TTL: String(ttl),
-      Urgency: 'normal'
-    },
-    body
-  });
+  const headers: Record<string, string> = {
+    Authorization: await vapidHeader(sub.endpoint, vapid),
+    'Content-Encoding': 'aes128gcm',
+    'Content-Type': 'application/octet-stream',
+    TTL: String(ttl),
+    Urgency: 'normal'
+  };
+  if (topic && /^[A-Za-z0-9_-]{1,32}$/.test(topic)) headers.Topic = topic;
+  const res = await fetch(sub.endpoint, { method: 'POST', headers, body, signal: AbortSignal.timeout(10000) });
   await res.body?.cancel();
   return res.status;
 }
