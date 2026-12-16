@@ -41,6 +41,7 @@
   function render() {
     F.applyTheme(state);
     F.renderActions(state, ui);
+    F.renderSleep(state, ui);
     F.renderCalendar(state, ui);
     F.renderXp(state, ui);
     F.renderCloud(ui);
@@ -61,6 +62,7 @@
     ui.selected = key;
     ui.editing = null;
     ui.timing = null;
+    ui.sleepEdit = null;
     var d = F.parseKey(key);
     ui.calYear = d.getFullYear();
     ui.calMonth = d.getMonth();
@@ -437,6 +439,40 @@
   document.getElementById('calPrev').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('calNext').addEventListener('click', function () { shiftMonth(1); });
   document.getElementById('backToday').addEventListener('click', function () { selectDate(F.todayKey()); });
+
+  // ── Descanso ──────────────────────────────────────────────
+  var sleepBox = document.getElementById('sleep');
+  function sleepSaved() { F.save(state); F.cloud.schedule(); F.renderSleep(state, ui); }
+  sleepBox.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-sleep]');
+    if (!b) return;
+    var what = b.getAttribute('data-sleep');
+    if (what === 'bed') { F.sleepBed(state); F.buzz(10); F.notify('Buenas noches. Al despertar, toca «Me levanto».'); }
+    else if (what === 'cancel') F.sleepCancel(state);
+    else if (what === 'wake') {
+      var key = F.sleepWake(state);
+      if (key) {
+        var m = F.sleepMinutes(state, key);
+        F.buzz(10);
+        F.notify('Dormiste ' + F.formatSleep(m) + ' · ' + F.SLEEP_WORDS[F.sleepLevel(m)]);
+        if (ui.selected !== key) return selectDate(key);
+      } else ui.sleepEdit = ui.selected;
+    }
+    else if (what === 'edit') { ui.sleepEdit = ui.selected; F.renderSleep(state, ui); var i = sleepBox.querySelector('input'); if (i) i.focus(); return; }
+    else if (what === 'close') { ui.sleepEdit = null; return F.renderSleep(state, ui); }
+    else if (what === 'clear') { F.sleepClear(state, ui.selected); ui.sleepEdit = null; }
+    sleepSaved();
+  });
+  sleepBox.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target;
+    if (!F.sleepSet(state, ui.selected, f.bed.value, f.wake.value)) return F.notify('Pon dos horas distintas.');
+    ui.sleepEdit = null;
+    sleepSaved();
+  });
+  sleepBox.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && ui.sleepEdit) { ui.sleepEdit = null; F.renderSleep(state, ui); }
+  });
 
   // ── Experiencia ───────────────────────────────────────────
   document.getElementById('xpToggle').addEventListener('click', function () {

@@ -150,6 +150,38 @@ button:focus-visible, .action:focus-visible { outline: 2px solid var(--muted); o
 }
 .back:hover { color: var(--text); }
 
+/* ── Descanso ── */
+.sleep:empty { display: none; }
+.sleep { margin-top: 10px; font-size: .78rem; color: var(--muted); }
+.sl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sl-sum { flex: 1 1 auto; min-width: 0; text-align: left; color: var(--muted); padding: 6px 0; line-height: 1.3; }
+button.sl-sum:hover { color: var(--text); }
+.sl-sum b { color: var(--text); font-weight: 600; }
+.sl-sum span { font-family: var(--mono); font-size: .66rem; color: var(--muted2); margin-left: 4px; }
+.sl-sum.lv-poco b { color: #ec8a5c; }
+.sl-sum.lv-bien b { color: #7fd3a8; }
+.sl-open { color: var(--text); }
+.sl-empty { border-bottom: 1px dashed var(--border); flex: 0 1 auto; padding: 4px 0; }
+.sl-act, .sl-go {
+  border: 1px solid var(--border); border-radius: 999px; padding: 7px 13px; min-height: 34px;
+  color: var(--text); background: var(--surface); font-size: .76rem; white-space: nowrap;
+}
+.sl-act { margin-left: auto; }
+.sl-act:hover, .sl-go:hover { border-color: var(--muted); }
+.sl-x { color: var(--muted); font-size: 1rem; padding: 4px 8px; min-height: 34px; }
+.sl-line { margin-top: 4px; font-size: .74rem; }
+.center > .day p.sl-hint { color: #e3bd5f; }
+.sl-form { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+.sl-form label { display: flex; flex-direction: column; gap: 4px; font-size: .7rem; }
+.sl-form input[type=time] {
+  background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+  padding: 6px 8px; font: inherit; font-size: .9rem; color-scheme: dark; min-height: 36px;
+}
+.sl-btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sl-btns button:not(.sl-go) { color: var(--muted); font-size: .74rem; padding: 6px 4px; }
+.sl-btns button:not(.sl-go):hover { color: var(--text); }
+.center > .day p.sl-note { flex-basis: 100%; font-size: .68rem; color: var(--muted2); margin: 0; }
+
 .actions { display: grid; gap: 10px; }
 .action {
   position: relative; display: flex; align-items: center; gap: 14px;

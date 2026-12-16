@@ -23,7 +23,8 @@
  *   objectives: [{ action, name, from, to, days, minutes, at }],      // objetivos conseguidos (hueco de foco)
  *   minimal: { 'YYYY-MM-DD': { <actionId>: true } },  // hecha solo en su versión mínima ese día
  *   minis: { <actionId>: { text, at } },              // texto de la versión mínima de cada hábito
- *   companions: { <actionId>: { url, at } }           // enlace «Acompañar» (música, video…), ver links.js
+ *   companions: { <actionId>: { url, at } },          // enlace «Acompañar» (música, video…), ver links.js
+ *   sleep: { nights: { 'YYYY-MM-DD': { bed, wake, at } }, open: { bed, at } }  // descanso, ver sleep.js
  * }
  *
  * `days` sigue siendo la fuente de verdad de lo completado (rachas, XP, calendario):
@@ -59,6 +60,7 @@
       minimal: {},
       minis: {},
       companions: {},
+      sleep: { nights: {}, open: { bed: 0, at: 0 } },
       reminders: { at: 0, items: {} }
     };
   }
@@ -93,6 +95,7 @@
     if (!isObj(s.minis)) s.minis = {};
     if (!isObj(s.companions)) s.companions = {};
     if (!isObj(s.reminders) || !isObj(s.reminders.items)) s.reminders = { at: 0, items: {} };
+    if (F.normalizeSleep) F.normalizeSleep(s);
     F.normalizeProfile(s);
     return s;
   }
