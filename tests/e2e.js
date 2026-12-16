@@ -1,0 +1,238 @@
+/**
+ * Pruebas en un navegador real (Chromium con Playwright, solo para desarrollo): `npm run e2e`.
+ * Sirve el repositorio bajo /five/, como GitHub Pages, sin red externa (Supabase queda bloqueado).
+ * Necesita `npm install` y, la primera vez, `npx playwright install chromium`.
+ */
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+
+const root = path.join(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' };
+
+function serve() {
+  const srv = http.createServer((req, res) => {
+    const url = decodeURIComponent(req.url.split('?')[0]);
+    if (!url.startsWith('/five/')) { res.writeHead(404); return res.end('fuera de /five/'); }
+    let file = path.join(root, url.slice('/five/'.length) || 'index.html');
+    if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+    if (!fs.existsSync(file)) { res.writeHead(404); return res.end('no existe'); }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'max-age=600' });
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise(r => srv.listen(0, '127.0.0.1', () => r(srv)));
+}
+
+let failed = 0, passed = 0;
+async function test(name, fn) {
+  try { await fn(); passed++; console.log('  ✓ ' + name); }
+  catch (e) { failed++; console.log('  ✗ ' + name + '\n      ' + (e && e.message || e).split('\n')[0]); }
+}
+function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
+
+(async () => {
+  const srv = await serve();
+  const BASE = 'http://127.0.0.1:' + srv.address().port + '/five/';
+  const browser = await chromium.launch();
+
+  /** Página nueva con datos opcionales en five.v1 y la nube bloqueada. */
+  async function open(opts) {
+    opts = opts || {};
+    const ctx = await browser.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, reducedMotion: opts.reducedMotion || 'no-preference', serviceWorkers: opts.sw ? 'allow' : 'block' });
+    await ctx.route(/supabase\.co/, r => r.abort());
+    const page = await ctx.newPage();
+    page.errors = [];
+    page.on('pageerror', e => page.errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED/.test(m.text())) page.errors.push(m.text()); });
+    if (opts.state) await page.addInitScript(s => { if (!localStorage.getItem('five.v1')) localStorage.setItem('five.v1', s); }, JSON.stringify(opts.state));
+    await page.goto(BASE);
+    await page.waitForSelector('.action');
+    await page.waitForTimeout(opts.wait || 300);
+    return page;
+  }
+  function seeded(days) {
+    const ids = ['orar', 'agua', 'ejercicio', 'hobby', 'quinta'], s = { v: 1, setup: Date.now() - days * 864e5, days: {}, stamps: {} };
+    s.actions = ids.map((id, i) => ({ id, color: ['#e3bd5f', '#4fb0e6', '#ec6a5c', '#9a88f2', '#58cf98'][i], names: [{ from: '', name: ['Orar', 'Beber agua', 'Ejercicio', 'Un hábito con un nombre bastante largo', 'Leer'][i] }] }));
+    const d = new Date();
+    for (let i = 1; i < days; i++) {
+      const x = new Date(d); x.setDate(d.getDate() - i);
+      const k = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+      const day = {}; ids.forEach((id, j) => { if ((i * 7 + j * 3) % 11) day[id] = true; });
+      s.days[k] = day;
+    }
+    return s;
+  }
+  async function overflow(page) {
+    return page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  }
+
+  console.log('Navegador (Chromium) bajo /five/');
+
+  await test('carga sin errores y sin desbordamiento, en móvil y escritorio', async () => {
+    for (const vp of [{ width: 360, height: 740 }, { width: 1280, height: 800 }]) {
+      const page = await open({ viewport: vp, state: seeded(400) });
+      ok(!(await overflow(page)), 'desborda a ' + vp.width + ' px');
+      ok(!page.errors.length, page.errors.join(' | '));
+      await page.context().close();
+    }
+  });
+
+  await test('marcar una acción se guarda y sobrevive a recargar; desmarcar la quita', async () => {
+    const page = await open({ state: seeded(3) });
+    const card = page.locator('.action').first();
+    const id = await card.getAttribute('data-id');
+    await card.locator('.check').click();
+    const done = () => page.evaluate(i => { const s = JSON.parse(localStorage.getItem('five.v1')); const d = new Date(); const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); return !!(s.days[k] && s.days[k][i]); }, id);
+    ok(await done(), 'no se guardó');
+    await page.reload(); await page.waitForSelector('.action');
+    ok(await done(), 'se perdió al recargar');
+    await page.locator('.action').first().locator('.check').click();
+    ok(!(await done()), 'no se desmarcó');
+    ok(!page.errors.length, page.errors.join(' | '));
+    await page.context().close();
+  });
+
+  await test('las vistas de «Tu progreso» abren sin errores ni desbordamiento', async () => {
+    for (const vp of [{ width: 360, height: 740 }, { width: 1280, height: 800 }]) {
+      const page = await open({ viewport: vp, state: seeded(800) });
+      await page.click('#meBtn');
+      for (const tab of ['perfil', 'logros', 'stats', 'tienda']) {
+        await page.click('[data-ptab="' + tab + '"]');
+        await page.waitForTimeout(100);
+        ok(!(await overflow(page)), tab + ' desborda a ' + vp.width + ' px');
+      }
+      ok(!page.errors.length, page.errors.join(' | '));
+      await page.context().close();
+    }
+  });
+
+  await test('un nombre con HTML se muestra como texto (no se ejecuta)', async () => {
+    const s = seeded(2); s.actions[0].names[0].name = '<img src=x onerror="window.__xss=1">';
+    s.profile = { name: '<b onmouseover=alert(1)>x</b>', motto: '<script>window.__xss=2</script>', at: 1 };
+    const page = await open({ state: s });
+    await page.click('#xpToggle'); await page.click('#meBtn'); await page.waitForTimeout(200);
+    ok(!(await page.evaluate(() => window.__xss)), 'se ejecutó HTML del nombre');
+    ok(await page.locator('.action', { hasText: '<img src=x' }).count(), 'el nombre no se ve como texto');
+    await page.context().close();
+  });
+
+  await test('teclado: las acciones se alcanzan con Tab y se marcan con Enter, con foco visible', async () => {
+    const page = await open({ state: seeded(2) });
+    let found = false;
+    for (let i = 0; i < 40 && !found; i++) {
+      await page.keyboard.press('Tab');
+      found = await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('check'));
+    }
+    ok(found, 'no se llega a una acción con Tab');
+    const outline = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
+    ok(outline !== 'none', 'sin foco visible');
+    const before = await page.evaluate(() => localStorage.getItem('five.v1'));
+    await page.keyboard.press('Enter');
+    ok(before !== await page.evaluate(() => localStorage.getItem('five.v1')), 'Enter no marcó');
+    await page.context().close();
+  });
+
+  await test('teclado: Escape cierra paneles y hojas y el foco vuelve a su botón', async () => {
+    const page = await open({ state: seeded(2) });
+    await page.focus('#xpToggle'); await page.keyboard.press('Enter');
+    ok(await page.isVisible('#xpPanel'), 'el panel no abrió');
+    await page.keyboard.press('Escape');
+    ok(!(await page.isVisible('#xpPanel')), 'Escape no cerró el panel de nivel');
+    ok(await page.evaluate(() => document.activeElement.id) === 'xpToggle', 'el foco no volvió al nivel');
+    await page.focus('#meBtn'); await page.keyboard.press('Enter'); await page.waitForTimeout(100);
+    ok(await page.evaluate(() => document.getElementById('profile').contains(document.activeElement)), 'el foco no entra en «Tu progreso»');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    ok(await page.evaluate(() => document.activeElement.id) === 'meBtn', 'el foco no vuelve al abrir perfil');
+    await page.focus('[data-edit]'); await page.keyboard.press('Enter'); await page.waitForTimeout(100);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    ok(await page.evaluate(() => document.activeElement.hasAttribute('data-edit')), 'el foco se pierde al cerrar ✎');
+    await page.context().close();
+  });
+
+  await test('contraste: el texto secundario cumple 4,5:1 (WCAG AA)', async () => {
+    const page = await open({ state: seeded(2) });
+    const ratio = await page.evaluate(() => {
+      const css = getComputedStyle(document.documentElement);
+      const hex = v => css.getPropertyValue(v).trim();
+      const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+      const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      return Math.min(cr(hex('--muted2'), hex('--bg')), cr(hex('--muted2'), hex('--surface')), cr(hex('--muted'), hex('--surface')));
+    });
+    ok(ratio >= 4.5, 'contraste ' + ratio.toFixed(2));
+    await page.context().close();
+  });
+
+  await test('botones con nombre accesible en la pantalla principal', async () => {
+    const page = await open({ state: seeded(2) });
+    const nameless = await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => !b.closest('[hidden]') && b.offsetParent && !(b.getAttribute('aria-label') || b.textContent.trim() || b.title)).map(b => b.outerHTML.slice(0, 80)));
+    ok(!nameless.length, nameless.join(' | '));
+    await page.context().close();
+  });
+
+  await test('«reducir movimiento»: sin portada animada', async () => {
+    const page = await open({ state: seeded(2), reducedMotion: 'reduce' });
+    const shown = await page.evaluate(() => { const el = document.getElementById('intro'); return !!el && getComputedStyle(el).display !== 'none'; });
+    ok(!shown, 'la portada se muestra');
+    await page.context().close();
+  });
+
+  await test('importar un archivo que no es de Constante avisa y no cambia nada', async () => {
+    const page = await open({ state: seeded(5) });
+    const before = await page.evaluate(() => localStorage.getItem('five.v1'));
+    await page.setInputFiles('#importFile', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"hola":1}') });
+    await page.waitForTimeout(200);
+    ok(/no parece una copia/.test(await page.locator('#notice').textContent()), 'sin aviso');
+    ok(before === await page.evaluate(() => localStorage.getItem('five.v1')), 'cambió los datos');
+    await page.context().close();
+  });
+
+  await test('datos ilegibles en five.v1 se apartan, no se pierden', async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    await ctx.route(/supabase\.co/, r => r.abort());
+    const page = await ctx.newPage();
+    await page.addInitScript(() => { if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', 1); localStorage.setItem('five.v1', '{roto'); } });
+    await page.goto(BASE); await page.waitForSelector('.action');
+    const kept = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('five.v1.corrupt.')).map(k => localStorage.getItem(k)));
+    ok(kept.indexOf('{roto') !== -1, 'no se guardó la copia ilegible');
+    await ctx.close();
+  });
+
+  await test('sin conexión: tras la primera visita la app abre desde la caché del Service Worker', async () => {
+    const page = await open({ sw: true, state: seeded(3), wait: 200 });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload(); await page.waitForSelector('.action'); // ya controlada por el SW
+    await page.context().setOffline(true);
+    await page.reload(); await page.waitForSelector('.action', { timeout: 5000 });
+    ok(await page.locator('.action').count() === 5, 'no abrió sin conexión');
+    const missing = await page.evaluate(async () => {
+      const r = await fetch('js/no-existe.js').catch(() => null);
+      return r ? r.headers.get('content-type') || '' : 'error de red';
+    });
+    ok(!/text\/html/.test(missing), 'un recurso que falta devolvió la página HTML');
+    await page.context().close();
+  });
+
+  await test('el SW se instala pidiendo cada archivo sin la caché HTTP y guarda toda la app', async () => {
+    const page = await open({ sw: true, state: seeded(2), wait: 200 });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    // Peticiones que hace el SW al instalarse: todas deben saltarse la caché HTTP.
+    const modes = await page.evaluate(async () => {
+      const src = await (await fetch('sw.js')).text();
+      return /cache: 'reload'/.test(src);
+    });
+    ok(modes, 'el SW no pide los archivos con cache: reload');
+    const cached = await page.evaluate(async () => {
+      const keys = await caches.keys();
+      const c = await caches.open(keys[0]);
+      return (await c.keys()).length;
+    });
+    ok(cached >= 25, 'la caché del SW tiene ' + cached + ' archivos');
+    await page.context().close();
+  });
+
+  await browser.close();
+  srv.close();
+  console.log('\n' + passed + ' pruebas de navegador correctas' + (failed ? ', ' + failed + ' fallidas' : ''));
+  process.exit(failed ? 1 : 0);
+})();

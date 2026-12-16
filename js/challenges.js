@@ -14,20 +14,29 @@
   F.CHALLENGE_XP = { week: 30, month: 100, special: 150 };
 
   // ── Medidas (solo acciones a tiempo) ──────────────────────
+  /**
+   * `cut` (desafíos especiales): { day, at }. El día de la aceptación solo cuenta lo marcado
+   * después de aceptar (según `marks`), no lo que ya estaba hecho antes del toque.
+   */
+  function counts(state, k, id, cut) {
+    if (!state.days[k] || !state.days[k][id] || F.isLate(state, id, k)) return false;
+    if (cut && k === cut.day) return ((state.marks[k] && state.marks[k][id]) || 0) >= cut.at;
+    return true;
+  }
   function each(state, from, to, fn) {
     for (var k in state.days) if (k >= from && k <= to) fn(k, state.days[k]);
   }
-  function onTime(state, k) {
+  function onTime(state, k, cut) {
     var n = 0;
-    for (var id in state.days[k]) if (!F.isLate(state, id, k)) n++;
+    for (var id in state.days[k]) if (counts(state, k, id, cut)) n++;
     return n;
   }
   var M = {
-    actions: function (state, from, to) { var n = 0; each(state, from, to, function (k) { n += onTime(state, k); }); return n; },
-    active: function (state, from, to) { var n = 0; each(state, from, to, function (k) { if (onTime(state, k)) n++; }); return n; },
-    perfect: function (state, from, to) {
+    actions: function (state, from, to, cut) { var n = 0; each(state, from, to, function (k) { n += onTime(state, k, cut); }); return n; },
+    active: function (state, from, to, cut) { var n = 0; each(state, from, to, function (k) { if (onTime(state, k, cut)) n++; }); return n; },
+    perfect: function (state, from, to, cut) {
       var n = 0;
-      each(state, from, to, function (k) { if (F.isPerfect(state, k) && onTime(state, k) === F.ACTIONS_DEF.length) n++; });
+      each(state, from, to, function (k) { if (F.isPerfect(state, k) && onTime(state, k, cut) === F.ACTIONS_DEF.length) n++; });
       return n;
     },
     /** Días del periodo en que se hizo el hábito más constante (para «todos los días»). */
@@ -35,7 +44,7 @@
       var best = 0;
       F.ACTIONS_DEF.forEach(function (d) {
         var n = 0;
-        each(state, from, to, function (k, day) { if (day[d.id] && !F.isLate(state, d.id, k)) n++; });
+        each(state, from, to, function (k) { if (counts(state, k, d.id)) n++; });
         best = Math.max(best, n);
       });
       return best;
@@ -45,19 +54,28 @@
       for (var k in state.minutes) if (k >= from && k <= to) for (var id in state.minutes[k]) n += state.minutes[k][id];
       return n;
     },
-    xp: function (state, from, to) {
+    xp: function (state, from, to, cut) {
       var by = F.xpByDay(state, true), n = 0;
-      for (var k in by) if (k >= from && k <= to) n += by[k];
+      for (var k in by) if (k >= from && k <= to && !(cut && k === cut.day)) n += by[k];
+      if (cut && cut.day >= from && cut.day <= to && state.days[cut.day]) {
+        // El día de la aceptación: solo la XP de lo marcado después (y su bono si fue completo).
+        var all = 0;
+        for (var id in state.days[cut.day]) if (counts(state, cut.day, id, cut)) {
+          all++;
+          n += F.isMinimal(state, id, cut.day) ? F.XP_PER_MINIMAL : F.XP_PER_COMPLETION;
+        }
+        if (all === F.ACTIONS_DEF.length && F.isPerfect(state, cut.day)) n += F.XP_PER_PERFECT_DAY;
+      }
       return n;
     },
-    /** Racha más larga que empezó en `from` o después. */
-    streak: function (state, from) {
+    /** Racha más larga que empezó después de aceptar (el día de aceptar, si se marcó después). */
+    streak: function (state, from, to, cut) {
       var best = 0;
       F.ACTIONS_DEF.forEach(function (d) {
-        var start = null;
+        var ok = false;
         F.eachRun(state, d.id, function (k, run) {
-          if (run === 1) start = k;
-          if (start >= from && run > best) best = run;
+          if (run === 1) ok = k > from || (k === from && counts(state, k, d.id, cut));
+          if (ok && run > best) best = run;
         });
       });
       return best;
@@ -103,6 +121,14 @@
     return { key: 'unico', from: null, to: null };
   }
 
+  /** Periodo a partir de la clave guardada ('2026-12-07' para una semana, '2026-12' para un mes). */
+  function periodFromKey(t, key) {
+    if (t.period === 'week' && /^\d{4}-\d{2}-\d{2}$/.test(key)) return periodOf(t, key);
+    if (t.period === 'month' && /^\d{4}-\d{2}$/.test(key)) return periodOf(t, key + '-01');
+    if (t.period === 'special' && key === 'unico') return periodOf(t, F.todayKey());
+    return null;
+  }
+
   /** Elige `n` plantillas de un tipo, distintas cada periodo pero iguales en todos los dispositivos. */
   function rotate(list, key, n) {
     var h = 0;
@@ -115,10 +141,12 @@
   /** Estado de un desafío concreto. */
   function status(state, t, p, today) {
     var inst = t.id + '@' + p.key, rec = state.challenges[inst];
-    var from = t.period === 'special' ? (rec ? rec.from : today) : p.from;
-    var to = t.period === 'special' ? today : (p.to < today ? p.to : today);
+    var special = t.period === 'special';
+    var from = special ? (rec ? rec.from : today) : p.from;
+    var to = special ? today : (p.to < today ? p.to : today);
+    var cut = special && rec ? { day: rec.from, at: rec.at || 0 } : null;
     var want = t.want === 'days' ? F.daysBetween(p.from, p.to) + 1 : t.want;
-    var have = rec || t.period !== 'special' ? (t.measure === 'streak' ? M.streak(state, from) : M[t.measure](state, from, to)) : 0;
+    var have = rec || !special ? M[t.measure](state, from, to, cut) : 0;
     return { tpl: t, id: inst, accepted: !!rec, done: rec && rec.done, have: Math.min(have, want), want: want, from: p.from, to: p.to };
   }
 
@@ -150,9 +178,16 @@
   /** Marca como cumplidos los aceptados que llegaron a su meta. Devuelve los recién cumplidos. */
   F.checkChallenges = function (state) {
     var today = F.todayKey(), fresh = [];
-    F.challengeOffers(state).forEach(function (c) {
-      if (!c.accepted || c.done || c.have < c.want) return;
-      state.challenges[c.id].done = today;
+    // Todos los aceptados sin cumplir, también los de periodos ya terminados: un día del periodo
+    // marcado a tiempo puede llegar después desde otro dispositivo. Solo cuentan los días del periodo.
+    Object.keys(state.challenges).sort().forEach(function (inst) {
+      var rec = state.challenges[inst];
+      if (!rec || rec.done) return;
+      var i = inst.indexOf('@'), t = tpl(inst.slice(0, i)), p = t && periodFromKey(t, inst.slice(i + 1));
+      if (!p) return;
+      var c = status(state, t, p, today);
+      if (c.have < c.want) return;
+      rec.done = today;
       fresh.push(c);
     });
     return fresh;

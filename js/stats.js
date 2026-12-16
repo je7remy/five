@@ -54,19 +54,23 @@
     var s = span(state, F.addDays(today, -p.days), yest, start);
     var prev = span(state, F.addDays(today, -2 * p.days), F.addDays(today, -p.days - 1), start);
     var habits = F.slotOrder(state).map(function (id) {
+      // Un hábito que empezó dentro del periodo (cambio de hábito) se mide desde su primer día.
+      var h = span(state, s.from, s.to, F.epochOf(state, id, today) > start ? F.epochOf(state, id, today) : start);
       return { id: id, name: F.nameOn(state, id, today) || 'Sin definir', color: F.getAction(state, id).color,
-        done: s.per[id], pct: pct(s.per[id], s.days) };
+        done: h.per[id], days: h.days, pct: pct(h.per[id], h.days) };
     });
     // Un hueco sin nombre no compite por «más constante» ni «el que más cuesta».
-    var ranked = habits.filter(function (h) { return F.nameOn(state, h.id, today); }).sort(function (a, b) { return b.pct - a.pct; });
+    var ranked = habits.filter(function (h) { return F.nameOn(state, h.id, today) && h.days > 0; }).sort(function (a, b) { return b.pct - a.pct; });
     var active = 0, perfect = 0, minutes = 0, xp = 0, xpBy = F.xpByDay(state);
-    var from = F.addDays(today, -p.days);
-    for (var k in state.days) if (k >= from && k <= today) { if (F.countDone(state, k)) active++; if (F.isPerfect(state, k)) perfect++; }
+    // Totales del periodo: los últimos `p.days` días contando hoy (lo hecho hoy se ve al momento).
+    var from = F.addDays(today, -(p.days - 1));
+    var done = 0;
+    for (var k in state.days) if (k >= from && k <= today) { var c = F.countDone(state, k); done += c; if (c) active++; if (F.isPerfect(state, k)) perfect++; }
     for (var m in state.minutes) if (m >= from && m <= today) for (var id in state.minutes[m]) minutes += state.minutes[m][id];
     for (var x in xpBy) if (x >= from && x <= today) xp += xpBy[x];
     var levels = F.levelHistory(state).filter(function (h) { return h.date >= from; }).length;
     return {
-      period: p, days: s.days, enough: s.days >= F.STATS_MIN_DAYS, pct: s.pct, done: s.done,
+      period: p, days: s.days, enough: s.days >= F.STATS_MIN_DAYS, pct: s.pct, done: done,
       prevPct: prev.days >= F.STATS_MIN_DAYS ? prev.pct : null,
       habits: habits, best: ranked[0], worst: ranked[ranked.length - 1],
       active: active, perfect: perfect, minutes: minutes, xp: xp, levels: levels
@@ -153,29 +157,29 @@
       'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + (y + h) + 'Z';
   }
 
-  /** Cumplimiento de las últimas `n` semanas (lunes a domingo; la actual, hasta hoy). */
+  /** Cumplimiento de las últimas `n` semanas (lunes a domingo; la actual, hasta ayer: hoy aún no ha terminado). */
   F.weeklySeries = function (state, n) {
-    var today = F.todayKey(), start = F.trackingStart(state), out = [];
+    var today = F.todayKey(), yest = F.addDays(today, -1), start = F.trackingStart(state), out = [];
     for (var i = n - 1; i >= 0; i--) {
       var from = F.addDays(monday(today), -7 * i), to = F.addDays(from, 6);
-      var s = span(state, from, to > today ? today : to, start);
+      var s = span(state, from, to > yest ? yest : to, start);
       if (!s.days) continue;
       var d = F.parseKey(from);
-      out.push({ label: d.getDate() + '/' + (d.getMonth() + 1), value: s.pct, partial: to > today,
+      out.push({ label: d.getDate() + '/' + (d.getMonth() + 1), value: s.pct, partial: to > yest,
         tip: 'Semana del ' + F.longDate(from) + ': ' + s.pct + ' % (' + s.done + ' acciones)' });
     }
     return out;
   };
 
-  /** Cumplimiento de los últimos `n` meses (el actual, hasta hoy). */
+  /** Cumplimiento de los últimos `n` meses (el actual, hasta ayer). */
   F.monthlySeries = function (state, n) {
-    var now = new Date(), start = F.trackingStart(state), today = F.todayKey(), out = [];
+    var now = new Date(), start = F.trackingStart(state), today = F.todayKey(), yest = F.addDays(today, -1), out = [];
     for (var i = n - 1; i >= 0; i--) {
       var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       var from = F.dateKey(d), to = F.dateKey(new Date(d.getFullYear(), d.getMonth() + 1, 0));
-      var s = span(state, from, to > today ? today : to, start);
+      var s = span(state, from, to > yest ? yest : to, start);
       if (!s.days) continue;
-      out.push({ label: F.MONTHS[d.getMonth()].slice(0, 3), value: s.pct, partial: to > today,
+      out.push({ label: F.MONTHS[d.getMonth()].slice(0, 3), value: s.pct, partial: to > yest,
         tip: F.MONTHS[d.getMonth()] + ' ' + d.getFullYear() + ': ' + s.pct + ' % (' + s.done + ' acciones)' });
     }
     return out;
@@ -237,7 +241,7 @@
       (ps.levels ? tile(ps.levels, ps.levels === 1 ? 'nivel subido' : 'niveles subidos') : '') + '</div>';
 
     var habits = '<ul class="st-habits">' + ps.habits.map(function (h) {
-      return '<li style="--c:' + h.color + '" data-tip="' + esc(h.name + ': ' + h.done + ' de ' + ps.days + ' días') + '">' +
+      return '<li style="--c:' + h.color + '" data-tip="' + esc(h.name + ': ' + h.done + ' de ' + h.days + ' días') + '">' +
         '<span class="st-hn">' + esc(h.name) + '</span><span class="st-hv">' + (ps.enough ? h.pct + ' %' : h.done + ' d') + '</span>' +
         '<span class="st-track"><span style="width:' + (ps.enough ? h.pct : 0) + '%"></span></span></li>';
     }).join('') + '</ul>' +

@@ -1,0 +1,13 @@
+{
+  "name": "constante",
+  "private": true,
+  "description": "Constante: cinco acciones, todos los días. La app no tiene dependencias; esto es solo para las pruebas.",
+  "scripts": {
+    "test": "node tests/run.js",
+    "check": "node tests/check.js",
+    "e2e": "node tests/e2e.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
