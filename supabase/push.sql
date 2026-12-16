@@ -77,3 +77,6 @@ select cron.schedule(
   );
   $$
 );
+
+-- 2026-12-16: fuera los permisos que la app no usa (ver schema.sql).
+revoke truncate, trigger, references on table public.push_subs from anon, authenticated;

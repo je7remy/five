@@ -7,6 +7,8 @@
  *   actions: [{ id, color, colorAt?, names: [{ from: 'YYYY-MM-DD', name }] }],
  *   days: { 'YYYY-MM-DD': { <actionId>: true } },
  *   stamps: { 'YYYY-MM-DD': ms },   // última modificación de cada día
+ *   marks: { 'YYYY-MM-DD': { <actionId>: ms } },  // última modificación de cada acción ese día (fusión por acción)
+ *   late: { 'YYYY-MM-DD': { <actionId>: true } },  // marcada con más de LATE_XP_DAYS de retraso: sin XP
  *   milestones: [{ action, date, days, name }],
  *   xp: number,
  *   profile: { name, motto, photo, frame, banner, badges: [], at },   // ver shop.js
@@ -40,6 +42,8 @@
       }),
       days: {},
       stamps: {},
+      marks: {},
+      late: {},
       milestones: [],
       xp: 0,
       counts: {},
@@ -60,6 +64,8 @@
     if (!s || typeof s !== 'object' || s.v !== 1) { s = fresh(); F.normalizeProfile(s); return s; }
     if (!s.days || typeof s.days !== 'object') s.days = {};
     if (!s.stamps || typeof s.stamps !== 'object') s.stamps = {};
+    if (!isObj(s.marks)) s.marks = {};
+    if (!isObj(s.late)) s.late = {};
     if (!Array.isArray(s.milestones)) s.milestones = [];
     if (!Array.isArray(s.actions)) s.actions = [];
     var base = fresh();

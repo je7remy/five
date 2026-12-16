@@ -82,7 +82,11 @@
     state.actions.forEach(function (a) {
       F.eachRun(state, a.id, function (key, run) {
         if (run !== F.MILESTONE_DAYS) return;
-        var exists = state.milestones.some(function (m) { return m.action === a.id && m.date === key; });
+        // Una racha nueva de verdad necesita un corte y otros 21 días: nunca hay dos hitos de la misma
+        // acción a menos de MILESTONE_DAYS días. Así desmarcar y volver a marcar no repite el hito.
+        var exists = state.milestones.some(function (m) {
+          return m.action === a.id && Math.abs(F.daysBetween(m.date, key)) < F.MILESTONE_DAYS;
+        });
         if (!exists) {
           var m = { action: a.id, date: key, days: F.MILESTONE_DAYS, name: F.nameOn(state, a.id, key) };
           state.milestones.push(m);

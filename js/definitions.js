@@ -79,6 +79,11 @@ FIVE.XP_PER_COMPLETION = 10;
 FIVE.XP_PER_MILESTONE = 100;
 /** Bono por completar las cinco acciones el mismo día. */
 FIVE.XP_PER_PERFECT_DAY = 25;
+/**
+ * Corregir días pasados está permitido, pero una acción marcada más de LATE_XP_DAYS días después
+ * de su fecha no da XP (sí cuenta para rachas, hitos e historial). Lo marcado antes de esta regla no cambia.
+ */
+FIVE.LATE_XP_DAYS = 2;
 /** Por cada objetivo (hobby o proyecto del hueco de foco) que se da por conseguido. */
 FIVE.XP_PER_OBJECTIVE = 200;
 

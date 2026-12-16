@@ -217,9 +217,11 @@
         ? request(path + '&updated_at=eq.' + encodeURIComponent(r.at) + '&select=updated_at', {
             method: 'PATCH', headers: { Prefer: 'return=representation' }, body: body
           }, s.access_token)
-        : request('/rest/v1/five_state', {
-            method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: body
-          }, s.access_token).then(function () { return [{ updated_at: now }]; });
+        // Primera copia: se crea sin pisar nada. Si otro dispositivo la creó entre medias, no se
+        // inserta nada (lista vacía) y se repite la ronda, que ya fusiona con la suya.
+        : request('/rest/v1/five_state?select=updated_at', {
+            method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=representation' }, body: body
+          }, s.access_token);
       return up.then(function (done) {
         if (done && done.length) { seen.at = done[0].updated_at || now; seen.sum = sum; return seen; }
         // Otro dispositivo subió entre medias: se vuelve a fusionar con su versión.
