@@ -37,6 +37,14 @@
       '<span class="ed-note">Hacer lo mínimo mantiene la racha y da +' + F.XP_PER_MINIMAL + ' XP. Completo da +' + F.XP_PER_COMPLETION + '.</span></div>';
   }
 
+  /** Acompañar: un enlace (música, video, podcast) que se abre con ♪ desde la tarjeta. */
+  function companionEditor(state, id) {
+    return '<div class="ed-sec col"><span class="ed-label">Acompañar <small>música, video o podcast</small></span>' +
+      '<input class="name-input mini-input" id="compInput" type="url" inputmode="url" maxlength="300" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" value="' +
+        esc(F.companionOf(state, id)) + '" placeholder="Pega el enlace de una playlist o un video" aria-label="Enlace para acompañar el hábito">' +
+      '<span class="ed-note">Por ejemplo, tu playlist de Spotify para orar o un video de YouTube para entrenar. Aparece ♪ en la tarjeta para abrirlo con un toque.</span></div>';
+  }
+
   var PUSH_TEXT = {
     'needs-login': 'Para recibir avisos, activa la copia en la nube (arriba).',
     denied: 'Las notificaciones están bloqueadas para esta app en los ajustes del teléfono.',
@@ -167,6 +175,7 @@
             '<div class="swatches" role="group" aria-label="Color">' + swatches + '</div>' +
             goalEditor(state, def.id) +
             miniEditor(state, def.id) +
+            companionEditor(state, def.id) +
             reminderEditor(state, def.id) +
             '<div class="editor-row"><span class="hint">Renombrar conserva la racha</span>' +
               '<button type="button" class="done-btn" data-finish="1">Listo</button></div>' +
@@ -209,6 +218,7 @@
       var minus = multi && cnt > 0
         ? '<button class="minus" data-minus="' + def.id + '" aria-label="Quitar uno (llevas ' + cnt + ')">−</button>'
         : '';
+      var comp = isToday ? F.companionOf(state, def.id) : '';
       var aria = multi ? ' aria-label="' + esc(name || 'Hábito sin definir') + ': ' + cnt + ' de ' + goalN + '. Toca para sumar uno."' : '';
 
       return '<div class="' + cls + (multi ? ' multi' : '') + '" data-id="' + def.id + '" role="button" tabindex="0" aria-pressed="' + done + '"' + aria + style + '>' +
@@ -222,6 +232,7 @@
             (isFocus && name ? timeButton(state, def.id, key, ui) : '') +
           '</span>' +
           count + minus +
+          (comp ? '<a class="comp" href="' + esc(comp) + '" target="_blank" rel="noopener noreferrer" aria-label="Abrir ' + esc(F.companionLabel(comp)) + ' para acompañar «' + esc(name || 'este hábito') + '»" title="' + esc(F.companionLabel(comp)) + '">♪</a>' : '') +
           '<button class="edit" data-edit="' + def.id + '" aria-label="Editar nombre y color">✎</button>' +
           (isFocus && ui.timing === def.id ? timePanel(state, def.id, key) : '') +
         '</div>';
@@ -409,11 +420,24 @@
   };
 
   // ── Mensaje discreto ──────────────────────────────────────
-  F.notify = function (text) {
+  /** Mensaje breve abajo. `action` opcional: { label, run } añade un botón (p. ej. «Compartir»). */
+  F.notify = function (text, action) {
     var t = $('notice');
-    t.textContent = text;
+    t.textContent = '';
+    var msg = document.createElement('span');
+    msg.textContent = text;
+    t.appendChild(msg);
+    t.classList.toggle('has-action', !!action);
+    if (action) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'notice-btn';
+      b.textContent = action.label;
+      b.addEventListener('click', function () { t.classList.remove('show'); action.run(); });
+      t.appendChild(b);
+    }
     t.classList.add('show');
     clearTimeout(t._timer);
-    t._timer = setTimeout(function () { t.classList.remove('show'); }, 5200);
+    t._timer = setTimeout(function () { t.classList.remove('show'); }, action ? 9000 : 5200);
   };
 })(window.FIVE);

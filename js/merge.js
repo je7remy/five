@@ -9,7 +9,7 @@
  * - El perfil: gana el editado más tarde; las compras se unen (ver shop.js).
  * - Las veces (`counts`), los minutos dedicados (`minutes`) y la marca de versión mínima (`minimal`) de cada día siguen al día ganador. Si la otra copia viene de una
  *   versión antigua de la app (sin `counts`), se conservan las de esta.
- * - Metas, recordatorios y textos de versión mínima (`minis`): gana el cambiado más tarde (`at`).
+ * - Metas, recordatorios, textos de versión mínima (`minis`) y enlaces «Acompañar» (`companions`): gana el cambiado más tarde (`at`).
  * - Si solo una de las dos copias tiene historial (p. ej. alguien pasó por la bienvenida en un
  *   dispositivo nuevo antes de entrar en su cuenta), sus hábitos y metas mandan: así nadie
  *   sobrescribe sus hábitos de verdad con los de una bienvenida vacía.
@@ -26,7 +26,7 @@
     return Object.keys(byFrom).sort().map(function (k) { return byFrom[k]; });
   }
 
-  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis'];
+  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -42,7 +42,7 @@
     });
     local = F.normalize(clone(local));
     remote = F.normalize(clone(remote));
-    var out = { v: 1, objectives: [], actions: [], days: {}, stamps: {}, milestones: [], xp: 0, counts: {}, minutes: {}, minimal: {}, minis: {}, goals: {}, reminders: null };
+    var out = { v: 1, objectives: [], actions: [], days: {}, stamps: {}, milestones: [], xp: 0, counts: {}, minutes: {}, minimal: {}, minis: {}, companions: {}, goals: {}, reminders: null };
     for (var x in extra) out[x] = extra[x];
 
     /** Datos por día de `k` según la copia ganadora (o la otra, si la ganadora es de una versión sin ese campo). */
@@ -104,6 +104,9 @@
       var ma = local.minis[def.id], mb = remote.minis[def.id];
       var mm = !ma ? mb : !mb ? ma : ((mb.at || 0) > (ma.at || 0) ? mb : ma);
       if (mm) out.minis[def.id] = clone(mm);
+      var ca = local.companions[def.id], cb = remote.companions[def.id];
+      var cc = !ca ? cb : !cb ? ca : ((cb.at || 0) > (ca.at || 0) ? cb : ca);
+      if (cc) out.companions[def.id] = clone(cc);
     });
     var lh = Object.keys(local.days).length, rh = Object.keys(remote.days).length;
     if (!lh !== !rh) {
@@ -111,6 +114,7 @@
       out.actions = clone(withHistory.actions);
       out.goals = clone(withHistory.goals);
       out.minis = clone(withHistory.minis);
+      out.companions = clone(withHistory.companions);
     }
     var seenObj = {};
     out.objectives = [];

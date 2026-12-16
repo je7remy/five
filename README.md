@@ -24,6 +24,7 @@ Antes se llamaba FIVE: los datos guardados y el enlace no cambiaron.
 - [Agua y acciones de varias veces al día](#agua-y-acciones-de-varias-veces-al-día)
 - [Avisos (notificaciones)](#avisos-notificaciones)
 - [Maestrías](#maestrías)
+- [Compartir logros y tus redes](#compartir-logros-y-tus-redes)
 - [Copia en la nube (Supabase)](#copia-en-la-nube-supabase)
 - [Uso e instalación](#uso-e-instalación)
 - [Datos y reglas](#datos-y-reglas)
@@ -266,6 +267,35 @@ Fe constante, Cuerpo fuerte y Mente en calma) se mantienen.
 |---|---|
 | <img src="docs/capturas/maestria-perfil.png" width="230"> | <img src="docs/capturas/maestrias.png" width="230"> |
 
+## Compartir logros y tus redes
+
+Cuando pasa algo grande (hábito formado a los 21 días, una racha de 7, 14, 30… días, subir de nivel, conseguir un
+objetivo o ganar una maestría), el mensaje de celebración trae un botón **Compartir**. También se comparte desde el
+perfil («Compartir mi perfil») y desde cada objetivo conseguido.
+
+- Crea una **imagen** con tu foto, marco, banner, nombre, lema, el logro y tus números, en formato **historia 9:16**
+  (estados de WhatsApp, historias de Instagram) o **cuadrado**.
+- En el móvil abre el menú de compartir del sistema (Web Share API) para elegir WhatsApp, Instagram u otra app.
+  Si el navegador no puede enviar archivos, la imagen se **descarga**.
+- La imagen se crea en el dispositivo y solo sale si la compartes. El perfil nunca muestra los nombres de tus hábitos;
+  en un logro de un hábito el nombre se puede ocultar, y si es de oración va **oculto por defecto**.
+
+**Tus redes**: en «Editar» del perfil puedes añadir Instagram, TikTok, YouTube, X, WhatsApp, Spotify, Strava, GitHub,
+Discord o una web. Se ven como fichas en el perfil y, si quieres, en las imágenes. Son **enlaces que escribes tú**:
+a diferencia de Discord, que verifica cada cuenta iniciando sesión en esa red, Constante no se conecta a ellas ni comprueba
+que sean tuyas (no hay servidor ni permisos). Los iconos son dibujos propios y genéricos, no los logotipos de las marcas.
+
+**Acompañar**: en ✎ de cada hábito puedes pegar un enlace (tu playlist de Spotify para orar, un video de YouTube para
+entrenar…). Aparece ♪ en la tarjeta de hoy y lo abre con un toque, sin marcar el hábito. No usa la API de Spotify ni pide cuenta.
+
+| Celebración | Compartir | Historia 9:16 | Cuadrado |
+|---|---|---|---|
+| <img src="docs/capturas/compartir/1-celebracion-compartir.png" width="190"> | <img src="docs/capturas/compartir/2-hoja-compartir.png" width="190"> | <img src="docs/capturas/compartir/3-tarjeta-historia.png" width="190"> | <img src="docs/capturas/compartir/4-tarjeta-cuadrada.png" width="190"> |
+
+| Perfil con redes | Editar redes | Acompañar |
+|---|---|---|
+| <img src="docs/capturas/compartir/5-perfil-redes.png" width="190"> | <img src="docs/capturas/compartir/6-editar-redes.png" width="190"> | <img src="docs/capturas/compartir/8-acompanar.png" width="300"> |
+
 ## Copia en la nube (Supabase)
 
 Es opcional: sin configurar, la app funciona igual, pero solo en ese dispositivo. La app publicada ya está conectada.
@@ -369,6 +399,8 @@ js/levels.js         niveles, metas de racha y «hábito formado» (derivados)
 js/xp.js             experiencia acumulada
 js/shop.js           catálogo, saldo, compras, logros y datos del perfil
 js/stickers.js       stickers: arte, posición en los márgenes, mover y quitar
+js/links.js          tus redes en el perfil y el enlace «Acompañar» de cada hábito
+js/share.js          imágenes para compartir (canvas) y hoja de compartir
 js/effects.js        celebraciones visuales (+XP, destellos, vibración)
 js/push.js           avisos: permiso y suscripción Web Push de este dispositivo
 js/merge.js          fusión de datos entre dispositivos
