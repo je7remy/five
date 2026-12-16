@@ -240,8 +240,19 @@ consecuencia. Se miden solo con el historial (las marcas tardías no cuentan) y 
   Una tarea de `pg_cron` llama cada 5 minutos a la Edge Function `recordatorios`
   (`supabase/functions/recordatorios`), que mira las horas en la zona horaria de cada dispositivo y envía un
   Web Push cifrado (RFC 8291, sin librerías). Puede llegar hasta unos 5 minutos después de la hora elegida.
-- Configuración en Supabase: `supabase/push.sql` (tabla `push_subs`, función de configuración y tarea programada).
-  Las claves VAPID y el secreto del cron viven en Vault, nunca en el repositorio. La clave pública VAPID está en `js/config.js`.
+- Envío fiable: antes de enviar, la función «reclama» el aviso con una actualización condicional de `last_run`, así
+  que dos ejecuciones a la vez no lo mandan dos veces. Si el servicio Push falla de forma temporal (429, 5xx, red),
+  el aviso no se da por enviado: se reintenta en las siguientes ejecuciones, hasta 3 intentos (`push_subs.fails`).
+  Un reintento lleva la misma etiqueta y el mismo `Topic`, así que no aparece como dos notificaciones. Las reglas
+  están en `supabase/functions/recordatorios/logic.ts` y tienen pruebas en `tests/run.js`.
+- Configuración en Supabase (una vez):
+  1. Crea en Vault los secretos `vapid_public`, `vapid_private` y `recordatorios_secret` (instrucciones al principio
+     de `supabase/push.sql`). Las claves VAPID y el secreto del cron viven en Vault, nunca en el repositorio.
+  2. Ejecuta `supabase/push.sql` en el SQL Editor (tabla `push_subs`, función de configuración y tarea cada 5 min).
+     Cambia en él la dirección del proyecto (`https://<ref>.supabase.co/functions/v1/recordatorios`) si usas otro.
+  3. Despliega la Edge Function con sus tres archivos (`index.ts`, `logic.ts`, `webpush.ts`) y **sin verificación
+     de JWT**, porque la protege el secreto del cron: `supabase functions deploy recordatorios --no-verify-jwt`.
+  4. Pon la clave **pública** VAPID en `js/config.js` (`vapid`).
 
 | Botón y panel de avisos | Aviso de prueba | Horas por defecto | Desde ✎ |
 |---|---|---|---|
@@ -376,14 +387,20 @@ Es opcional: sin configurar, la app funciona igual, pero solo en ese dispositivo
 - **Entrar**: toca «Sin copia en la nube» bajo el nivel, escribe tu correo y abre el enlace que te llega
   **en el mismo dispositivo**. No hay contraseñas.
 - El indicador muestra el estado: guardado en la nube, sincronizando, sin conexión o error.
-- **Fusión sin pérdidas**: cada día gana su versión modificada más tarde, y con él sus veces, minutos y marcas de
-  versión mínima; los nombres se conservan por fecha; los hitos nunca se borran; el perfil, las metas, los avisos y
+- **Fusión sin pérdidas**: cada acción de cada día gana su versión modificada más tarde (`marks`), con sus veces,
+  minutos y marca de versión mínima; si una copia la tiene hecha a tiempo, una marca tardía de otro dispositivo no le
+  quita la XP; los nombres se conservan por fecha; los hitos nunca se borran; el perfil, las metas, los avisos y
   las versiones mínimas editados más tarde ganan; las compras y los objetivos conseguidos se unen. Si solo una copia
   tiene historial, sus hábitos mandan. Los campos que una versión antigua no conoce se conservan.
-- Cerrar sesión no borra nada del dispositivo.
+- Si los datos del dispositivo se pierden o se reinician, la app descarga la nube antes de subir nada: nunca sube un
+  estado vacío encima de tu historial. Cada petición tiene un tiempo límite de 20 s y, si el servidor rechaza la sesión,
+  se renueva una vez y se repite.
+- Cerrar sesión no borra nada del dispositivo. Si después entras con **otra** cuenta en ese mismo dispositivo, el historial
+  que haya en él se combina con esa cuenta.
 - **Tus datos**: en el mismo panel, «Descargar mis datos» guarda todo el historial en un archivo `.json` que es tuyo
   (puedes guardarlo en Drive, en el correo o donde quieras). «Importar» lo combina con lo que ya hay, con la misma
-  fusión sin pérdidas; no hace falta sesión.
+  fusión sin pérdidas; no hace falta sesión. Antes de combinar, la copia se revisa: fechas, hábitos, metas y horas que
+  no tengan la forma correcta se descartan del archivo (nunca de lo que ya hay).
 
 | Entrar a la nube |
 |---|

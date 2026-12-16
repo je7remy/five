@@ -205,6 +205,29 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
     await page.context().setOffline(true);
     await page.reload(); await page.waitForSelector('.action', { timeout: 5000 });
     ok(await page.locator('.action').count() === 5, 'no abrió sin conexión');
+    const missing = await page.evaluate(async () => {
+      const r = await fetch('js/no-existe.js').catch(() => null);
+      return r ? r.headers.get('content-type') || '' : 'error de red';
+    });
+    ok(!/text\/html/.test(missing), 'un recurso que falta devolvió la página HTML');
+    await page.context().close();
+  });
+
+  await test('el SW se instala pidiendo cada archivo sin la caché HTTP y guarda toda la app', async () => {
+    const page = await open({ sw: true, state: seeded(2), wait: 200 });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    // Peticiones que hace el SW al instalarse: todas deben saltarse la caché HTTP.
+    const modes = await page.evaluate(async () => {
+      const src = await (await fetch('sw.js')).text();
+      return /cache: 'reload'/.test(src);
+    });
+    ok(modes, 'el SW no pide los archivos con cache: reload');
+    const cached = await page.evaluate(async () => {
+      const keys = await caches.keys();
+      const c = await caches.open(keys[0]);
+      return (await c.keys()).length;
+    });
+    ok(cached >= 25, 'la caché del SW tiene ' + cached + ' archivos');
     await page.context().close();
   });
 

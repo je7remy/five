@@ -36,6 +36,11 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'u
 abs.length ? fail('rutas absolutas (fallan bajo /five/): ' + abs.join(', ')) : pass('rutas relativas (funcionan bajo /five/)');
 manifest.icons.forEach(i => { if (!fs.existsSync(path.join(root, i.src))) fail('icono del manifest no existe: ' + i.src); });
 
+const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+const imgs = [...readme.matchAll(/(?:src="|\]\()((?:docs|icons)\/[^")]+)/g)].map(m => m[1]);
+const noImg = imgs.filter(f => !fs.existsSync(path.join(root, f)));
+noImg.length ? fail('el README enlaza archivos que no existen: ' + noImg.join(', ')) : pass('las ' + imgs.length + ' capturas del README existen');
+
 // Secretos: claves de servicio, privadas o JWT de service_role. La clave «publishable» es pública a propósito.
 const SECRET = [/sb_secret_[A-Za-z0-9_-]{10,}/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /"role"\s*:\s*"service_role"/, /service_role[^\n]{0,40}eyJ[A-Za-z0-9_-]{20,}/];
 const files = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n')
