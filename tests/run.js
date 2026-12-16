@@ -13,7 +13,7 @@ const ctx = {
 };
 ctx.window = ctx;
 vm.createContext(ctx);
-['definitions', 'dates', 'storage', 'record', 'streaks', 'levels', 'xp', 'shop', 'ranks', 'achievements', 'stats', 'links', 'stickers', 'merge', 'backup']
+['definitions', 'dates', 'storage', 'record', 'streaks', 'levels', 'xp', 'shop', 'ranks', 'achievements', 'challenges', 'stats', 'links', 'stickers', 'merge', 'backup']
   .forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), ctx, { filename: f + '.js' }));
 const F = ctx.FIVE;
 
@@ -363,6 +363,45 @@ test('un tema o título que pide requisito no se posee sin cumplirlo', () => {
   const s = fresh(); s.xp = 100;
   ok(!F.owns(s, F.item('th-alba'))); ok(!F.owns(s, F.item('t-roble')));
   ok(!F.titlesFor(s).some(t => t.id === 't-roble'));
+});
+
+console.log('Desafíos');
+
+test('sin aceptar no se cumple ni da XP', () => {
+  const s = fresh(); F.ACTIONS_DEF.forEach(d => F.setDone(s, d.id, today, true));
+  eq(F.checkChallenges(s).length, 0); eq(F.computeXp(s), 75);
+});
+
+test('un desafío semanal aceptado se cumple con el historial y da su XP una vez', () => {
+  const s = fresh();
+  const c = F.challengeOffers(s).filter(x => x.tpl.period === 'week')[0];
+  ok(F.acceptChallenge(s, c.id)); ok(!F.acceptChallenge(s, c.id), 'no se acepta dos veces');
+  let k = c.from; while (k <= today) { F.ACTIONS_DEF.forEach(d => F.setDone(s, d.id, k, true)); k = F.addDays(k, 1); }
+  const before = F.computeXp(s);
+  const got = F.checkChallenges(s).map(x => x.id);
+  const status = F.challengeOffers(s).filter(x => x.id === c.id)[0];
+  if (status.have >= status.want) {
+    ok(got.indexOf(c.id) !== -1); eq(F.computeXp(s), before + 30);
+    eq(F.checkChallenges(s).length, 0, 'no se cumple dos veces');
+  } else ok(got.indexOf(c.id) === -1);
+});
+
+test('desafío especial: cuenta desde que se acepta y las marcas tardías no cuentan', () => {
+  const s = fresh();
+  for (let i = 40; i >= 1; i--) s.days[ago(i)] = { orar: true };
+  ok(F.acceptChallenge(s, 's-actions500@unico'));
+  eq(F.challengeOffers(s).filter(x => x.id === 's-actions500@unico')[0].have, 0);
+  F.setDone(s, 'agua', today, true);
+  eq(F.challengeOffers(s).filter(x => x.id === 's-actions500@unico')[0].have, 1);
+});
+
+test('un desafío cumplido sigue cumplido aunque se desmarque y se fusiona', () => {
+  const a = fresh(), b = fresh();
+  a.challenges = { 'w-perfect3@2026-12-07': { at: 5, from: '2026-12-08', done: '2026-12-10' } };
+  b.challenges = { 'w-perfect3@2026-12-07': { at: 3, from: '2026-12-07' } };
+  const m = F.mergeStates(a, b).challenges['w-perfect3@2026-12-07'];
+  eq(m.done, '2026-12-10'); eq(m.at, 3);
+  eq(F.computeXp(F.mergeStates(a, b)), 30);
 });
 
 console.log('\n' + passed + ' pruebas correctas' + (failed ? ', ' + failed + ' fallidas' : ''));

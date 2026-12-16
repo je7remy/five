@@ -118,7 +118,7 @@
       return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-ptab="' + t.id + '">' + t.label + '</button>';
     }).join('') + '</nav>';
     var body = tab === 'stats' ? F.statsHtml(state, ui)
-      : tab === 'logros' ? F.achievementsHtml(state, ui)
+      : tab === 'logros' ? F.challengesHtml(state) + F.achievementsHtml(state, ui)
       : tab === 'tienda' ? shopHtml(state, ui, stats, bal)
       : card + edit + objectivesHtml(state);
 
@@ -136,7 +136,7 @@
   /** Secciones de la vista «Tu progreso»: la pantalla principal no cambia. */
   F.PROFILE_TABS = [
     { id: 'perfil', label: 'Perfil' },
-    { id: 'logros', label: 'Logros' },
+    { id: 'logros', label: 'Logros' }, // con los desafíos arriba
     { id: 'stats', label: 'Estadísticas' },
     { id: 'tienda', label: 'Tienda' }
   ];

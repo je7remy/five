@@ -9,6 +9,7 @@
  *   stamps: { 'YYYY-MM-DD': ms },   // última modificación de cada día
  *   marks: { 'YYYY-MM-DD': { <actionId>: ms } },  // última modificación de cada acción ese día (fusión por acción)
  *   records: [{ action, date, days, name }],      // rachas de 66/100/200/365 días (maestrías), permanentes
+ *   challenges: { '<plantilla>@<periodo>': { at, from, done? } }, // desafíos aceptados y cumplidos (challenges.js)
  *   earned: { <idLogro>: 'YYYY-MM-DD' },          // fecha en que se obtuvo cada logro (ver achievements.js)
  *   late: { 'YYYY-MM-DD': { <actionId>: true } },  // marcada con más de LATE_XP_DAYS de retraso: sin XP
  *   milestones: [{ action, date, days, name }],
@@ -46,6 +47,9 @@
       stamps: {},
       marks: {},
       late: {},
+      earned: {},
+      records: [],
+      challenges: {},
       milestones: [],
       xp: 0,
       counts: {},
@@ -70,6 +74,7 @@
     if (!isObj(s.late)) s.late = {};
     if (!isObj(s.earned)) s.earned = {};
     if (!Array.isArray(s.records)) s.records = [];
+    if (!isObj(s.challenges)) s.challenges = {};
     if (!Array.isArray(s.milestones)) s.milestones = [];
     if (!Array.isArray(s.actions)) s.actions = [];
     var base = fresh();

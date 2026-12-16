@@ -27,7 +27,7 @@
     return Object.keys(byFrom).sort().map(function (k) { return byFrom[k]; });
   }
 
-  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions', 'marks', 'late', 'earned', 'records'];
+  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions', 'marks', 'late', 'earned', 'records', 'challenges'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -157,6 +157,16 @@
       if (!seenRec[k]) { seenRec[k] = true; out.records.push(clone(r)); }
     });
     out.records.sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
+    // Desafíos: se unen; uno cumplido en cualquier copia queda cumplido (con la fecha más antigua).
+    out.challenges = {};
+    [local.challenges, remote.challenges].forEach(function (c) {
+      for (var id in c || {}) {
+        var cur = out.challenges[id], x = c[id];
+        if (!cur) { out.challenges[id] = clone(x); continue; }
+        if (x.at && (!cur.at || x.at < cur.at)) { cur.at = x.at; cur.from = x.from; }
+        if (x.done && (!cur.done || x.done < cur.done)) cur.done = x.done;
+      }
+    });
     // Logros: se unen; si los dos lo tienen, vale la fecha más antigua.
     out.earned = {};
     [local.earned, remote.earned].forEach(function (e) {
