@@ -9,7 +9,8 @@
  * Algunas decoraciones no se compran: se ganan al cumplir un requisito (hitos, nivel, rachas).
  * Otras se compran pero piden antes un requisito.
  *
- * Perfil (state.profile): { name, motto, photo (dataURL pequeño), frame, banner, badges: [], stickers: [], at }.
+ * Perfil (state.profile): { name, motto, photo (dataURL pequeño), frame, banner, badges: [], stickers: [], links: {}, at }.
+ * Las redes (`links`) se explican en links.js.
  * Los stickers pegados (posición incluida) se explican en stickers.js.
  */
 (function (F) {
@@ -152,7 +153,7 @@
 
   // ── Datos ─────────────────────────────────────────────────
   F.freshProfile = function () {
-    return { name: '', motto: '', photo: '', frame: '', aura: '', banner: '', badges: [], stickers: [], at: 0 };
+    return { name: '', motto: '', photo: '', frame: '', aura: '', banner: '', badges: [], stickers: [], links: {}, at: 0 };
   };
 
   /** Completa el perfil y las compras sin borrar nada (llamado desde normalize). */
@@ -161,6 +162,7 @@
     var base = F.freshProfile();
     for (var k in base) if (typeof p[k] !== typeof base[k]) p[k] = base[k];
     if (!Array.isArray(p.badges)) p.badges = [];
+    if (!p.links || typeof p.links !== 'object' || Array.isArray(p.links)) p.links = {};
     F.normalizeStickers(p);
     if (p.photo && !/^data:image\//.test(p.photo)) p.photo = '';
     s.profile = p;

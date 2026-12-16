@@ -134,7 +134,11 @@
     var value = input ? input.value : null;
     var mini = document.getElementById('miniInput');
     var miniValue = mini ? mini.value : null;
+    var comp = document.getElementById('compInput');
+    var compValue = comp ? comp.value : null;
     F.renderActions(state, ui);
+    var compAgain = document.getElementById('compInput');
+    if (compAgain && compValue !== null) compAgain.value = compValue;
     var again = document.getElementById('nameInput');
     if (again && value !== null) again.value = value;
     var miniAgain = document.getElementById('miniInput');
@@ -189,7 +193,19 @@
       msgs.push('Nuevo logro: ' + fresh.map(function (x) { return F.item(x).name; }).join(', ') + '. Míralo en tu perfil');
       F.replay(document.getElementById('meBtn'), 'level-up');
     }
-    if (msgs.length) F.notify(msgs.join(' · '));
+    // Lo más grande que acaba de pasar se puede compartir como imagen.
+    var aura = fresh.filter(function (x) { return F.item(x).kind === 'aura'; })[0];
+    var spec = null;
+    if (aura) spec = { kind: 'mastery', item: aura };
+    else if (added.length) spec = { kind: 'streak', action: id, n: F.MILESTONE_DAYS, date: key };
+    else if (!how.minimal && F.isMark(streak) && streak >= 7) spec = { kind: 'streak', action: id, n: streak, date: key };
+    else if (level > levelBefore) spec = { kind: 'level', n: level };
+    if (msgs.length) F.notify(msgs.join(' · '), shareAction(spec));
+  }
+
+  /** Botón «Compartir» del mensaje de celebración. */
+  function shareAction(spec) {
+    return spec ? { label: 'Compartir', run: function () { F.share.open(spec); } } : null;
   }
 
   function finishEdit(save) {
@@ -197,6 +213,12 @@
     if (!id) return;
     var input = document.getElementById('nameInput');
     var mini = document.getElementById('miniInput');
+    var comp = document.getElementById('compInput');
+    if (save && comp && !F.isValidCompanion(comp.value)) {
+      F.notify('Ese enlace no parece válido. Copia la dirección completa (https://…) desde la app de música o video.');
+      comp.focus();
+      return;
+    }
     ui.editing = null;
     ui.replacing = false;
     if (save && input) {
@@ -204,6 +226,7 @@
       // Un nombre vacío deja el hábito «sin definir» (el historial conserva los nombres anteriores).
       var changed = F.rename(state, id, value);
       if (mini) changed = F.setMini(state, id, mini.value) || changed;
+      if (comp) changed = F.setCompanion(state, id, comp.value) || changed;
       if (changed) commit();
     }
     render();
@@ -251,7 +274,7 @@
       msgs.push('Nuevo logro: ' + fresh.map(function (x) { return F.item(x).name; }).join(', '));
       F.replay(document.getElementById('meBtn'), 'level-up');
     }
-    F.notify(msgs.join(' · '));
+    F.notify(msgs.join(' · '), shareAction({ kind: 'objective', rec: rec }));
   }
 
   /** Cambia el color al momento, sin redibujar la tarjeta (así no se pierde lo escrito). */
@@ -321,6 +344,7 @@
       if (e.target.closest('[data-finish]')) finishEdit(true);
       return;
     }
+    if (e.target.closest('.comp')) { e.stopPropagation(); return; } // ♪ abre el enlace y no marca
     var mb = e.target.closest('[data-mini]');
     if (mb) { e.stopPropagation(); toggle(mb.getAttribute('data-mini'), true); return; }
     var tb = e.target.closest('[data-time]');
@@ -508,7 +532,19 @@
     var changed = false;
     if (n) changed = F.setProfileField(state, 'name', n.value.trim().replace(/\s+/g, ' ')) || changed;
     if (m) changed = F.setProfileField(state, 'motto', m.value.trim().replace(/\s+/g, ' ')) || changed;
+    sheet.querySelectorAll('[data-net]').forEach(function (inp) {
+      changed = F.setLink(state, inp.getAttribute('data-net'), inp.value) || changed;
+    });
     if (changed) commit();
+  }
+
+  /** Abre «Editar» del perfil con el cursor en la primera red. */
+  function editProfileLinks() {
+    if (!ui.profileOpen) openProfile();
+    ui.profileEdit = true;
+    rerenderProfile();
+    var first = sheet.querySelector('[data-net]');
+    if (first) { first.scrollIntoView({ block: 'center' }); first.focus(); }
   }
 
   function rerenderProfile() {
@@ -521,11 +557,11 @@
   document.getElementById('meBtn').addEventListener('click', openProfile);
   window.addEventListener('popstate', function () { if (ui.profileOpen) closeProfile(true); });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && ui.profileOpen && !e.target.closest('input')) closeProfile();
+    if (e.key === 'Escape' && ui.profileOpen && !F.share.isOpen() && !e.target.closest('input')) closeProfile();
   });
 
   sheet.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && e.target.matches('#pfName, #pfMotto')) {
+    if (e.key === 'Enter' && e.target.matches('#pfName, #pfMotto, [data-net]')) {
       e.preventDefault();
       saveProfileFields();
       ui.profileEdit = false;
@@ -534,6 +570,20 @@
   });
 
   sheet.addEventListener('click', function (e) {
+    var cp = e.target.closest('[data-copy]');
+    if (cp) {
+      var who = cp.getAttribute('data-copy');
+      var done = function () { F.notify('Usuario de Discord copiado: ' + who); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(who).then(done, function () { F.notify('Discord: ' + who); });
+      else F.notify('Discord: ' + who);
+      return;
+    }
+    var so = e.target.closest('[data-shareobj]');
+    if (so) {
+      var rec = state.objectives[+so.getAttribute('data-shareobj')];
+      if (rec) F.share.open({ kind: 'objective', rec: rec });
+      return;
+    }
     var b = e.target.closest('[data-p], [data-buy], [data-equip]');
     if (!b) {
       if (ui.confirmBuy) { ui.confirmBuy = null; rerenderProfile(); }
@@ -548,6 +598,8 @@
       return rerenderProfile();
     }
     if (p === 'save') { saveProfileFields(); ui.profileEdit = false; return rerenderProfile(); }
+    if (p === 'share') { saveProfileFields(); return F.share.open({ kind: 'profile' }); }
+    if (p === 'links') return editProfileLinks();
     if (p === 'photo') { saveProfileFields(); return document.getElementById('photoInput').click(); }
     if (p === 'nophoto') {
       saveProfileFields();
@@ -765,6 +817,7 @@
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 
   F.initStickers({ state: function () { return state; }, commit: commit });
+  F.share.init({ state: function () { return state; }, editProfile: editProfileLinks });
 
   // Guarda la forma normalizada y recalcula hitos y XP al abrir.
   F.detectMilestones(state);

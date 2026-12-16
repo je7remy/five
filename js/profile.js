@@ -74,6 +74,7 @@
             '<p class="pf-motto">' + esc(p.motto || F.DEFAULT_MOTTO) + '</p>' +
           '</div>' +
           (badges ? '<div class="bdgs">' + badges + '</div>' : '') +
+          F.linksHtml(state) +
           '<div class="pf-stats">' +
             '<span><b>' + stats.level + '</b>Nivel</span>' +
             '<span><b>' + state.xp + '</b>XP total</span>' +
@@ -81,7 +82,9 @@
             '<span><b>' + stats.streak + '</b>Mejor racha</span>' +
           '</div>' +
         '</div>' +
-      '</section>';
+      '</section>' +
+      '<div class="pf-share"><button type="button" class="pill solid" data-p="share">Compartir mi perfil</button>' +
+        (F.profileLinks(state).length || ui.profileEdit ? '' : '<button type="button" class="pill" data-p="links">Añadir mis redes</button>') + '</div>';
 
     var edit = '';
     if (ui.profileEdit) {
@@ -93,6 +96,7 @@
           '</div>' +
           '<label>Nombre<input id="pfName" maxlength="32" autocomplete="nickname" value="' + esc(p.name) + '" placeholder="¿Cómo te llamas?"></label>' +
           '<label>Lema<input id="pfMotto" maxlength="70" value="' + esc(p.motto) + '" placeholder="' + esc(F.DEFAULT_MOTTO) + '"></label>' +
+          F.linksEditorHtml(state) +
           '<button type="button" class="pill solid" data-p="save">Listo</button>' +
         '</section>';
     }
@@ -138,8 +142,10 @@
           (mins ? ' · ' + F.formatMinutes(mins) : '') +
           (since ? ' desde el ' + F.longDate(since) : '') + '</span></li>'
       : '';
-    var done = state.objectives.slice().reverse().map(function (o) {
-      return '<li><span class="ob-name">✦ ' + esc(o.name || 'Objetivo') + '</span>' +
+    var n = state.objectives.length;
+    var done = state.objectives.slice().reverse().map(function (o, i) {
+      return '<li><button type="button" class="ob-share" data-shareobj="' + (n - 1 - i) + '" aria-label="Compartir este objetivo">Compartir</button>' +
+        '<span class="ob-name">✦ ' + esc(o.name || 'Objetivo') + '</span>' +
         '<span class="ob-meta">' + F.longDate(o.from) + ' → ' + F.longDate(o.to) + ' · ' + o.days + (o.days === 1 ? ' día' : ' días') +
         (o.minutes ? ' · ' + F.formatMinutes(o.minutes) : '') + ' · +' + F.XP_PER_OBJECTIVE + ' XP</span></li>';
     }).join('');
