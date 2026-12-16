@@ -5,7 +5,7 @@
   --border: #20232c;
   --text: #e8ebf1;
   --muted: #8a92a1;
-  --muted2: #565d6b;
+  --muted2: #7d8493; /* ≥ 4,5:1 sobre el fondo y las superficies de todos los temas (WCAG AA) */
   --ink: #0b0c10;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -53,9 +53,9 @@ button:focus-visible, .action:focus-visible { outline: 2px solid var(--muted); o
 @keyframes barglow { 30% { box-shadow: 0 0 10px rgba(255, 255, 255, .5); } }
 .lv-big { font-size: 1.1rem; font-weight: 700; margin-bottom: 2px; }
 .sec { margin: 12px 0 6px; font-family: var(--mono); font-size: .6rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted2); }
-.hb { list-style: none; display: grid; gap: 5px; }
+.hb { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
 .hb li { display: flex; justify-content: space-between; gap: 10px; padding-left: 8px; border-left: 2px solid var(--c); }
-.hb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
 .hb-star { color: var(--c); }
 .hb-num { font-family: var(--mono); font-size: .72rem; flex: none; }
 .hb-num small { color: var(--muted); font-size: .64rem; }

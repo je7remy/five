@@ -261,6 +261,9 @@
       if (changed) commit();
     }
     render();
+    // El foco vuelve al ✎ de la tarjeta (con teclado no se pierde al principio de la página).
+    var pen = list.querySelector('[data-id="' + id + '"] [data-edit]');
+    if (pen && document.activeElement === document.body) pen.focus({ preventScroll: true });
   }
 
   /** Abre, cancela o confirma «Cambiar por otro hábito» en la tarjeta en edición. */
@@ -443,6 +446,16 @@
     renderPanels();
   });
 
+  // Escape cierra el panel abierto (nivel, nube o avisos) y devuelve el foco a su botón.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || ui.profileOpen || ui.editing) return;
+    var open = ui.xpOpen ? 'xpToggle' : ui.cloudOpen ? 'cloudToggle' : ui.remOpen ? 'remToggle' : null;
+    if (!open) return;
+    ui.xpOpen = ui.cloudOpen = ui.remOpen = false;
+    renderPanels();
+    document.getElementById(open).focus();
+  });
+
   // ── Nube ──────────────────────────────────────────────────
   document.getElementById('cloudToggle').addEventListener('click', function () {
     ui.cloudOpen = !ui.cloudOpen;
@@ -540,6 +553,9 @@
     try { history.pushState({ perfil: 1 }, ''); } catch (_) {}
     render();
     sheet.scrollTop = 0;
+    // Lo de detrás queda `inert`: el foco pasa a la hoja (botón «Volver»).
+    var back = sheet.querySelector('[data-p="close"]');
+    if (back) back.focus({ preventScroll: true });
   }
 
   /** Cierra la vista. `fromHistory`: ya se volvió atrás (botón atrás de Android). */
@@ -553,6 +569,8 @@
     ui.confirmBuy = null;
     render();
     if (!fromHistory && history.state && history.state.perfil) history.back();
+    // Tras quitar `inert` (lo hace un MutationObserver, después de este código).
+    setTimeout(function () { document.getElementById('meBtn').focus({ preventScroll: true }); }, 0);
   }
 
   function saveProfileFields() {
