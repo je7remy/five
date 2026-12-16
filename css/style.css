@@ -930,3 +930,29 @@ body { position: relative; }
 .sh-actions .pill:disabled { opacity: .5; }
 .share .fine { text-align: center; margin-top: 0; }
 body.share-open { overflow: hidden; }
+
+/* ── Rangos y títulos (ranks.js) ──────────────────────────── */
+.rk-glyph { width: 1em; height: 1em; flex: none; fill: none; stroke: var(--rk); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.lvl { display: inline-flex; align-items: center; gap: 5px; }
+.rk { display: inline-flex; font-size: .95rem; }
+.rk-head { display: flex; align-items: center; gap: 12px; }
+.rk-glyph.big { width: 40px; height: 40px; padding: 8px; border-radius: 12px; stroke-width: 1.5;
+  background: color-mix(in srgb, var(--rk) 12%, transparent); border: 1px solid color-mix(in srgb, var(--rk) 35%, transparent); }
+.rk-path { list-style: none; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 12px 0 8px; }
+.rk-step { display: grid; justify-items: center; gap: 3px; font-family: var(--mono); font-size: .52rem; letter-spacing: .04em;
+  color: var(--muted2); opacity: .45; padding: 6px 0; border-radius: 8px; }
+.rk-step .rk-glyph { font-size: 1.05rem; }
+.rk-step.on { opacity: 1; color: var(--muted); }
+.rk-step.cur { color: var(--text); background: color-mix(in srgb, var(--rk) 10%, transparent); }
+.nu { list-style: none; display: grid; gap: 5px; }
+.nu li { display: flex; gap: 10px; font-size: .78rem; }
+.nu-lv { flex: none; min-width: 64px; font-family: var(--mono); font-size: .66rem; color: var(--muted2); padding-top: 1px; }
+.pf-title { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: .8rem; color: var(--rk); }
+.pf-title span { color: var(--muted2); }
+.pf-titles { display: grid; gap: 6px; }
+.pf-titles .lbl { font-family: var(--mono); font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.pf-titles .chip { padding: 0 12px; border-color: color-mix(in srgb, var(--rk) 35%, transparent); color: var(--muted); cursor: pointer; }
+.pf-titles .chip.on { color: var(--text); background: color-mix(in srgb, var(--rk) 16%, transparent); border-color: var(--rk); }
+.xp.rank-up .rk { animation: rankup 1.6s cubic-bezier(.2, .8, .2, 1); }
+@keyframes rankup { 0% { transform: none; } 30% { transform: scale(1.8) rotate(-8deg); filter: drop-shadow(0 0 8px currentColor); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .xp.rank-up .rk, .xp.level-up .lvl, .xp.level-up .lvl-bar { animation: none; } }

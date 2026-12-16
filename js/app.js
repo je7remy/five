@@ -186,10 +186,7 @@
       if (!added.length) F.buzz([15, 50, 15, 50, 30]);
       msgs.push('Día completo · +' + F.XP_PER_PERFECT_DAY + ' XP');
     }
-    if (level > levelBefore) {
-      F.replay(document.getElementById('xpToggle'), 'level-up');
-      msgs.unshift('Subes al nivel ' + level + '.');
-    }
+    levelUp(levelBefore, level, msgs);
     var fresh = earnedIds().filter(function (x) { return earnedBefore.indexOf(x) === -1; });
     if (fresh.length) {
       msgs.push('Nuevo logro: ' + fresh.map(function (x) { return F.item(x).name; }).join(', ') + '. Míralo en tu perfil');
@@ -203,6 +200,20 @@
     else if (!how.minimal && F.isMark(streak) && streak >= 7) spec = { kind: 'streak', action: id, n: streak, date: key };
     else if (level > levelBefore) spec = { kind: 'level', n: level };
     if (msgs.length) F.notify(msgs.join(' · '), shareAction(spec));
+  }
+
+  /** Subida de nivel y, si toca, de rango: animación y mensaje al principio. */
+  function levelUp(levelBefore, level, msgs) {
+    if (level <= levelBefore) return;
+    var xpBtn = document.getElementById('xpToggle'), rank = F.rankOf(level);
+    F.replay(xpBtn, 'level-up');
+    if (rank !== F.rankOf(levelBefore)) {
+      F.replay(xpBtn, 'rank-up');
+      F.burst(xpBtn, [rank.color, '#ffffff'], 30);
+      F.buzz([20, 60, 20, 60, 40]);
+      msgs.unshift('Nuevo rango: ' + rank.name + '. Desbloqueas el título «' + rank.title + '».');
+    }
+    msgs.unshift('Subes al nivel ' + level + '.');
   }
 
   /** Botón «Compartir» del mensaje de celebración. */
@@ -270,7 +281,7 @@
     F.buzz([20, 60, 20, 60, 60]);
     var msgs = ['✦ Objetivo conseguido: «' + rec.name + '», ' + rec.days + (rec.days === 1 ? ' día' : ' días') + ' de trabajo. Ahora, «' + value + '».'];
     var level = F.levelInfo(state.xp).level;
-    if (level > levelBefore) { F.replay(document.getElementById('xpToggle'), 'level-up'); msgs.unshift('Subes al nivel ' + level + '.'); }
+    levelUp(levelBefore, level, msgs);
     var fresh = earnedIds().filter(function (x) { return earnedBefore.indexOf(x) === -1; });
     if (fresh.length) {
       msgs.push('Nuevo logro: ' + fresh.map(function (x) { return F.item(x).name; }).join(', '));
@@ -585,6 +596,11 @@
       var rec = state.objectives[+so.getAttribute('data-shareobj')];
       if (rec) F.share.open({ kind: 'objective', rec: rec });
       return;
+    }
+    var tt = e.target.closest('[data-title]');
+    if (tt) {
+      if (F.setTitle(state, tt.getAttribute('data-title'))) { commit(); F.buzz(8); }
+      return rerenderProfile();
     }
     var b = e.target.closest('[data-p], [data-buy], [data-equip]');
     if (!b) {

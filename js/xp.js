@@ -9,20 +9,32 @@
   };
 
   /**
-   * Única fuente de verdad de la XP. Cada acción hecha da XP_PER_COMPLETION (o XP_PER_MINIMAL si
-   * fue lo mínimo) salvo que se marcara tarde; un día completo da su bono si ninguna de las cinco
-   * se marcó tarde. Hitos y objetivos suman aparte.
+   * Única fuente de verdad de la XP, día por día: { 'YYYY-MM-DD': xp ganada ese día }.
+   * Cada acción hecha da XP_PER_COMPLETION (o XP_PER_MINIMAL si fue lo mínimo) salvo que se
+   * marcara tarde; un día completo da su bono si ninguna de las cinco se marcó tarde. Cada hito
+   * suma en su fecha y cada objetivo conseguido en la fecha en que se cerró.
+   * Sirve para la XP total (computeXp), el historial de niveles y la evolución de la XP.
    */
-  F.computeXp = function (state) {
-    var xp = 0;
+  F.xpByDay = function (state) {
+    var out = {};
+    function add(k, n) { if (n) out[k] = (out[k] || 0) + n; }
     Object.keys(state.days).forEach(function (k) {
-      var anyLate = false;
+      var anyLate = false, xp = 0;
       for (var id in state.days[k]) {
         if (F.isLate(state, id, k)) { anyLate = true; continue; }
         xp += F.isMinimal(state, id, k) ? F.XP_PER_MINIMAL : F.XP_PER_COMPLETION;
       }
       if (!anyLate && F.isPerfect(state, k)) xp += F.XP_PER_PERFECT_DAY;
+      add(k, xp);
     });
-    return xp + state.milestones.length * F.XP_PER_MILESTONE + state.objectives.length * F.XP_PER_OBJECTIVE;
+    state.milestones.forEach(function (m) { add(m.date, F.XP_PER_MILESTONE); });
+    state.objectives.forEach(function (o) { add(o.to, F.XP_PER_OBJECTIVE); });
+    return out;
+  };
+
+  F.computeXp = function (state) {
+    var by = F.xpByDay(state), sum = 0;
+    for (var k in by) sum += by[k];
+    return sum;
   };
 })(window.FIVE);
