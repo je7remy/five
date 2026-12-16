@@ -562,6 +562,148 @@ testAsync('dos dispositivos: la segunda subida fusiona en vez de pisar', async (
   eq(Object.keys(row.data.days[today]).sort(), ['agua', 'orar']);
 });
 
+// ── Avisos: reglas de la Edge Function (supabase/functions/recordatorios/logic.ts) ──
+let L = null;
+const logic = async () => L || (L = await import(path.join(__dirname, '..', 'supabase', 'functions', 'recordatorios', 'logic.ts')));
+const iso = s => new Date(s).toISOString();
+/** Base de datos simulada de push_subs con el mismo PATCH condicional que la función. */
+function pushDb(row, sendResult) {
+  const db = { row: Object.assign({}, row), sent: 0, removed: false, logs: [] };
+  db.deps = {
+    send: async () => { db.sent++; const r = typeof sendResult === 'function' ? sendResult(db.sent) : sendResult; if (r instanceof Error) throw r; return r; },
+    update: async (ep, expect, set) => {
+      if (db.removed || db.row.last_run !== expect) return false;
+      Object.assign(db.row, set); return true;
+    },
+    remove: async () => { db.removed = true; },
+    log: (...a) => db.logs.push(a.join(' '))
+  };
+  return db;
+}
+function remState(items, days) { return { actions: [], reminders: { at: 1, items }, days: days || {}, goals: {}, counts: {} }; }
+
+testAsync('avisos: la hora se mira en la zona horaria del dispositivo', async () => {
+  const { windowFor, dueActions } = await logic();
+  const now = Date.parse('2026-06-01T12:02:00Z'); // 08:02 en Santo Domingo (UTC−4), 14:02 en Madrid
+  const s = remState({ orar: ['08:00'], agua: ['14:00'] });
+  const sd = windowFor({ tz: 'America/Santo_Domingo', last_run: iso('2026-06-01T11:57:00Z') }, now);
+  eq(dueActions(s, sd.from, sd.to).map(d => d.id), ['orar']);
+  const md = windowFor({ tz: 'Europe/Madrid', last_run: iso('2026-06-01T11:57:00Z') }, now);
+  eq(dueActions(s, md.from, md.to).map(d => d.id), ['agua']);
+  const bad = windowFor({ tz: 'No/Existe', last_run: iso('2026-06-01T11:57:00Z') }, now);
+  eq(bad.to, '2026-06-01 12:02', 'zona horaria inválida → UTC');
+});
+
+testAsync('avisos: al cruzar la medianoche se mira cada hora en su día', async () => {
+  const { dueActions } = await logic();
+  const s = remState({ orar: ['23:58'], agua: ['00:01'] }, { '2026-06-02': { agua: true } });
+  eq(dueActions(s, '2026-06-01 23:56', '2026-06-02 00:01'), [{ id: 'orar', day: '2026-06-01' }]);
+});
+
+testAsync('avisos: varias horas de la misma acción en la ventana dan un solo aviso; lo hecho no avisa', async () => {
+  const { dueActions, message } = await logic();
+  const s = remState({ agua: ['12:00', '12:03'], orar: ['12:01'] }, { '2026-06-01': { orar: true } });
+  s.counts = { '2026-06-01': { agua: 3 } };
+  const due = dueActions(s, '2026-06-01 11:59', '2026-06-01 12:04');
+  eq(due, [{ id: 'agua', day: '2026-06-01' }]);
+  eq(message(s, due).body, 'Llevas 3 de 8. Uno más.');
+  s.goals.agua = { n: 2, at: 1 };
+  eq(message(s, due).body, 'Llevas 2 de 2. Uno más.');
+});
+
+testAsync('avisos: horas mal guardadas se ignoran sin romper', async () => {
+  const { dueActions } = await logic();
+  eq(dueActions(remState({ orar: 'texto', agua: ['9:00', 12, '12:00'] }), '2026-06-01 11:59', '2026-06-01 12:04').map(d => d.id), ['agua']);
+});
+
+testAsync('avisos: el cambio de hora (DST) no repite ni salta avisos', async () => {
+  const { windowFor, dueActions } = await logic();
+  // Madrid, 29-03-2026: a las 02:00 se pasa a las 03:00. Aviso a las 03:00 hora local.
+  const s = remState({ orar: ['03:00'] });
+  let fired = 0;
+  for (let t = Date.parse('2026-03-29T00:30:00Z'); t <= Date.parse('2026-03-29T02:30:00Z'); t += 5 * 60000) {
+    const w = windowFor({ tz: 'Europe/Madrid', last_run: iso(t - 5 * 60000) }, t);
+    fired += dueActions(s, w.from, w.to).length;
+  }
+  eq(fired, 1);
+});
+
+testAsync('avisos: envío correcto avanza last_run y no se repite', async () => {
+  const { processSub } = await logic();
+  const now = Date.parse('2026-06-01T12:02:00Z');
+  const db = pushDb({ endpoint: 'e', tz: 'UTC', last_run: iso(now - 5 * 60000), fails: 0 }, 201);
+  eq(await processSub(db.row, remState({ orar: ['12:00'] }), now, db.deps), 'sent');
+  eq(db.row.last_run, iso(now));
+  eq(await processSub(db.row, remState({ orar: ['12:00'] }), now + 5 * 60000, db.deps), 'idle');
+  eq(db.sent, 1);
+});
+
+testAsync('avisos: un fallo temporal no se da por enviado y se reintenta (máx. 3)', async () => {
+  const { processSub, MAX_TRIES } = await logic();
+  let now = Date.parse('2026-06-01T12:02:00Z');
+  const start = iso(now - 5 * 60000);
+  const db = pushDb({ endpoint: 'e', tz: 'UTC', last_run: start, fails: 0 }, 503);
+  const s = remState({ orar: ['12:00'] });
+  eq(await processSub(db.row, s, now, db.deps), 'retry');
+  eq(db.row.last_run, start, 'la ventana vuelve atrás'); eq(db.row.fails, 1);
+  now += 5 * 60000;
+  eq(await processSub(Object.assign({}, db.row), s, now, db.deps), 'retry');
+  eq(db.row.fails, 2);
+  now += 5 * 60000;
+  eq(await processSub(Object.assign({}, db.row), s, now, db.deps), 'gave-up');
+  eq(db.row.last_run, iso(now)); eq(db.row.fails, 0); eq(db.sent, MAX_TRIES);
+  ok(db.logs.some(l => /perdido/.test(l)), 'se registra');
+});
+
+testAsync('avisos: tras un fallo, el reintento que sale bien no se repite después', async () => {
+  const { processSub } = await logic();
+  let now = Date.parse('2026-06-01T12:02:00Z');
+  const db = pushDb({ endpoint: 'e', tz: 'UTC', last_run: iso(now - 5 * 60000), fails: 0 }, n => (n === 1 ? new Error('red') : 201));
+  const s = remState({ orar: ['12:00'] });
+  eq(await processSub(Object.assign({}, db.row), s, now, db.deps), 'retry'); // ambiguo: se reintenta
+  now += 5 * 60000;
+  eq(await processSub(Object.assign({}, db.row), s, now, db.deps), 'sent');
+  eq(db.row.fails, 0);
+  now += 5 * 60000;
+  eq(await processSub(Object.assign({}, db.row), s, now, db.deps), 'idle');
+  eq(db.sent, 2);
+});
+
+testAsync('avisos: dos ejecuciones a la vez no envían dos veces', async () => {
+  const { processSub } = await logic();
+  const now = Date.parse('2026-06-01T12:02:00Z');
+  const db = pushDb({ endpoint: 'e', tz: 'UTC', last_run: iso(now - 5 * 60000), fails: 0 }, 201);
+  const read = Object.assign({}, db.row); // las dos leyeron la misma fila
+  const s = remState({ orar: ['12:00'] });
+  const r = await Promise.all([processSub(read, s, now, db.deps), processSub(read, s, now, db.deps)]);
+  eq(r.sort(), ['sent', 'skipped']); eq(db.sent, 1);
+});
+
+testAsync('avisos: 410 borra la suscripción; 400 no se reintenta', async () => {
+  const { processSub } = await logic();
+  const now = Date.parse('2026-06-01T12:02:00Z');
+  const gone = pushDb({ endpoint: 'e', tz: 'UTC', last_run: iso(now - 5 * 60000) }, 410);
+  eq(await processSub(gone.row, remState({ orar: ['12:00'] }), now, gone.deps), 'gone'); ok(gone.removed);
+  const bad = pushDb({ endpoint: 'e', tz: 'UTC', last_run: iso(now - 5 * 60000) }, 400);
+  eq(await processSub(bad.row, remState({ orar: ['12:00'] }), now, bad.deps), 'dropped'); eq(bad.row.last_run, iso(now));
+});
+
+testAsync('avisos: sin datos del usuario o con last_run vacío no falla', async () => {
+  const { processSub } = await logic();
+  const now = Date.parse('2026-06-01T12:02:00Z');
+  const db = pushDb({ endpoint: 'e', tz: 'UTC', last_run: null }, 201);
+  eq(await processSub(db.row, undefined, now, db.deps), 'idle'); eq(db.row.last_run, iso(now));
+  const db2 = pushDb({ endpoint: 'e', tz: 'UTC', last_run: null }, 201);
+  eq(await processSub(db2.row, remState({ orar: ['11:59'] }), now, db2.deps), 'sent');
+});
+
+testAsync('avisos: un cron muy retrasado no recupera avisos de hace más de 30 min', async () => {
+  const { windowFor, dueActions } = await logic();
+  const now = Date.parse('2026-06-01T12:02:00Z');
+  const w = windowFor({ tz: 'UTC', last_run: iso(now - 3 * 3600000) }, now);
+  eq(dueActions(remState({ orar: ['10:00'], agua: ['11:45'] }), w.from, w.to).map(d => d.id), ['agua']);
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); passed++; console.log('  ✓ ' + name); }
