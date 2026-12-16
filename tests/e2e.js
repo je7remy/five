@@ -187,6 +187,23 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
     await page.context().close();
   });
 
+  await test('sueño: anotar las horas, ver la valoración y el consejo con ejercicio', async () => {
+    const page = await open({ state: seeded(3) });
+    await page.click('#sleep [data-sleep="edit"]');
+    await page.fill('#sleepForm input[name="bed"]', '01:30');
+    await page.fill('#sleepForm input[name="wake"]', '06:45');
+    await page.click('#sleepForm .sl-go');
+    const text = await page.textContent('#sleep');
+    ok(/5 h 15/.test(text) && /poco/.test(text), 'muestra lo dormido: ' + text);
+    ok(/entrenas/.test(text), 'consejo por el hábito de ejercicio');
+    await page.reload(); await page.waitForSelector('.action');
+    ok(/5 h 15/.test(await page.textContent('#sleep')), 'se guarda al recargar');
+    await page.click('#sleep [data-sleep="bed"]');
+    ok(await page.isVisible('#sleep [data-sleep="wake"]'), 'tras «Me acuesto» aparece «Me levanto»');
+    ok(!page.errors.length, page.errors.join(' | '));
+    await page.context().close();
+  });
+
   await test('datos ilegibles en five.v1 se apartan, no se pierden', async () => {
     const ctx = await browser.newContext({ serviceWorkers: 'block' });
     await ctx.route(/supabase\.co/, r => r.abort());

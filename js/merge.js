@@ -15,6 +15,7 @@
  *   dispositivo nuevo antes de entrar en su cuenta), sus hábitos y metas mandan: así nadie
  *   sobrescribe sus hábitos de verdad con los de una bienvenida vacía.
  * - Los objetivos conseguidos se unen (nunca se pierde uno). Los logros (`earned`) también, con la fecha más antigua.
+ * - El sueño (`sleep`): cada noche por separado, gana la anotada o borrada más tarde (`at`); igual el «Me acuesto» pendiente.
  * - Campos que esta versión no conoce (de versiones futuras) se conservan, no se borran.
  */
 (function (F) {
@@ -27,7 +28,7 @@
     return Object.keys(byFrom).sort().map(function (k) { return byFrom[k]; });
   }
 
-  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions', 'marks', 'late', 'earned', 'records', 'challenges'];
+  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions', 'marks', 'late', 'earned', 'records', 'challenges', 'sleep'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -183,6 +184,17 @@
     [local.earned, remote.earned].forEach(function (e) {
       for (var id in e || {}) if (!out.earned[id] || e[id] < out.earned[id]) out.earned[id] = e[id];
     });
+    // Sueño: noche por noche, gana la más reciente (también si es un borrado).
+    if (F.normalizeSleep) {
+      F.normalizeSleep(local); F.normalizeSleep(remote);
+      out.sleep = { nights: {}, open: clone((remote.sleep.open.at || 0) > (local.sleep.open.at || 0) ? remote.sleep.open : local.sleep.open) };
+      [local.sleep.nights, remote.sleep.nights].forEach(function (ns) {
+        for (var k in ns) {
+          var cur = out.sleep.nights[k];
+          if (ns[k] && typeof ns[k] === 'object' && (!cur || (ns[k].at || 0) > (cur.at || 0))) out.sleep.nights[k] = clone(ns[k]);
+        }
+      });
+    }
     F.mergeProfile(out, local, remote);
     return out;
   };

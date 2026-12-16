@@ -24,6 +24,7 @@ Antes se llamaba FIVE: los datos guardados y el enlace no cambiaron.
 - [Personalizar las cinco acciones](#personalizar-las-cinco-acciones)
 - [Perfil y tienda de decoraciones](#perfil-y-tienda-de-decoraciones)
 - [Agua y acciones de varias veces al día](#agua-y-acciones-de-varias-veces-al-día)
+- [Descanso: cuánto dormiste](#descanso-cuánto-dormiste)
 - [Avisos (notificaciones)](#avisos-notificaciones)
 - [Maestrías](#maestrías)
 - [Compartir logros y tus redes](#compartir-logros-y-tus-redes)
@@ -223,6 +224,16 @@ consecuencia. Se miden solo con el historial (las marcas tardías no cuentan) y 
 | Contador de agua | Agua en un día anterior |
 |---|---|
 | <img src="docs/capturas/agua-contador.png" width="260"> | <img src="docs/capturas/dia-anterior-agua.png" width="260"> |
+
+## Descanso: cuánto dormiste
+
+Bajo la fecha hay una línea de sueño. Por la noche tocas **☾ Me acuesto** y al despertar **Me levanto**: la app guarda las dos horas en el día en que te levantas. Si se te olvidó, toca **Anotar cómo dormiste** (o la línea de un día anterior) y escribe las horas; también sirve para corregirlas o borrarlas.
+
+- Muestra lo dormido (p. ej. «Dormiste 6 h 30 · algo corto») y, con dos noches o más, la media de 7 días.
+- Valoración orientativa: menos de 6 h «poco», de 6 a 7 h «algo corto», de 7 a 10 h «bien», más de 10 h «largo». Las guías para adultos suelen recomendar 7 horas o más; no es una evaluación médica.
+- Si uno de tus cinco hábitos es de ejercicio (se reconoce por el nombre: ejercicio, gimnasio, correr, caminar, yoga…), aparece un consejo suave cuando dormiste menos de 6 h o la media de la semana baja de 7 h.
+- Un «Me acuesto» de hace más de 20 horas se da por olvidado y no inventa una noche.
+- El sueño no da XP ni cuenta para rachas. Se sincroniza con la nube noche por noche.
 
 ## Avisos (notificaciones)
 
@@ -521,6 +532,7 @@ js/config.js         URL y clave pública de Supabase (opcional)
 js/dates.js          fechas locales del dispositivo
 js/storage.js        persistencia (localStorage)
 js/record.js         registro diario, nombres por fecha y colores
+js/sleep.js          descanso: me acuesto / me levanto, horas dormidas y consejo
 js/streaks.js        rachas e hitos de 21 días
 js/levels.js         niveles, metas de racha y «hábito formado» (derivados)
 js/xp.js             experiencia acumulada (F.xpByDay: única fuente de XP)

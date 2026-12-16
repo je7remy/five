@@ -13,7 +13,7 @@ const ctx = {
 };
 ctx.window = ctx;
 vm.createContext(ctx);
-['definitions', 'dates', 'storage', 'record', 'streaks', 'levels', 'xp', 'shop', 'ranks', 'achievements', 'challenges', 'stats', 'links', 'stickers', 'merge', 'backup']
+['definitions', 'dates', 'storage', 'record', 'sleep', 'streaks', 'levels', 'xp', 'shop', 'ranks', 'achievements', 'challenges', 'stats', 'links', 'stickers', 'merge', 'backup']
   .forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), ctx, { filename: f + '.js' }));
 const F = ctx.FIVE;
 
@@ -891,6 +891,75 @@ testAsync('avisos: un cron muy retrasado no recupera avisos de hace más de 30 m
   const now = Date.parse('2026-06-01T12:02:00Z');
   const w = windowFor({ tz: 'UTC', last_run: iso(now - 3 * 3600000) }, now);
   eq(dueActions(remState({ orar: ['10:00'], agua: ['11:45'] }), w.from, w.to).map(d => d.id), ['agua']);
+});
+
+console.log('Descanso (sueño)');
+
+test('horas que cruzan la medianoche y en el mismo día', () => {
+  eq(F.sleepSpan('23:30', '06:40'), 430);
+  eq(F.sleepSpan('01:00', '08:00'), 420);
+  eq(F.sleepSpan('7:00', '08:00'), 0, 'hora mal escrita');
+});
+
+test('«Me acuesto» y «Me levanto» guardan la noche en el día en que te levantas', () => {
+  const s = fresh();
+  const bed = new Date(2026, 11, 16, 23, 15).getTime(), wake = new Date(2026, 11, 17, 6, 45).getTime();
+  F.sleepBed(s, bed);
+  eq(F.sleepOpen(s, bed + 3600000), bed);
+  const key = F.sleepWake(s, wake);
+  eq(key, '2026-12-17');
+  eq(F.sleepMinutes(s, key), 450);
+  eq(F.sleepOpen(s, wake), 0, 'ya no queda pendiente');
+});
+
+test('un «Me acuesto» olvidado no inventa una noche de un día entero', () => {
+  const s = fresh(), bed = new Date(2026, 11, 10, 23, 0).getTime();
+  F.sleepBed(s, bed);
+  eq(F.sleepWake(s, bed + 30 * 3600000), null);
+  eq(Object.keys(s.sleep.nights).length, 0);
+});
+
+test('valoración y media de 7 días', () => {
+  const s = fresh();
+  F.sleepSet(s, ago(0), '01:00', '06:00'); F.sleepSet(s, ago(1), '23:00', '07:00'); F.sleepSet(s, ago(3), '23:00', '06:00');
+  eq(F.sleepLevel(300), 'poco'); eq(F.sleepLevel(400), 'justo'); eq(F.sleepLevel(480), 'bien'); eq(F.sleepLevel(660), 'largo');
+  eq(F.sleepAverage(s, today, 7), { avg: 400, nights: 3 });
+  ok(!F.sleepSet(s, today, '07:00', '07:00'), 'dos horas iguales no valen');
+});
+
+test('el consejo solo aparece con un hábito de ejercicio y poco sueño', () => {
+  const s = fresh();
+  F.sleepSet(s, today, '02:00', '07:00');
+  ok(/poco/.test(F.sleepHint(s, today)), 'ejercicio + 5 h');
+  F.replaceHabit(s, 'ejercicio', 'Tocar la guitarra');
+  eq(F.exerciseId(s, today), '');
+  eq(F.sleepHint(s, today), '');
+  F.replaceHabit(s, 'quinta', 'Ir al gimnasio');
+  eq(F.exerciseId(s, today), 'quinta');
+  F.sleepSet(s, today, '23:00', '07:00');
+  eq(F.sleepHint(s, today), '', '8 h y sin media baja');
+});
+
+test('fusión: cada noche gana la más reciente, también los borrados', () => {
+  const a = fresh(), b = copy(a);
+  F.sleepSet(a, ago(1), '23:00', '07:00', 1000);
+  F.sleepSet(b, ago(1), '00:00', '06:00', 2000);
+  F.sleepSet(b, ago(2), '22:00', '06:00', 1000);
+  F.sleepClear(a, ago(2), 3000); // no existía en a: no deja borrado
+  const m = F.mergeStates(a, b);
+  eq(F.sleepMinutes(m, ago(1)), 360);
+  eq(F.sleepMinutes(m, ago(2)), 480);
+  const c = copy(m); F.sleepClear(c, ago(2), 5000);
+  eq(F.sleepMinutes(F.mergeStates(m, c), ago(2)), 0);
+  eq(F.sleepMinutes(F.mergeStates(c, m), ago(2)), 0);
+});
+
+test('datos sin sueño (versión anterior) se normalizan sin perder nada', () => {
+  const old = fresh(); delete old.sleep;
+  const n = F.normalize(copy(old));
+  eq(n.sleep.nights, {});
+  const m = F.mergeStates(old, fresh());
+  eq(m.sleep.open.bed, 0);
 });
 
 (async () => {
