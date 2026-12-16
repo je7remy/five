@@ -209,6 +209,7 @@ reduce a 192×192 antes de guardarse, para que sincronice rápido.
 |---|---|---|
 | Marcos del avatar | Brote 150 · Amanecer 300 · Marea 450 · Pulso 650 · Aurora 1200 · Sol interior 2500 (pide nivel 10) | Laurel (primer hábito de 21 días) · Cinco de cinco (30 días completos) |
 | Banners | Calma 100 · Bosque 300 · Cumbre 500 · Océano 700 · Alba 1000 · Noche serena 1800 | Jardín (3 hábitos formados, con los colores de tus acciones) |
+| Stickers (tableta u ordenador) | Brote 80 · Gota 80 · Hoja 120 · Té caliente 150 · Sol 200 · Luna 200 · Ola 250 · Libro abierto 300 · Latido 300 · Pesa 350 · Cumbre 450 · Vela 450 · Paloma 600 · Loto 700 · Un día a la vez 900 · Sello 21 días 1200 (pide un hábito formado) · Arcoíris 1500 · Constante 2000 (pide nivel 5) | — |
 | Insignias (hasta 3 a la vez) | Mejor que ayer 300 · Mente en calma 400 · Cuerpo fuerte 400 · Fe constante 400 | Primer paso · Día completo · Siete días · Hábito formado · Cien días · Arranque (3) · Dos semanas (14) · Un mes (30) · Raíz profunda (66) · Un año (365) · Presente / Cien días activos / Un año presente (30, 100, 365 días con al menos un hábito) · Siete y Cien completos · Cinco hábitos (los cinco formados) · Mil acciones · Nivel 5 · Nivel 20 |
 
 - **Gastar no baja tu nivel ni tu XP total.** Lo que baja es el **saldo para gastar**: XP total menos el precio de lo comprado.
@@ -216,6 +217,12 @@ reduce a 192×192 antes de guardarse, para que sincronice rápido.
 - Si al desmarcar días la XP queda por debajo de lo gastado, el saldo se queda en 0 y **lo comprado se conserva**.
 - Para comprar hay que tocar dos veces: la primera vez el botón cambia a «Confirmar». Lo comprado se pone al momento.
 - Toca **Usar** o **En uso** para poner o quitar una decoración.
+- **Stickers**: en pantallas de 768 px o más se pegan en los espacios vacíos a los lados de tus hábitos.
+  Se mueven arrastrándolos (con el ratón o el dedo) y se quitan con la × o desde la tienda. Viven por detrás de todo,
+  así que nunca tapan las acciones ni el calendario. La posición se guarda en proporción al margen, así que se adapta
+  a cualquier ancho. En el móvil siguen guardados, pero no se dibujan.
+
+  ![Stickers en escritorio](docs/capturas/stickers/escritorio.png)
 - Los logros se desbloquean solos al cumplir su requisito, y un aviso te lo dice al marcar.
 - También hay logros por objetivos conseguidos: Objetivo logrado (1), Tres objetivos (3) y Diez objetivos (10).
 - El perfil muestra además el objetivo en curso y la lista de objetivos conseguidos (fechas, días, tiempo dedicado y XP).
@@ -324,7 +331,7 @@ Notas:
   stamps:    { 'YYYY-MM-DD': ms },           // última modificación de cada día (para fusionar)
   milestones:[{ action, date, days, name }], // hitos de 21 días, permanentes
   xp:        number,                         // derivada del historial
-  profile:   { name, motto, photo, frame, aura, banner, badges: [], at },  // aura = maestría puesta
+  profile:   { name, motto, photo, frame, aura, banner, badges: [], stickers: [{ id, side, x, y, r }], at },  // aura = maestría puesta; stickers en stickers.js
   purchases: { <idDecoración>: ms },         // compras con XP
   counts:    { 'YYYY-MM-DD': { <idAcción>: n } },  // veces hechas (acciones con meta > 1)
   minutes:   { 'YYYY-MM-DD': { <idAcción>: n } },  // minutos dedicados (objetivo actual)
@@ -361,6 +368,7 @@ js/streaks.js        rachas e hitos de 21 días
 js/levels.js         niveles, metas de racha y «hábito formado» (derivados)
 js/xp.js             experiencia acumulada
 js/shop.js           catálogo, saldo, compras, logros y datos del perfil
+js/stickers.js       stickers: arte, posición en los márgenes, mover y quitar
 js/effects.js        celebraciones visuales (+XP, destellos, vibración)
 js/push.js           avisos: permiso y suscripción Web Push de este dispositivo
 js/merge.js          fusión de datos entre dispositivos

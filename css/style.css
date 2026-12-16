@@ -812,3 +812,41 @@ body.setup-open { overflow: hidden; }
   border-style: dashed;
 }
 .day-count i.on.min { opacity: .5; }
+
+/* ── Stickers (tableta u ordenador) ─────────────────────────
+   Capa por detrás de todo, solo en los márgenes vacíos a los lados de las acciones.
+   El encabezado y el centro van por encima, así que nunca quedan tapados. */
+body { position: relative; }
+.top { position: relative; z-index: 2; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.center { position: relative; z-index: 1; }
+.stickers { position: absolute; top: 0; left: 0; width: 100%; z-index: 0; pointer-events: none; }
+.stickers[hidden] { display: none; }
+.stk {
+  position: absolute; width: var(--stk, 96px); height: var(--stk, 96px); pointer-events: auto;
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  transform: rotate(var(--r, 0deg)); transition: transform .18s ease;
+  animation: stkin .35s cubic-bezier(.3, 1.5, .5, 1) both;
+}
+.stk svg, .stk-pv svg {
+  display: block; width: 100%; height: 100%; overflow: visible;
+  /* Borde blanco recortado, como una pegatina de verdad. */
+  filter: drop-shadow(2.5px 0 0 #f3efe6) drop-shadow(-2.5px 0 0 #f3efe6) drop-shadow(0 2.5px 0 #f3efe6)
+          drop-shadow(0 -2.5px 0 #f3efe6) drop-shadow(0 8px 12px rgba(0, 0, 0, .45));
+}
+.stk.dragging { cursor: grabbing; z-index: 3; transform: rotate(var(--r, 0deg)) scale(1.08); transition: none; animation: none; }
+.stk-x {
+  position: absolute; top: -6px; right: -6px; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text); font-size: .95rem; line-height: 1;
+  opacity: 0; transform: scale(.7); transition: opacity .15s ease, transform .15s ease; pointer-events: none;
+}
+.stk.picked .stk-x { opacity: 1; transform: none; pointer-events: auto; }
+@media (hover: hover) {
+  .stk:hover { transform: rotate(var(--r, 0deg)) scale(1.04); }
+  .stk:hover .stk-x { opacity: 1; transform: none; pointer-events: auto; }
+}
+@keyframes stkin { from { opacity: 0; transform: rotate(var(--r, 0deg)) scale(.6); } }
+.pv-sticker { padding: 10px 0; }
+.stk-pv { display: block; width: 62px; height: 62px; }
+.it.locked .stk-pv { opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .stk { animation: none; transition: none; } }
