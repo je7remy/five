@@ -343,5 +343,27 @@ test('fusión de registros sin duplicados', () => {
   eq(F.mergeStates(a, b).records.length, 2);
 });
 
+console.log('Tienda: temas, títulos e inventario');
+
+test('comprar un tema lo equipa y aplica; un título comprado se puede mostrar', () => {
+  const s = fresh(); s.xp = 2000;
+  ok(F.buy(s, 'th-bosque')); F.toggleEquip(s, 'th-bosque');
+  eq(F.visibleEquip(s).theme, 'th-bosque');
+  ok(F.buy(s, 't-mejor')); F.toggleEquip(s, 't-mejor');
+  eq(F.currentTitle(s).name, 'Mejor que ayer');
+  F.toggleEquip(s, 't-mejor'); eq(F.currentTitle(s).id, 'rank:' + F.rankOf(F.levelInfo(s.xp).level).id);
+});
+
+test('XP acumulada, gastada y disponible cuadran', () => {
+  const s = fresh(); s.xp = 1000; F.buy(s, 'th-grafito'); F.buy(s, 'b-calma');
+  eq(F.xpSummary(s), { total: 1000, spent: 500, balance: 500 });
+});
+
+test('un tema o título que pide requisito no se posee sin cumplirlo', () => {
+  const s = fresh(); s.xp = 100;
+  ok(!F.owns(s, F.item('th-alba'))); ok(!F.owns(s, F.item('t-roble')));
+  ok(!F.titlesFor(s).some(t => t.id === 't-roble'));
+});
+
 console.log('\n' + passed + ' pruebas correctas' + (failed ? ', ' + failed + ' fallidas' : ''));
 process.exit(failed ? 1 : 0);

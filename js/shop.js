@@ -97,10 +97,25 @@
     { id: 'i-mejor',   kind: 'badge', icon: '↑', name: 'Mejor que ayer',   price: 300, text: 'La única comparación que vale.' },
     { id: 'i-mente',   kind: 'badge', icon: '◐', name: 'Mente en calma',   price: 400, text: 'Cuidar lo que piensas.' },
     { id: 'i-cuerpo',  kind: 'badge', icon: '▲', name: 'Cuerpo fuerte',    price: 400, text: 'Cuidar lo que te sostiene.' },
-    { id: 'i-fe',      kind: 'badge', icon: '✚', name: 'Fe constante',     price: 400, text: 'Volver cada día a lo esencial.' }
+    { id: 'i-fe',      kind: 'badge', icon: '✚', name: 'Fe constante',     price: 400, text: 'Volver cada día a lo esencial.' },
+
+    // ── Temas: el tono de toda la app (siempre oscuro, legible) ──
+    { id: 'th-grafito', kind: 'theme', name: 'Grafito',  price: 400,  text: 'Gris sereno, sin distracciones.', tone: ['#101114', '#191b20', '#272a31'] },
+    { id: 'th-bosque',  kind: 'theme', name: 'Bosque',   price: 600,  text: 'Verde profundo, como una mañana en el monte.', tone: ['#0a110d', '#121c16', '#1f2d24'] },
+    { id: 'th-oceano',  kind: 'theme', name: 'Océano',   price: 600,  text: 'Azul de mar abierto de noche.', tone: ['#080d14', '#0f1722', '#1c2736'] },
+    { id: 'th-vino',    kind: 'theme', name: 'Vino',     price: 800,  text: 'Ciruela oscura y cálida.', tone: ['#110a10', '#1b1219', '#2c1f2a'] },
+    { id: 'th-arena',   kind: 'theme', name: 'Arena',    price: 800,  text: 'Tierra tostada al caer el sol.', tone: ['#12100c', '#1c1914', '#2d2820'] },
+    { id: 'th-alba',    kind: 'theme', name: 'Alba',     price: 0,    text: 'El tono de quien llegó a Cumbre.', tone: ['#0c0e15', '#151a26', '#232b3d'], need: { level: 30 } },
+
+    // ── Títulos especiales (además de los de cada rango, ver ranks.js) ──
+    { id: 't-paso',      kind: 'title', name: 'Paso a paso',          price: 300,  text: 'Sin prisa y sin pausa.', color: '#c0c6d2' },
+    { id: 't-mejor',     kind: 'title', name: 'Mejor que ayer',       price: 500,  text: 'La única comparación que vale.', color: '#58cf98' },
+    { id: 't-madrugada', kind: 'title', name: 'Constancia en silencio', price: 700, text: 'Lo que haces cuando nadie mira.', color: '#9a88f2' },
+    { id: 't-roble',     kind: 'title', name: 'Corazón de roble',     price: 0,    text: 'Para quien llegó a 100 días seguidos.', color: '#c9a66b', need: { streak: 100 } },
+    { id: 't-cinco',     kind: 'title', name: 'Cinco de cinco',       price: 0,    text: 'Para quien sumó 100 días completos.', color: '#e3bd5f', need: { perfect: 100 } }
   ];
 
-  F.KIND_LABEL = { frame: 'Marcos', aura: 'Maestrías', banner: 'Banners', sticker: 'Stickers', badge: 'Insignias' };
+  F.KIND_LABEL = { frame: 'Marcos', aura: 'Maestrías', banner: 'Banners', theme: 'Temas', title: 'Títulos', sticker: 'Stickers', badge: 'Insignias' };
 
   // ── Maestrías ─────────────────────────────────────────────
   /** Días seguidos en un mismo hábito para ganar su maestría (una de las metas de racha). */
@@ -170,7 +185,7 @@
 
   // ── Datos ─────────────────────────────────────────────────
   F.freshProfile = function () {
-    return { name: '', motto: '', title: '', photo: '', frame: '', aura: '', banner: '', badges: [], stickers: [], links: {}, at: 0 };
+    return { name: '', motto: '', title: '', theme: '', photo: '', frame: '', aura: '', banner: '', badges: [], stickers: [], links: {}, at: 0 };
   };
 
   /** Completa el perfil y las compras sin borrar nada (llamado desde normalize). */
@@ -207,6 +222,11 @@
 
   /** XP disponible para gastar. Si al desmarcar baja la XP, el saldo se queda en 0 y lo comprado se conserva. */
   F.balance = function (state) { return Math.max(0, state.xp - F.spentXp(state)); };
+
+  /** XP acumulada (define el nivel), gastada en la tienda y disponible. */
+  F.xpSummary = function (state) {
+    return { total: state.xp, spent: F.spentXp(state), balance: F.balance(state) };
+  };
 
   // ── Requisitos ────────────────────────────────────────────
   /**
@@ -278,6 +298,7 @@
     var it = F.item(id), p = state.profile;
     if (!it || !F.owns(state, it)) return false;
     if (it.kind === 'sticker') return F.toggleSticker(state, id);
+    if (it.kind === 'title') return F.setProfileField(state, 'title', F.isEquipped(state, id) ? '' : id);
     if (it.kind === 'badge') {
       var i = p.badges.indexOf(id);
       if (i !== -1) p.badges.splice(i, 1);
@@ -293,6 +314,7 @@
     var it = F.item(id), p = state.profile;
     if (!it) return false;
     if (it.kind === 'sticker') return !!F.stickerAt(state, id);
+    if (it.kind === 'title') return p.title === id && F.currentTitle(state).id === id;
     return it.kind === 'badge' ? p.badges.indexOf(id) !== -1 : p[it.kind] === id;
   };
 
@@ -304,6 +326,7 @@
       frame: ok(p.frame),
       aura: ok(p.aura),
       banner: ok(p.banner),
+      theme: ok(p.theme),
       badges: p.badges.filter(function (id) { return ok(id); })
     };
   };

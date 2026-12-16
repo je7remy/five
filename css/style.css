@@ -1062,3 +1062,29 @@ body.share-open { overflow: hidden; }
 }
 @keyframes auraspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .aura.lv4::after { animation: none; } }
+
+/* ── Tienda: resumen de XP, filtros, vista previa, temas y títulos ── */
+.xp-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 4px; }
+.xp-sum div { padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }
+.xp-sum dt { font-family: var(--mono); font-size: .58rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted2); }
+.xp-sum dd { margin: 2px 0 0; font-family: var(--mono); font-size: .95rem; font-weight: 700; }
+.xp-sum div:last-child dd { color: #f7d774; }
+.shop-cats { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; margin: 8px 0 2px; scrollbar-width: none; }
+.shop-cats::-webkit-scrollbar { display: none; }
+.shop-cats .chip { flex: none; padding: 0 14px; cursor: pointer; color: var(--muted); border-color: var(--border); }
+.shop-cats .chip.on { color: var(--text); background: rgba(255, 255, 255, .09); border-color: rgba(255, 255, 255, .2); }
+.pv-btn { display: block; width: 100%; padding: 0; border-radius: 10px; cursor: zoom-in; }
+.pv-btn:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
+.it.trying { border-color: rgba(247, 215, 116, .5); }
+.pv-theme { background: var(--t0); }
+.th-card { display: flex; gap: 6px; padding: 12px 14px; border-radius: 10px; background: var(--t1); border: 1px solid var(--t2); }
+.th-card i { width: 10px; height: 26px; border-radius: 4px; border: 1.5px solid var(--c); }
+.pv-title { color: var(--rk); font-size: .86rem; font-weight: 650; text-align: center; padding: 0 8px; }
+.try { margin: 10px 0; padding: 12px; border-radius: 16px; background: var(--bg);
+  border: 1px solid rgba(247, 215, 116, .35); display: grid; gap: 10px; animation: fade .2s ease; }
+.try-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: .66rem; color: var(--muted); }
+.try .card.mini .banner { height: 70px; }
+.try .card.mini .card-body { grid-template-columns: auto 1fr; align-items: end; gap: 12px; padding: 0 14px 14px; }
+.try .card.mini .pf-name { font-size: 1.05rem; }
+.try-act .it-btn { width: 100%; }
+.tab-body > *, .shop, .stats, .ach { min-width: 0; }

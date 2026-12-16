@@ -30,6 +30,7 @@
   }
 
   function render() {
+    F.applyTheme(state);
     F.renderActions(state, ui);
     F.renderCalendar(state, ui);
     F.renderXp(state, ui);
@@ -543,6 +544,7 @@
     ui.profileOpen = false;
     ui.profileEdit = false;
     ui.profileTab = 'perfil';
+    ui.tryItem = null;
     ui.confirmBuy = null;
     render();
     if (!fromHistory && history.state && history.state.perfil) history.back();
@@ -617,6 +619,16 @@
       sheet.scrollTop = 0;
       return;
     }
+    var tr = e.target.closest('[data-try]');
+    if (tr) {
+      var tid = tr.getAttribute('data-try');
+      ui.tryItem = tid && ui.tryItem !== tid ? tid : null;
+      rerenderProfile();
+      if (ui.tryItem) { var tv = sheet.querySelector('.try'); if (tv) tv.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' }); }
+      return;
+    }
+    var sc = e.target.closest('[data-cat]');
+    if (sc) { ui.shopCat = sc.getAttribute('data-cat'); return rerenderProfile(); }
     var af = e.target.closest('[data-ach]');
     if (af) { ui.achFilter = af.getAttribute('data-ach'); return rerenderProfile(); }
     var per = e.target.closest('[data-period]');
