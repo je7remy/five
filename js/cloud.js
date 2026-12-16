@@ -150,6 +150,7 @@
   function logoutNow() {
     var s = readSession();
     writeSession(null);
+    writeSeen(null);
     cloud.codeSent = false;
     cloud.lastSync = 0;
     set('out');
@@ -159,6 +160,75 @@
   // ── Sincronización ────────────────────────────────────────
   var running = null, again = false, timer = null;
 
+  /**
+   * Lo que este dispositivo sabe de la copia en la nube ('five.cloudSeen'):
+   * { uid, at: updated_at de la última versión vista o subida, sum: huella de lo último subido }.
+   * Sirve para no descargar el historial entero en cada toque (la transferencia es el límite
+   * que antes se alcanza en el plan gratis): primero se pregunta solo la fecha de la copia,
+   * y el historial se descarga únicamente si otro dispositivo lo cambió.
+   */
+  var SEEN_KEY = 'five.cloudSeen';
+  function readSeen(uid) {
+    try {
+      var m = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null');
+      return m && m.uid === uid ? m : { uid: uid, at: null, sum: '' };
+    } catch (_) { return { uid: uid, at: null, sum: '' }; }
+  }
+  function writeSeen(m) {
+    try { if (m) localStorage.setItem(SEEN_KEY, JSON.stringify(m)); else localStorage.removeItem(SEEN_KEY); } catch (_) {}
+  }
+  function sameTime(a, b) { return !!a && !!b && Date.parse(a) === Date.parse(b); }
+  /** Huella corta del estado, para saber si hay algo nuevo que subir. */
+  function checksum(obj) {
+    var str = JSON.stringify(obj), h1 = 5381, h2 = 52711;
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      h1 = (h1 * 33) ^ c; h2 = (h2 * 33) ^ c;
+    }
+    return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + str.length.toString(36);
+  }
+
+  /**
+   * Una ronda de sincronización:
+   *  1. Pide solo la fecha de la copia en la nube (pocos bytes).
+   *  2. Si cambió desde la última vez, descarga el historial y lo fusiona; si no, la copia
+   *     local ya lo contiene todo.
+   *  3. Si el resultado difiere de lo último subido, lo sube con una condición: que la nube
+   *     siga en la versión que se fusionó. Si otro dispositivo subió entre medias, se repite.
+   */
+  function syncOnce(s, seen, attempt) {
+    var path = '/rest/v1/five_state?user_id=eq.' + encodeURIComponent(s.user_id);
+    return request(path + '&select=updated_at', {}, s.access_token).then(function (rows) {
+      var head = rows && rows[0];
+      if (head && sameTime(head.updated_at, seen.at)) return { at: head.updated_at, remote: null };
+      if (!head) return { at: null, remote: null };
+      return request(path + '&select=data,updated_at', {}, s.access_token).then(function (full) {
+        var row = full && full[0];
+        return { at: row ? row.updated_at : null, remote: row ? row.data : null };
+      });
+    }).then(function (r) {
+      var merged = cloud.onRemote(r.remote); // la app fusiona y guarda; devuelve el estado final
+      var sum = checksum(merged);
+      if (r.at && sum === seen.sum) { seen.at = r.at; return seen; } // nada nuevo que subir
+      var now = new Date().toISOString();
+      var body = JSON.stringify({ user_id: s.user_id, data: merged, updated_at: now });
+      var up = r.at
+        // Actualiza solo si la nube sigue en la versión fusionada; devuelve las filas tocadas.
+        ? request(path + '&updated_at=eq.' + encodeURIComponent(r.at) + '&select=updated_at', {
+            method: 'PATCH', headers: { Prefer: 'return=representation' }, body: body
+          }, s.access_token)
+        : request('/rest/v1/five_state', {
+            method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: body
+          }, s.access_token).then(function () { return [{ updated_at: now }]; });
+      return up.then(function (done) {
+        if (done && done.length) { seen.at = done[0].updated_at || now; seen.sum = sum; return seen; }
+        // Otro dispositivo subió entre medias: se vuelve a fusionar con su versión.
+        if (attempt >= 3) throw new Error('La nube cambió varias veces seguidas; reintentando más tarde');
+        return syncOnce(s, seen, attempt + 1);
+      });
+    });
+  }
+
   cloud.sync = function () {
     if (!cloud.enabled() || !readSession()) return Promise.resolve();
     if (running) { again = true; return running; }
@@ -166,16 +236,7 @@
     set('busy');
     running = validToken().then(function (s) {
       cloud.email = s.email || cloud.email;
-      return request('/rest/v1/five_state?select=data&user_id=eq.' + encodeURIComponent(s.user_id), {}, s.access_token)
-        .then(function (rows) {
-          var remote = rows && rows[0] && rows[0].data;
-          var merged = cloud.onRemote(remote || null); // la app fusiona y guarda; devuelve el estado final
-          return request('/rest/v1/five_state', {
-            method: 'POST',
-            headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-            body: JSON.stringify({ user_id: s.user_id, data: merged, updated_at: new Date().toISOString() })
-          }, s.access_token);
-        });
+      return syncOnce(s, readSeen(s.user_id), 1).then(writeSeen);
     }).then(function () {
       cloud.lastSync = Date.now();
       set('ok');

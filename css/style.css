@@ -94,6 +94,8 @@ button:focus-visible, .action:focus-visible { outline: 2px solid var(--muted); o
 .cloud-panel button[type=submit], .cl-row button:first-child {
   background: var(--text); color: var(--ink); border-radius: 8px; padding: 11px 12px; font-size: .84rem; font-weight: 600;
 }
+.cl-data { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cl-data .pill { padding: 0 10px; font-size: .78rem; }
 .cl-link { color: var(--muted); font-size: .72rem; margin-top: 6px; text-decoration: underline; }
 
 /* ── Calendario ─────────────────────────────── */
