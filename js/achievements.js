@@ -190,9 +190,9 @@
   F.achievementsHtml = function (state, ui) {
     var stats = F.progressStats(state), list = F.achievements(), filter = ui.achFilter || 'todos';
     var got = list.filter(function (it) { return F.owns(state, it, stats); });
-    var seg = '<div class="seg" role="tablist" aria-label="Filtrar logros">' + [['todos', 'Todos'], ['si', 'Obtenidos'], ['no', 'Pendientes']].map(function (f) {
+    var seg = '<div class="seg" role="group" aria-label="Filtrar logros">' + [['todos', 'Todos'], ['si', 'Obtenidos'], ['no', 'Pendientes']].map(function (f) {
       var on = f[0] === filter;
-      return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-ach="' + f[0] + '">' + f[1] + '</button>';
+      return '<button type="button" aria-pressed="' + on + '" class="' + (on ? 'on' : '') + '" data-ach="' + f[0] + '">' + f[1] + '</button>';
     }).join('') + '</div>';
     var head = '<div class="ach-head"><p><b>' + got.length + '</b> de ' + list.length + ' logros</p>' +
       '<span class="ach-bar"><span style="width:' + (got.length / list.length * 100) + '%"></span></span></div>';

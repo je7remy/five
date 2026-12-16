@@ -113,10 +113,10 @@
     }
 
     var tab = ui.profileTab || 'perfil';
-    var tabs = '<nav class="seg tabs" role="tablist" aria-label="Tu progreso">' + F.PROFILE_TABS.map(function (t) {
+    var tabs = '<div class="seg tabs" role="tablist" aria-label="Tu progreso">' + F.PROFILE_TABS.map(function (t) {
       var on = t.id === tab;
       return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-ptab="' + t.id + '">' + t.label + '</button>';
-    }).join('') + '</nav>';
+    }).join('') + '</div>';
     var body = tab === 'stats' ? F.statsHtml(state, ui)
       : tab === 'logros' ? F.challengesHtml(state) + F.achievementsHtml(state, ui)
       : tab === 'tienda' ? shopHtml(state, ui, stats, bal)
@@ -163,9 +163,9 @@
       return cat === 'todo' || it.kind === cat;
     }
     var cats = [['todo', 'Todo'], ['mios', 'Míos']].concat(SHOP_KINDS.map(function (k) { return [k, F.KIND_LABEL[k]]; }));
-    var chips = '<div class="shop-cats" role="tablist" aria-label="Categorías">' + cats.map(function (c) {
+    var chips = '<div class="shop-cats" role="group" aria-label="Categorías">' + cats.map(function (c) {
       var on = c[0] === cat;
-      return '<button type="button" role="tab" aria-selected="' + on + '" class="chip' + (on ? ' on' : '') + '" data-cat="' + c[0] + '">' + c[1] + '</button>';
+      return '<button type="button" aria-pressed="' + on + '" class="chip' + (on ? ' on' : '') + '" data-cat="' + c[0] + '">' + c[1] + '</button>';
     }).join('') + '</div>';
 
     var sections = SHOP_KINDS.map(function (kind) {

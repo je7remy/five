@@ -155,7 +155,10 @@ button:focus-visible, .action:focus-visible { outline: 2px solid var(--muted); o
   flex: none; width: 24px; height: 24px; border-radius: 50%;
   border: 2px solid var(--c); transition: background .22s ease, border-color .22s ease;
   display: grid; place-items: center;
+  padding: 0; margin: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
 }
+.check:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .body { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .name { font-size: 1.02rem; font-weight: 600; overflow-wrap: anywhere; }

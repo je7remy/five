@@ -216,9 +216,9 @@
 
   F.statsHtml = function (state, ui) {
     var period = ui.statPeriod || 'semana', ps = F.periodStats(state, period), lt = F.lifetimeStats(state);
-    var seg = '<div class="seg" role="tablist" aria-label="Periodo">' + F.STAT_PERIODS.map(function (p) {
+    var seg = '<div class="seg" role="group" aria-label="Periodo">' + F.STAT_PERIODS.map(function (p) {
       var on = p.id === period;
-      return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-period="' + p.id + '">' + p.label + '</button>';
+      return '<button type="button" aria-pressed="' + on + '" class="' + (on ? 'on' : '') + '" data-period="' + p.id + '">' + p.label + '</button>';
     }).join('') + '</div>';
 
     var head;

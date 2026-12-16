@@ -17,6 +17,8 @@ Antes se llamaba FIVE: los datos guardados y el enlace no cambiaron.
 - [La pantalla principal](#la-pantalla-principal)
 - [Rachas, hábito a los 21 días y metas](#rachas-hábito-a-los-21-días-y-metas)
 - [Experiencia (XP) y niveles](#experiencia-xp-y-niveles)
+- [Rangos y títulos](#rangos-y-títulos)
+- [Tu progreso: estadísticas, logros y desafíos](#tu-progreso-estadísticas-logros-y-desafíos)
 - [Bienvenida: cada persona elige sus cinco](#bienvenida-cada-persona-elige-sus-cinco)
 - [Objetivo actual](#objetivo-actual)
 - [Personalizar las cinco acciones](#personalizar-las-cinco-acciones)
@@ -27,6 +29,8 @@ Antes se llamaba FIVE: los datos guardados y el enlace no cambiaron.
 - [Compartir logros y tus redes](#compartir-logros-y-tus-redes)
 - [Copia en la nube (Supabase)](#copia-en-la-nube-supabase)
 - [Uso e instalación](#uso-e-instalación)
+- [Accesibilidad](#accesibilidad)
+- [Pruebas](#pruebas)
 - [Datos y reglas](#datos-y-reglas)
 - [Estructura del código](#estructura-del-código)
 
@@ -91,8 +95,15 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 | Día completo (las cinco el mismo día, completas) | +25 |
 | Cada hito de 21 días seguidos | +100 |
 | Cada objetivo conseguido («Lo conseguí») | +200 |
+| Récord de 100 / 200 / 365 días seguidos en un hábito | +150 / +250 / +500 |
+| Desafío cumplido (semanal / mensual / especial) | +30 / +100 / +150 |
 
-- La XP **se recalcula siempre desde el historial**: recargar no la duplica y desmarcar un error la devuelve.
+- La XP **se recalcula siempre desde el historial** (`F.xpByDay` en `js/xp.js` es la única fuente): recargar no la
+  duplica y desmarcar un error la devuelve.
+- **Marcas tardías**: corregir días pasados siempre está permitido y cuenta para la racha, pero una acción marcada
+  **más de 2 días después** de su fecha no da XP (`F.LATE_XP_DAYS`). Así el calendario sirve para corregir, no para
+  sumar XP rellenando el pasado. Al marcarla, el aviso lo dice.
+- Un hito de 21 días no se repite si la racha anterior del mismo hábito terminó hace menos de 21 días.
 - **Niveles**: el nivel 2 pide 100 XP y cada nivel siguiente pide 50 más que el anterior (100, 150, 200, 250…).
 - Al marcar aparece un **+XP flotante**. Al completar el día hay una ola de brillo sobre las cinco, y al subir de nivel,
   una animación en el nivel. En móviles compatibles hay una vibración corta.
@@ -102,6 +113,49 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 | Resumen del nivel |
 |---|
 | <img src="docs/capturas/panel-nivel.png" width="260"> |
+
+## Rangos y títulos
+
+Cada tramo de niveles es un **rango**, con su color, su símbolo y un título que puedes mostrar en el perfil:
+
+| Rango | Niveles |
+|---|---|
+| Semilla | 1–4 |
+| Brote | 5–9 |
+| Raíz | 10–19 |
+| Roble | 20–29 |
+| Cumbre | 30–49 |
+| Faro | 50 o más |
+
+- El símbolo del rango va junto al nivel, arriba. Al subir de rango hay una animación propia (más discreta con
+  «reducir movimiento»).
+- El panel del nivel muestra el camino de rangos, lo próximo que se desbloquea y los últimos niveles alcanzados con su fecha.
+- Los **títulos** se eligen en el perfil: los de cada rango alcanzado y los que se compran o se ganan en la tienda.
+
+| Panel del nivel | Subida de rango |
+|---|---|
+| <img src="docs/capturas/rangos/rango-panel-movil.jpg" width="230"> | <img src="docs/capturas/rangos/rango-subida-movil.jpg" width="230"> |
+
+## Tu progreso: estadísticas, logros y desafíos
+
+El perfil se abre en una vista aparte con pestañas: **Perfil**, **Estadísticas**, **Logros** y **Tienda**.
+La pantalla principal sigue siendo solo las cinco acciones.
+
+**Estadísticas** (semana, mes o año): mapa de calor de las últimas 26 semanas, barras por semana o por mes,
+cumplimiento de cada hábito y XP acumulada. Toca una barra o un día para ver su detalle. El día de hoy no cuenta
+hasta que termina, y con menos de 7 días registrados se avisa en vez de sacar conclusiones con pocos datos.
+
+**Logros**: galería por categorías (primeros pasos, constancia, disciplina, experiencia, objetivos, colección, especiales y
+secretos). Cada logro muestra cómo se consigue, el progreso, la fecha en que se ganó y su recompensa. Un logro ganado
+queda guardado para siempre (`earned`), aunque luego se corrija el historial.
+
+**Desafíos** (arriba de Logros, opcionales): cada semana se ofrecen 3 y cada mes 2, por rotación igual en todos los
+dispositivos, más 4 especiales que se ofrecen una vez. Se aceptan con un toque; si no se cumplen, caducan sin ninguna
+consecuencia. Se miden solo con el historial (las marcas tardías no cuentan) y dan XP una sola vez por periodo.
+
+| Estadísticas | Logros | Desafíos |
+|---|---|---|
+| <img src="docs/capturas/estadisticas/stats-movil.jpg" width="200"> | <img src="docs/capturas/logros/logros-movil.jpg" width="200"> | <img src="docs/capturas/desafios/desafios-movil.jpg" width="200"> |
 
 ## Bienvenida: cada persona elige sus cinco
 
@@ -218,6 +272,13 @@ reduce a 192×192 antes de guardarse, para que sincronice rápido.
 - Si al desmarcar días la XP queda por debajo de lo gastado, el saldo se queda en 0 y **lo comprado se conserva**.
 - Para comprar hay que tocar dos veces: la primera vez el botón cambia a «Confirmar». Lo comprado se pone al momento.
 - Toca **Usar** o **En uso** para poner o quitar una decoración.
+- Arriba se ven por separado la **XP acumulada**, la **disponible** y la **gastada**. Los filtros separan por tipo y
+  «Míos» muestra solo lo que ya tienes. Tocar la vista previa de un artículo lo enseña puesto en tu perfil antes de comprarlo.
+- **Temas**: cambian los tonos de fondo de toda la app (Grafito 400, Bosque 600, Océano 600, Vino 800, Arena 800,
+  Alba pide nivel 30). Los colores de tus cinco acciones no cambian.
+- **Títulos** comprables o ganados: Paso a paso 300, Mejor que ayer 500, Constancia en silencio 700, Corazón de roble (racha de 100)
+  y Cinco de cinco (100 días completos).
+- Nunca se cambia el precio ni el id de algo ya publicado: el saldo se calcula con el precio actual.
 - **Stickers**: en pantallas de 768 px o más se pegan en los espacios vacíos a los lados de tus hábitos.
   Se mueven arrastrándolos (con el ratón o el dedo) y se quitan con la × o desde la tienda. Viven por detrás de todo,
   así que nunca tapan las acciones ni el calendario. La posición se guarda en proporción al margen, así que se adapta
@@ -262,6 +323,13 @@ un libro que pasa sus páginas y una corona con rayos y gemas en órbita. Solo s
 El tipo se reconoce por el **nombre** que tenía el hábito durante la racha (no por el hueco), así que funciona con los
 hábitos de cualquier persona y con «Cambiar por otro hábito». Todas las insignias, marcos y banners anteriores (incluidos
 Fe constante, Cuerpo fuerte y Mente en calma) se mantienen.
+
+**Etapas**: la misma maestría crece con la racha. A los 100, 200 y 365 días seguidos se añade un anillo más
+alrededor de la foto, y cada récord da XP una vez (+150, +250, +500). Quedan guardados en `records`.
+
+| Etapas de la maestría |
+|---|
+| <img src="docs/capturas/maestrias-etapas/maestria-etapas.jpg" width="320"> |
 
 | Maestría puesta | En la tienda |
 |---|---|
@@ -342,7 +410,26 @@ Notas:
 - **Como app (PWA)**: desde el navegador del móvil, «Añadir a pantalla de inicio». Funciona sin conexión.
 - **En local**: abre `index.html` en el navegador (funciona sin servidor, aunque la PWA necesita HTTPS).
 - Al publicar cambios en los archivos, sube el número de `CACHE` en `sw.js` para que la app instalada se actualice.
-  Si en el móvil sigues viendo la versión anterior, cierra la app y vuelve a abrirla.
+  Cuando hay una versión nueva, la app la descarga en segundo plano y muestra un aviso discreto
+  «Hay una versión nueva · Actualizar». No recarga sola: tú eliges cuándo, para no cortar nada a medias.
+  Si lo ignoras, la versión nueva se usa la próxima vez que abras la app.
+
+## Accesibilidad
+
+- Cada acción tiene un botón real (el círculo) con su nombre, estado y racha para el lector de pantalla; se marca con
+  Espacio o Intro. Tocar cualquier parte de la tarjeta sigue marcándola.
+- Con el perfil, la bienvenida o la hoja de compartir abiertos, lo de detrás queda inerte: el foco del teclado no se escapa.
+- Los avisos se anuncian (`role="status"`), y los filtros indican cuál está activo (`aria-pressed`).
+- Con «reducir movimiento» del sistema, las animaciones (entrada, celebraciones, maestrías, rangos) se quedan quietas.
+
+## Pruebas
+
+```
+node tests/run.js
+```
+
+Pruebas sin dependencias (solo Node): fusión entre dispositivos, rachas e hitos, XP tardía, rangos, estadísticas,
+logros permanentes, maestrías por etapas, tienda y desafíos.
 
 ## Datos y reglas
 
@@ -370,7 +457,12 @@ Notas:
   setup:     ms,                             // cuándo se pasó por la bienvenida
   objectives:[{ action, name, from, to, days, minutes, at }], // objetivos conseguidos (suman XP)
   minimal:   { 'YYYY-MM-DD': { <idAcción>: true } },  // hecha solo en su versión mínima
-  minis:     { <idAcción>: { text, at } }             // texto de la versión mínima
+  minis:     { <idAcción>: { text, at } },            // texto de la versión mínima
+  marks:     { 'YYYY-MM-DD': { <idAcción>: ms } },    // cuándo se tocó cada acción (fusión por acción)
+  late:      { 'YYYY-MM-DD': { <idAcción>: true } },  // marcada más de 2 días después: sin XP
+  earned:    { <idLogro>: 'YYYY-MM-DD' },             // logros ganados, permanentes
+  records:   [{ action, date, days, name }],          // récords de 100, 200 y 365 días (maestrías)
+  challenges:{ <idDesafío@periodo>: { at, from, done? } } // desafíos aceptados (done = fecha en que se cumplió)
 }
 ```
 
@@ -381,7 +473,9 @@ Notas:
   hitos y logros no cruzan esa fecha. Las versiones antiguas la leen como un cambio de nombre.
 - Los logros miden constancia (rachas, días activos, días completos, hábitos formados, acciones, nivel), nunca el
   contenido del hábito, así que cualquiera puede ganarlos con sus propios hábitos.
-- Niveles, saldo y logros no se guardan: se calculan a partir de estos datos.
+- Niveles, rangos, saldo y estadísticas no se guardan: se calculan a partir de estos datos. Los logros se calculan
+  y además se anota la fecha en `earned` para que no se pierdan. `profile` guarda también `title` y `theme`.
+- Todos los campos nuevos son aditivos: una versión antigua de la app los ignora y la fusión los conserva.
 - Si los datos guardados no se pueden leer, se apartan en otra clave en vez de borrarse.
 
 ## Estructura del código
@@ -396,7 +490,12 @@ js/storage.js        persistencia (localStorage)
 js/record.js         registro diario, nombres por fecha y colores
 js/streaks.js        rachas e hitos de 21 días
 js/levels.js         niveles, metas de racha y «hábito formado» (derivados)
-js/xp.js             experiencia acumulada
+js/xp.js             experiencia acumulada (F.xpByDay: única fuente de XP)
+js/ranks.js          rangos, títulos e historial de niveles
+js/stats.js          estadísticas y gráficas SVG
+js/achievements.js   galería de logros por categorías y logros permanentes
+js/challenges.js     desafíos semanales, mensuales y especiales
+js/backup.js         descargar e importar tus datos
 js/shop.js           catálogo, saldo, compras, logros y datos del perfil
 js/stickers.js       stickers: arte, posición en los márgenes, mover y quitar
 js/links.js          tus redes en el perfil y el enlace «Acompañar» de cada hábito
@@ -414,6 +513,7 @@ supabase/push.sql    avisos: tabla push_subs, configuración y tarea cada 5 min
 supabase/functions/recordatorios/  Edge Function que envía los avisos (Web Push)
 manifest.json, sw.js, icons/   preparación PWA
 docs/capturas/       capturas de este README
+tests/run.js         pruebas (node, sin dependencias)
 ```
 
 JavaScript sin dependencias externas ni módulos (funciona también abriendo el archivo). Supabase se usa con `fetch`, sin su librería.
