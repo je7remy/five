@@ -23,25 +23,44 @@ FIVE.ACTIONS_DEF = [
 /**
  * Sugerencias para elegir hábitos (bienvenida y «Cambiar por otro hábito»). Son solo ideas:
  * el nombre se puede escribir libremente. `goal`: veces al día con que empieza.
+ * `remind`: horas de aviso con que empieza (se pueden cambiar o quitar en «Avisos»).
  */
 FIVE.SUGGESTIONS = [
-  { name: 'Orar a Dios' },
-  { name: 'Beber agua', goal: 8 },
-  { name: 'Hacer ejercicio' },
-  { name: 'Leer 10 páginas' },
-  { name: 'Meditar' },
-  { name: 'Caminar 30 minutos' },
-  { name: 'Estudiar' },
-  { name: 'Escribir un diario' },
-  { name: 'Dormir antes de las 23:00' },
-  { name: 'Sin redes antes de las 10:00' },
-  { name: 'Comer fruta o verdura' },
-  { name: 'Estirar' },
-  { name: 'Practicar un idioma' },
-  { name: 'Trabajar en mi proyecto' },
-  { name: 'Ordenar 10 minutos' },
-  { name: 'Agradecer tres cosas' }
+  { name: 'Orar a Dios',                  remind: ['07:00', '21:00'] },
+  { name: 'Beber agua', goal: 8,          remind: ['09:00', '12:00', '15:00', '18:00'] },
+  { name: 'Hacer ejercicio',              remind: ['18:00'] },
+  { name: 'Leer 10 páginas',              remind: ['21:30'] },
+  { name: 'Meditar',                      remind: ['07:30'] },
+  { name: 'Caminar 30 minutos',           remind: ['17:00'] },
+  { name: 'Estudiar',                     remind: ['19:00'] },
+  { name: 'Escribir un diario',           remind: ['22:00'] },
+  { name: 'Dormir antes de las 23:00',    remind: ['22:30'] },
+  { name: 'Sin redes antes de las 10:00', remind: ['08:00'] },
+  { name: 'Comer fruta o verdura',        remind: ['13:00'] },
+  { name: 'Estirar',                      remind: ['08:00'] },
+  { name: 'Practicar un idioma',          remind: ['20:00'] },
+  { name: 'Trabajar en mi proyecto',      remind: ['19:00'] },
+  { name: 'Ordenar 10 minutos',           remind: ['19:30'] },
+  { name: 'Agradecer tres cosas',         remind: ['21:30'] }
 ];
+
+/**
+ * Horas de aviso por defecto cuando el nombre no es una sugerencia exacta: se busca una palabra
+ * clave. El objetivo actual usa FOCUS_REMIND y cualquier otro hábito, OTHER_REMIND.
+ */
+FIVE.REMIND_KEYWORDS = [
+  [/agua|hidrat/i, ['09:00', '12:00', '15:00', '18:00']],
+  [/orar|oraci|rezar|biblia|dios/i, ['07:00', '21:00']],
+  [/ejercicio|gimnasio|gym|entren|correr|deporte/i, ['18:00']],
+  [/medit|respir/i, ['07:30']],
+  [/leer|lectura|libro/i, ['21:30']],
+  [/camin|pasos/i, ['17:00']],
+  [/estudi|idioma|ingl/i, ['19:00']],
+  [/diario|escrib/i, ['22:00']],
+  [/dormir|sueño/i, ['22:30']]
+];
+FIVE.FOCUS_REMIND = ['19:00'];
+FIVE.OTHER_REMIND = ['20:00'];
 
 /** Colores que se pueden elegir para cada acción (los cinco originales primero). */
 FIVE.PALETTE = [

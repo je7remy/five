@@ -780,6 +780,12 @@ body.setup-open { overflow: hidden; }
 
 /* ── Avisos (panel bajo la nube) ─────────────────────────── */
 .rem-btn::before { content: "◔"; font-size: .7rem; }
+.rem-btn.need {
+  margin-top: 6px; padding: 6px 12px; border-radius: 16px; color: var(--ink); background: #e3bd5f; font-weight: 700;
+  animation: nudge 2.4s ease-in-out 1.6s 2;
+}
+.rem-btn.need::before { color: var(--ink); }
+@keyframes nudge { 0%, 100% { transform: none; } 50% { transform: scale(1.04); } }
 .rem-panel .push-on { margin-top: 4px; --c: var(--text); }
 .rem-panel .cl-row { margin-top: 4px; }
 .rem-panel .cl-sub.ok { color: #58cf98; }

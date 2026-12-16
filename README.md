@@ -162,6 +162,10 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 
 - Arriba, bajo «Guardado en la nube», está **«Activar avisos»**: abre un panel con todas las horas de aviso de los cinco,
   el botón para activarlos en ese dispositivo y **«Enviarme un aviso de prueba»** para comprobar que llegan.
+- **Horas por defecto**: cada hábito empieza con horas según su tipo (orar 07:00 y 21:00; agua 09:00, 12:00, 15:00 y
+  18:00; ejercicio 18:00; meditar 07:30; leer 21:30; objetivo actual 19:00; cualquier otro 20:00…, ver `SUGGESTIONS`
+  y `REMIND_KEYWORDS` en `js/definitions.js`). Se ponen una sola vez y nunca pisan horas ya elegidas; se cambian o quitan
+  en el panel. Hasta que el móvil activa los avisos, el botón se ve resaltado: «Activa los avisos aquí».
 - También desde ✎ → «Avisos»: añade una o varias horas por acción (por ejemplo, agua a las 10:00, 13:00 y 16:00).
 - Solo avisa **si la acción aún no está hecha** ese día. Para el agua dice cuántos llevas.
 - Hace falta la copia en la nube con sesión iniciada. La primera vez, la app pide permiso de notificaciones en ese

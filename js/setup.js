@@ -39,6 +39,12 @@
       state.goals[def.id] = { n: (sg && sg.goal) || 1, at: now };
     });
     state.setup = now;
+    // Cada hábito elegido empieza con sus horas de aviso por defecto (se cambian en «Avisos»).
+    state.reminders = { at: now, items: {}, defaults: 1 };
+    F.ACTIONS_DEF.forEach(function (def) {
+      var t = F.defaultTimesFor(state, def.id);
+      if (t.length) state.reminders.items[def.id] = t;
+    });
   };
 
   /** Valores escritos (se conservan al redibujar). */

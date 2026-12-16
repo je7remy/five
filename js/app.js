@@ -677,6 +677,9 @@
       state = F.mergeStates(state, remote);
       F.detectMilestones(state);
     }
+    // Con sesión, las horas por defecto se ponen solo después de ver la copia de la nube:
+    // así nunca pisan las que la persona eligió en otro dispositivo.
+    if (!F.needsSetup(state)) F.seedReminders(state);
     state.xp = F.computeXp(state);
     F.save(state);
     if (ui.setup && !F.needsSetup(state)) closeSetup(); // llegaron sus hábitos desde la nube
@@ -740,7 +743,10 @@
   render();
   intro();
   // Con sesión iniciada se espera a la nube: puede traer los hábitos de esta persona.
-  if (!F.cloud.hasSession()) openSetupIfNeeded();
+  if (!F.cloud.hasSession()) {
+    openSetupIfNeeded();
+    if (!F.needsSetup(state) && F.seedReminders(state)) { F.save(state); F.renderRem(state, ui); }
+  }
   F.cloud.start();
   F.push.refresh();
 
