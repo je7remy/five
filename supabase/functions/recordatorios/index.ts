@@ -143,8 +143,14 @@ Deno.serve(async (req) => {
   if (!cfg.cron || given !== cfg.cron) return new Response('no', { status: 401, headers: CORS });
 
   const now = Date.now();
-  const subs: Row[] = await (await rest('push_subs?select=endpoint,user_id,p256dh,auth,tz,last_run')).json();
-  if (!Array.isArray(subs) || !subs.length) return Response.json({ subs: 0 });
+  const subsRes = await rest('push_subs?select=endpoint,user_id,p256dh,auth,tz,last_run');
+  const subs: Row[] = await subsRes.json();
+  // Un error (p. ej. sin permiso) no debe parecer «no hay dispositivos».
+  if (!subsRes.ok || !Array.isArray(subs)) {
+    console.error('push_subs', subsRes.status, JSON.stringify(subs));
+    return Response.json({ error: 'push_subs ' + subsRes.status }, { status: 500 });
+  }
+  if (!subs.length) return Response.json({ subs: 0 });
 
   const users = Array.from(new Set(subs.map((r) => r.user_id)));
   const states: { user_id: string; data: State }[] =
