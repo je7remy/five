@@ -956,3 +956,61 @@ body.share-open { overflow: hidden; }
 .xp.rank-up .rk { animation: rankup 1.6s cubic-bezier(.2, .8, .2, 1); }
 @keyframes rankup { 0% { transform: none; } 30% { transform: scale(1.8) rotate(-8deg); filter: drop-shadow(0 0 8px currentColor); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .xp.rank-up .rk, .xp.level-up .lvl, .xp.level-up .lvl-bar { animation: none; } }
+
+/* ── Tu progreso: pestañas y estadísticas (stats.js) ───────── */
+.sh-btn[aria-hidden] { visibility: hidden; min-width: 60px; }
+.seg { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+.seg button { flex: 1; min-height: 38px; border-radius: 9px; color: var(--muted); font-size: .84rem; font-weight: 600; transition: background .18s, color .18s; }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: rgba(255, 255, 255, .09); color: var(--text); }
+.seg.tabs { position: sticky; top: 44px; z-index: 3; margin-bottom: 14px; box-shadow: 0 -8px 0 var(--bg); }
+.tab-body { display: grid; gap: 14px; animation: fade .2s ease; }
+.tab-body > .shop { margin-top: 0; }
+.stats { display: grid; gap: 14px; }
+.stats .seg { align-self: start; }
+.st-hero b { display: block; font-size: 2.6rem; font-weight: 750; letter-spacing: -.02em; line-height: 1; }
+.st-hero span { display: block; margin-top: 6px; color: var(--muted); font-size: .82rem; }
+.st-few { color: var(--muted); font-size: .86rem; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--border); }
+.st-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.st-tile { padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); display: grid; gap: 2px; }
+.st-tile b { font-family: var(--mono); font-size: 1.05rem; }
+.st-tile span { font-size: .7rem; color: var(--muted); }
+.st-habits { list-style: none; display: grid; gap: 10px; }
+.st-habits li { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
+.st-hn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .86rem; }
+.st-hv { font-family: var(--mono); font-size: .8rem; color: var(--muted); }
+.st-track { grid-column: 1 / -1; height: 6px; border-radius: 4px; background: rgba(255, 255, 255, .06); overflow: hidden; }
+.st-track span { display: block; height: 100%; border-radius: 4px; background: var(--c); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+.st-note { font-size: .8rem; color: var(--muted); }
+.st-note b { color: var(--text); font-weight: 600; }
+.st-card { padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); display: grid; gap: 10px; }
+.st-card h5 { font-size: .8rem; font-weight: 650; }
+.st-card h5 small { font-weight: 400; color: var(--muted2); font-family: var(--mono); font-size: .62rem; margin-left: 6px; }
+.st-tip { min-height: 1.2em; font-family: var(--mono); font-size: .68rem; color: var(--muted); }
+.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .ax { font-family: var(--mono); font-size: 8px; fill: var(--muted2); }
+.chart .val { font-family: var(--mono); font-size: 9px; fill: var(--text); }
+.chart .grid { stroke: rgba(255, 255, 255, .06); stroke-width: 1; }
+.chart .hit { fill: transparent; }
+.chart .bar { fill: #8a92a1; }
+.chart .bar.last { fill: #e8ebf1; }
+.chart .bar.partial { opacity: .55; }
+.chart .line { fill: none; stroke: #58cf98; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .area { fill: rgba(88, 207, 152, .10); }
+.chart .dot { fill: #58cf98; stroke: var(--surface); stroke-width: 2; }
+/* Mapa de calor: un solo tono (verde) de menos a más. */
+.hm { fill: rgba(255, 255, 255, .05); }
+.hm1 { fill: rgba(88, 207, 152, .22); } .hm2 { fill: rgba(88, 207, 152, .38); } .hm3 { fill: rgba(88, 207, 152, .56); }
+.hm4 { fill: rgba(88, 207, 152, .76); } .hm5 { fill: #58cf98; }
+.chart .hm.now { stroke: var(--text); stroke-width: 1; }
+.chart [data-tip].sel, .chart .hm:hover { stroke: var(--text); stroke-width: 1.2; }
+.hm-key { display: flex; align-items: center; gap: 3px; justify-content: flex-end; font-family: var(--mono); font-size: .6rem; color: var(--muted2); }
+.hm-key i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.hm-key .hm { background: rgba(255, 255, 255, .05); } .hm-key .hm1 { background: rgba(88, 207, 152, .22); } .hm-key .hm2 { background: rgba(88, 207, 152, .38); }
+.hm-key .hm3 { background: rgba(88, 207, 152, .56); } .hm-key .hm4 { background: rgba(88, 207, 152, .76); } .hm-key .hm5 { background: #58cf98; }
+.st-rec { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: .8rem; }
+.st-rec dt { color: var(--muted); font-family: var(--mono); font-size: .66rem; padding-top: 2px; }
+.st-rec dd { margin: 0; }
+@media (max-width: 380px) { .st-rec { grid-template-columns: 1fr; gap: 2px; } .st-rec dd { margin-bottom: 8px; } }
+@media (prefers-reduced-motion: reduce) { .tab-body { animation: none; } .st-track span { transition: none; } }
+.chart .hit.sel { stroke: none; fill: rgba(255, 255, 255, .05); }

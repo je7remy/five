@@ -13,7 +13,7 @@ const ctx = {
 };
 ctx.window = ctx;
 vm.createContext(ctx);
-['definitions', 'dates', 'storage', 'record', 'streaks', 'levels', 'xp', 'shop', 'ranks', 'links', 'stickers', 'merge', 'backup']
+['definitions', 'dates', 'storage', 'record', 'streaks', 'levels', 'xp', 'shop', 'ranks', 'stats', 'links', 'stickers', 'merge', 'backup']
   .forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), ctx, { filename: f + '.js' }));
 const F = ctx.FIVE;
 
@@ -222,6 +222,34 @@ test('títulos: solo los de rangos alcanzados; uno no desbloqueado no se puede e
   ok(!F.setTitle(s, 'rank:faro')); ok(F.setTitle(s, 'rank:brote'));
   eq(F.currentTitle(s).name, 'En crecimiento');
   s.xp = 0; eq(F.currentTitle(s).name, 'Primer paso', 'si baja la XP se muestra el del rango actual');
+});
+
+console.log('Estadísticas');
+
+test('con menos de 7 días no hay porcentajes', () => {
+  const s = fresh(); s.setup = Date.now() - 3 * 864e5;
+  s.days[ago(1)] = { orar: true };
+  ok(!F.periodStats(s, 'semana').enough);
+});
+
+test('el porcentaje cuenta solo desde que se empezó y sin hoy', () => {
+  const s = fresh(); s.setup = new Date(F.parseKey(ago(10))).getTime();
+  for (let i = 10; i >= 0; i--) s.days[ago(i)] = { orar: true };
+  const p = F.periodStats(s, 'mes');
+  eq(p.days, 10); eq(p.pct, 20); eq(p.habits.filter(h => h.id === 'orar')[0].pct, 100);
+});
+
+test('récords: mejor racha y totales', () => {
+  const s = fresh();
+  for (let i = 9; i >= 0; i--) s.days[ago(i)] = { agua: true };
+  const l = F.lifetimeStats(s);
+  eq(l.bestRun.n, 10); eq(l.done, 10); eq(l.currentRun, 10);
+});
+
+test('los gráficos se generan sin errores con historial vacío y lleno', () => {
+  const s = fresh(); ok(F.heatmapSvg(s).indexOf('<svg') === 0); eq(F.xpLineSvg(s), '');
+  for (let i = 100; i >= 0; i--) s.days[ago(i)] = { agua: true, orar: true };
+  ok(F.xpLineSvg(s).indexOf('<svg') === 0); eq(F.weeklySeries(s, 12).length, 12);
 });
 
 console.log('\n' + passed + ' pruebas correctas' + (failed ? ', ' + failed + ' fallidas' : ''));

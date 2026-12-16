@@ -114,22 +114,40 @@
         '<div class="items items-' + kind + '">' + items + '</div>';
     }).join('');
 
+    var tab = ui.profileTab || 'perfil';
+    var tabs = '<nav class="seg tabs" role="tablist" aria-label="Tu progreso">' + F.PROFILE_TABS.map(function (t) {
+      var on = t.id === tab;
+      return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-ptab="' + t.id + '">' + t.label + '</button>';
+    }).join('') + '</nav>';
+    var body = tab === 'stats' ? F.statsHtml(state, ui)
+      : tab === 'tienda' ? shopHtml(state, ui, stats, bal, shop)
+      : card + edit + objectivesHtml(state);
+
     $('profileIn').innerHTML =
       '<header class="sh-top">' +
-        '<button type="button" class="sh-btn" data-p="close" aria-label="Cerrar perfil">‹ Volver</button>' +
-        '<span class="sh-title">Perfil</span>' +
-        '<button type="button" class="sh-btn" data-p="edit">' + (ui.profileEdit ? 'Cerrar' : 'Editar') + '</button>' +
-      '</header>' +
-      card + edit + objectivesHtml(state) +
-      '<section class="shop">' +
-        '<div class="shop-head"><h3>Tienda</h3><span class="bal" id="balance">◆ ' + bal + ' <small>XP para gastar</small></span></div>' +
-        '<p class="shop-note">Gastar no baja tu nivel ni tu XP total. Cada acción que marcas suma al saldo.</p>' +
-        shop +
-      '</section>';
+        '<button type="button" class="sh-btn" data-p="close" aria-label="Cerrar">‹ Volver</button>' +
+        '<span class="sh-title">Tu progreso</span>' +
+        (tab === 'perfil' ? '<button type="button" class="sh-btn" data-p="edit">' + (ui.profileEdit ? 'Cerrar' : 'Editar') + '</button>' : '<span class="sh-btn" aria-hidden="true"></span>') +
+      '</header>' + tabs + '<div class="tab-body" role="tabpanel">' + body + '</div>';
 
     if (ui.profileEdit && ui.focusProfile) { var n = $('pfName'); if (n) n.focus(); }
     ui.focusProfile = false;
   };
+
+  /** Secciones de la vista «Tu progreso»: la pantalla principal no cambia. */
+  F.PROFILE_TABS = [
+    { id: 'perfil', label: 'Perfil' },
+    { id: 'stats', label: 'Estadísticas' },
+    { id: 'tienda', label: 'Tienda' }
+  ];
+
+  function shopHtml(state, ui, stats, bal, shop) {
+    return '<section class="shop">' +
+        '<div class="shop-head"><h3>Tienda</h3><span class="bal" id="balance">◆ ' + bal + ' <small>XP para gastar</small></span></div>' +
+        '<p class="shop-note">Gastar no baja tu nivel ni tu XP total. Cada acción que marcas suma al saldo.</p>' +
+        shop +
+      '</section>';
+  }
 
   /** Título y rango bajo el nombre. */
   function titleHtml(state) {

@@ -534,6 +534,7 @@
     saveProfileFields();
     ui.profileOpen = false;
     ui.profileEdit = false;
+    ui.profileTab = 'perfil';
     ui.confirmBuy = null;
     render();
     if (!fromHistory && history.state && history.state.perfil) history.back();
@@ -568,6 +569,7 @@
   }
 
   document.getElementById('meBtn').addEventListener('click', openProfile);
+  F.bindStatTips(sheet);
   window.addEventListener('popstate', function () { if (ui.profileOpen) closeProfile(true); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && ui.profileOpen && !F.share.isOpen() && !e.target.closest('input')) closeProfile();
@@ -597,6 +599,19 @@
       if (rec) F.share.open({ kind: 'objective', rec: rec });
       return;
     }
+    var pt = e.target.closest('[data-ptab]');
+    if (pt) {
+      saveProfileFields();
+      ui.profileTab = pt.getAttribute('data-ptab');
+      ui.profileEdit = false;
+      ui.confirmBuy = null;
+      F.renderProfile(state, ui);
+      sheet.scrollTop = 0;
+      return;
+    }
+    var per = e.target.closest('[data-period]');
+    if (per) { ui.statPeriod = per.getAttribute('data-period'); return rerenderProfile(); }
+    if (e.target.closest('.stats')) return;
     var tt = e.target.closest('[data-title]');
     if (tt) {
       if (F.setTitle(state, tt.getAttribute('data-title'))) { commit(); F.buzz(8); }
