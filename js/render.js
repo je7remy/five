@@ -439,6 +439,49 @@
     panel.innerHTML = html;
   };
 
+  // ── Descanso (sueño) ──────────────────────────────────────
+  /** Línea de sueño bajo la fecha: «Me acuesto / Me levanto», lo dormido y un consejo suave. */
+  F.renderSleep = function (state, ui) {
+    var key = ui.selected, today = F.todayKey(), box = $('sleep');
+    if (key > today) { box.innerHTML = ''; return; }
+    var night = F.sleepOf(state, key), m = F.sleepMinutes(state, key);
+    var open = key === today ? F.sleepOpen(state) : 0;
+    var html = '';
+    if (ui.sleepEdit === key) {
+      var o = F.sleepOpen(state);
+      var bed = night ? night.bed : o ? new Date(o).toTimeString().slice(0, 5) : '23:00';
+      var wake = night ? night.wake : '07:00';
+      html = '<form class="sl-form" id="sleepForm">' +
+        '<label>Me acosté <input type="time" name="bed" value="' + bed + '" required></label>' +
+        '<label>Me levanté <input type="time" name="wake" value="' + wake + '" required></label>' +
+        '<div class="sl-btns"><button type="submit" class="sl-go">Guardar</button>' +
+        (night ? '<button type="button" data-sleep="clear">Borrar</button>' : '') +
+        '<button type="button" data-sleep="close">Cancelar</button></div>' +
+        '<p class="sl-note">La noche que termina ' + (key === today ? 'hoy' : 'ese día') + '. Para adultos se suelen recomendar 7 horas o más; esto orienta, no es una evaluación médica.</p>' +
+      '</form>';
+    } else {
+      var main;
+      if (open) {
+        main = '<span class="sl-sum sl-open">☾ En la cama desde las ' + new Date(open).toTimeString().slice(0, 5) + '</span>';
+      } else if (night) {
+        var lvl = F.sleepLevel(m);
+        main = '<button type="button" class="sl-sum lv-' + lvl + '" data-sleep="edit" aria-label="Sueño: ' + F.formatSleep(m) + ', ' + F.SLEEP_WORDS[lvl] + '. Cambiar las horas">' +
+          '☾ Dormiste <b>' + F.formatSleep(m) + '</b> · ' + F.SLEEP_WORDS[lvl] + ' <span>' + night.bed + '–' + night.wake + '</span></button>';
+      } else {
+        main = '<button type="button" class="sl-sum sl-empty" data-sleep="edit">☾ ' + (key === today ? 'Anotar cómo dormiste' : 'Anotar el sueño de esa noche') + '</button>';
+      }
+      var btn = key !== today ? '' : open
+        ? '<button type="button" class="sl-act" data-sleep="wake">Me levanto</button><button type="button" class="sl-x" data-sleep="cancel" aria-label="Quitar «Me acuesto»">×</button>'
+        : '<button type="button" class="sl-act" data-sleep="bed">☾ Me acuesto</button>';
+      html = '<div class="sl-row">' + main + btn + '</div>';
+      var week = F.sleepAverage(state, key, 7);
+      if (night && week.nights >= 2) html += '<p class="sl-line">Media de 7 días: ' + F.formatSleep(week.avg) + ' (' + week.nights + ' noches)</p>';
+      var hint = F.sleepHint(state, key);
+      if (hint) html += '<p class="sl-line sl-hint">' + esc(hint) + '</p>';
+    }
+    box.innerHTML = html;
+  };
+
   // ── Mensaje discreto ──────────────────────────────────────
   /** Mensaje breve abajo. `action` opcional: { label, run } añade un botón (p. ej. «Compartir»). */
   F.notify = function (text, action) {
