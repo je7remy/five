@@ -265,6 +265,9 @@ Es opcional: sin configurar, la app funciona igual, pero solo en ese dispositivo
 
 - Todo se guarda **primero en el dispositivo** y la app funciona sin conexión. Tras cada cambio se hace
   «traer → fusionar → subir», así que varios dispositivos acaban con los mismos datos.
+- Para gastar poca transferencia, primero se pregunta solo la fecha de la copia en la nube; el historial se
+  descarga únicamente si otro dispositivo lo cambió. La subida es condicional: si otro dispositivo subió entre medias,
+  se vuelve a fusionar con su versión en lugar de pisarla.
 - **Entrar**: toca «Sin copia en la nube» bajo el nivel, escribe tu correo y abre el enlace que te llega
   **en el mismo dispositivo**. No hay contraseñas.
 - El indicador muestra el estado: guardado en la nube, sincronizando, sin conexión o error.
@@ -273,6 +276,9 @@ Es opcional: sin configurar, la app funciona igual, pero solo en ese dispositivo
   las versiones mínimas editados más tarde ganan; las compras y los objetivos conseguidos se unen. Si solo una copia
   tiene historial, sus hábitos mandan. Los campos que una versión antigua no conoce se conservan.
 - Cerrar sesión no borra nada del dispositivo.
+- **Tus datos**: en el mismo panel, «Descargar mis datos» guarda todo el historial en un archivo `.json` que es tuyo
+  (puedes guardarlo en Drive, en el correo o donde quieras). «Importar» lo combina con lo que ya hay, con la misma
+  fusión sin pérdidas; no hace falta sesión.
 
 | Entrar a la nube |
 |---|

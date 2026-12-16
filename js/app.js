@@ -412,7 +412,28 @@
     var what = b.getAttribute('data-cloud');
     if (what === 'sync') F.cloud.sync();
     if (what === 'logout') F.cloud.logout();
+    if (what === 'export') { F.exportData(state); F.notify('Copia descargada.'); }
+    if (what === 'import') document.getElementById('importFile').click();
     if (what === 'back') { F.cloud.codeSent = false; F.cloud.error = ''; F.cloud.status = 'out'; F.renderCloud(ui); }
+  });
+
+  // Importar: se combina con lo actual (misma fusión por día que la nube) y se sube.
+  document.getElementById('importFile').addEventListener('change', function (e) {
+    var input = e.target, file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var data;
+      try { data = F.parseImport(String(reader.result)); } catch (err) { F.notify(err.message); return; }
+      state = F.mergeStates(state, data);
+      F.detectMilestones(state);
+      commit();
+      render();
+      F.notify('Datos importados y combinados con los tuyos.');
+    };
+    reader.onerror = function () { F.notify('No se pudo leer el archivo.'); };
+    reader.readAsText(file);
   });
 
   // ── Avisos ────────────────────────────────────────────────

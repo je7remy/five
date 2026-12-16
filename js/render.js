@@ -401,6 +401,10 @@
         '<div class="cl-row"><button data-cloud="sync">Sincronizar ahora</button>' +
         '<button class="cl-link" data-cloud="logout">Cerrar sesión</button></div>';
     }
+    html += '<p class="sec">Tus datos</p>' +
+      '<p class="cl-sub">Una copia en un archivo, para guardarla donde quieras. Importar la combina con lo que ya tienes, sin borrar nada.</p>' +
+      '<div class="cl-data"><button class="pill ghost" data-cloud="export">Descargar mis datos</button>' +
+      '<button class="pill ghost" data-cloud="import">Importar</button></div>';
     panel.innerHTML = html;
   };
 
