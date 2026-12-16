@@ -79,18 +79,32 @@
   };
 
   // ── Títulos ───────────────────────────────────────────────
-  /** Títulos que se pueden mostrar: el de cada rango alcanzado. */
+  /**
+   * Títulos que se pueden mostrar: el de cada rango alcanzado y los títulos especiales que se
+   * poseen (tienda o logros). Un título especial lleva el emblema del rango actual en su color.
+   */
   F.titlesFor = function (state) {
-    var level = F.levelInfo(state.xp).level;
-    return F.RANKS.filter(function (r) { return level >= r.from; })
+    var level = F.levelInfo(state.xp).level, cur = F.rankOf(level);
+    var ranks = F.RANKS.filter(function (r) { return level >= r.from; })
       .map(function (r) { return { id: 'rank:' + r.id, name: r.title, rank: r }; });
+    var stats = null;
+    var items = F.CATALOG.filter(function (it) {
+      if (it.kind !== 'title') return false;
+      if (state.purchases[it.id] || (state.earned && state.earned[it.id])) return true;
+      return it.price === 0 && F.owns(state, it, stats || (stats = F.progressStats(state)));
+    }).map(function (it) {
+      return { id: it.id, name: it.name, rank: { color: it.color, glyph: cur.glyph, name: cur.name } };
+    });
+    return ranks.concat(items);
   };
 
   /** Título que se muestra: el elegido si sigue desbloqueado; si no, el del rango actual. */
   F.currentTitle = function (state) {
     var all = F.titlesFor(state), id = state.profile.title;
     var t = all.filter(function (x) { return x.id === id; })[0];
-    return t || all[all.length - 1];
+    if (t) return t;
+    var ranks = all.filter(function (x) { return x.id.indexOf('rank:') === 0; });
+    return ranks[ranks.length - 1];
   };
 
   F.setTitle = function (state, id) {
