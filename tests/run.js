@@ -404,5 +404,169 @@ test('un desafío cumplido sigue cumplido aunque se desmarque y se fusiona', () 
   eq(F.computeXp(F.mergeStates(a, b)), 30);
 });
 
-console.log('\n' + passed + ' pruebas correctas' + (failed ? ', ' + failed + ' fallidas' : ''));
-process.exit(failed ? 1 : 0);
+console.log('Importar copias');
+
+test('un archivo mal formado no da XP ni mete datos raros', () => {
+  const s = fresh();
+  const bad = F.parseImport(JSON.stringify({ v: 1, actions: [], days: { [ago(3)]: 'abcde', foo: { orar: true }, [ago(4)]: null, [ago(5)]: { orar: 1, '<img>': true } } }));
+  const m = F.mergeStates(s, bad);
+  eq(m.days, { [ago(5)]: { orar: true } });
+  eq(F.computeXp(m), 10);
+});
+
+test('importar: metas fuera de rango y horas que no son lista se descartan', () => {
+  const bad = F.parseImport(JSON.stringify({ v: 1, actions: [], days: {}, goals: { agua: { n: '999', at: 1 }, orar: { n: 3, at: 1 } }, reminders: { at: 1, items: { agua: '<x>', orar: ['07:00', '25:00', 7] } } }));
+  eq(Object.keys(bad.goals), ['orar']);
+  eq(bad.reminders.items, { orar: ['07:00'] });
+});
+
+test('importar: un sello de tiempo en el futuro no gana todas las fusiones', () => {
+  at(1e12);
+  const bad = F.parseImport(JSON.stringify({ v: 1, actions: [], days: {}, reminders: { at: 9e15, items: { orar: ['07:00'] } } }));
+  ok(bad.reminders.at <= 1e12);
+});
+
+test('importar: un archivo que no es de Constante da un error claro', () => {
+  let msg = '';
+  try { F.parseImport('{"hola":1}'); } catch (e) { msg = e.message; }
+  ok(/no parece una copia/.test(msg));
+  try { F.parseImport('no es json'); } catch (e) { msg = e.message; }
+  ok(/JSON/.test(msg));
+});
+
+test('importar una copia antigua (sin marks, late, earned…) conserva todo lo local', () => {
+  const s = fresh(); at(5000); F.setDone(s, 'orar', ago(1), true);
+  s.purchases = { 'f-oro': 1 }; s.earned = { 'i-paso': ago(1) };
+  const old = { v: 1, actions: copy(s.actions), days: { [ago(10)]: { agua: true } }, stamps: { [ago(10)]: 100 }, milestones: [], xp: 0 };
+  const m = F.mergeStates(s, F.parseImport(JSON.stringify(old)));
+  ok(F.isDone(m, 'orar', ago(1)) && F.isDone(m, 'agua', ago(10)));
+  eq(m.purchases, { 'f-oro': 1 }); eq(m.earned, { 'i-paso': ago(1) });
+});
+
+test('valores raros ya guardados no rompen metas ni avisos', () => {
+  const s = fresh();
+  s.goals.agua = { n: '999', at: 1 }; s.reminders.items.orar = 'texto';
+  eq(F.goalOf(s, 'agua'), 8); eq(F.reminderTimes(s, 'orar'), []); ok(!F.hasReminders(s));
+  s.goals.agua = { n: 500, at: 1 }; eq(F.goalOf(s, 'agua'), F.MAX_GOAL);
+});
+
+console.log('Fusión: marcas tardías');
+
+test('una marca tardía de otro dispositivo no anula la marca a tiempo', () => {
+  const base = fresh(), phone = copy(base), laptop = copy(base);
+  at(1000); F.setDone(phone, 'orar', ago(5), true); delete phone.late[ago(5)]; // a tiempo (hace 5 días)
+  at(2000); F.setDone(laptop, 'orar', ago(5), true); // tardía
+  ok(F.isLate(laptop, 'orar', ago(5)));
+  ok(!F.isLate(F.mergeStates(phone, laptop), 'orar', ago(5)));
+  ok(!F.isLate(F.mergeStates(laptop, phone), 'orar', ago(5)));
+});
+
+test('si ninguna copia la tiene a tiempo, sigue sin dar XP', () => {
+  const a = fresh(); at(1000); F.setDone(a, 'orar', ago(5), true);
+  const b = copy(a); at(2000); F.setDone(b, 'agua', ago(5), true);
+  ok(F.isLate(F.mergeStates(a, b), 'orar', ago(5)));
+});
+
+// ── Pruebas asíncronas (nube con un servidor simulado) ─────
+const asyncTests = [];
+function testAsync(name, fn) { asyncTests.push([name, fn]); }
+
+/** Carga cloud.js en un entorno propio con un `fetch` simulado sobre una fila en memoria. */
+function cloudEnv(row, opts) {
+  opts = opts || {};
+  const st = {}, calls = [];
+  const c = {
+    console, Date, Math, JSON, Promise, setTimeout, clearTimeout, AbortController,
+    localStorage: { getItem: k => (k in st ? st[k] : null), setItem: (k, v) => { st[k] = String(v); }, removeItem: k => { delete st[k]; } },
+    document: { addEventListener() {} }, addEventListener() {}, navigator: { onLine: true },
+    location: { origin: 'https://x', pathname: '/five/', hash: '', search: '' }, history: { replaceState() {} }
+  };
+  c.window = c; c.FIVE = { CLOUD: { url: 'https://db', key: 'k' } };
+  c.fetch = (url, o) => {
+    o = o || {}; calls.push({ url, method: o.method || 'GET', auth: o.headers && o.headers.Authorization });
+    const reply = (status, body) => Promise.resolve({ ok: status < 300, status, text: () => Promise.resolve(JSON.stringify(body)) });
+    if (opts.hang) return new Promise((res, rej) => { o.signal && o.signal.addEventListener('abort', () => { const e = new Error('abort'); e.name = 'AbortError'; rej(e); }); });
+    if (/auth\/v1\/token/.test(url)) { opts.refreshed = (opts.refreshed || 0) + 1; return reply(200, { access_token: jwt(9e9, 'u'), refresh_token: 'r2', expires_in: 3600 }); }
+    if (opts.reject401 && opts.reject401-- > 0) return reply(401, { message: 'JWT expired' });
+    if (o.method === 'PATCH') {
+      const b = JSON.parse(o.body), cond = decodeURIComponent((url.match(/updated_at=eq\.([^&]+)/) || [])[1] || '');
+      if (Date.parse(cond) !== Date.parse(row.updated_at)) return reply(200, []);
+      row.data = b.data; row.updated_at = b.updated_at; return reply(200, [{ updated_at: row.updated_at }]);
+    }
+    if (/select=updated_at$/.test(url)) return reply(200, row.data ? [{ updated_at: row.updated_at }] : []);
+    return reply(200, row.data ? [row] : []);
+  };
+  vm.createContext(c);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'cloud.js'), 'utf8'), c, { filename: 'cloud.js' });
+  st['five.session'] = JSON.stringify({ access_token: jwt(9e9, 'u'), refresh_token: 'r', expires_at: 9e12, user_id: 'u' });
+  return { cloud: c.FIVE.cloud, store: st, calls, opts };
+}
+function jwt(exp, sub) { return 'h.' + Buffer.from(JSON.stringify({ exp, sub })).toString('base64') + '.s'; }
+
+testAsync('datos locales reiniciados: se descarga la nube en vez de subir un estado vacío', async () => {
+  const cloudState = fresh(); F.setDone(cloudState, 'orar', ago(3), true); F.setDone(cloudState, 'agua', ago(2), true);
+  const row = { user_id: 'u', data: cloudState, updated_at: '2026-01-01T00:00:00.000Z' };
+  const env = cloudEnv(row);
+  env.store['five.cloudSeen'] = JSON.stringify({ uid: 'u', at: row.updated_at, sum: 'x', n: 2 });
+  let local = fresh(); // como si 'five.v1' se hubiera perdido
+  env.cloud.localSize = () => Object.keys(local.stamps).length;
+  env.cloud.onRemote = r => { if (r) local = F.mergeStates(local, r); return local; };
+  await env.cloud.sync();
+  ok(F.isDone(local, 'orar', ago(3)), 'el historial vuelve al dispositivo');
+  ok(row.data.days[ago(3)], 'la nube conserva su historial');
+});
+
+testAsync('sin cambios en la nube no se descarga el historial entero', async () => {
+  const s = fresh(); F.setDone(s, 'orar', ago(1), true);
+  const row = { user_id: 'u', data: copy(s), updated_at: '2026-01-01T00:00:00.000Z' };
+  const env = cloudEnv(row);
+  let local = s;
+  env.cloud.localSize = () => Object.keys(local.stamps).length;
+  env.cloud.onRemote = r => (r ? (local = F.mergeStates(local, r)) : local);
+  await env.cloud.sync();
+  const before = env.calls.length;
+  await env.cloud.sync();
+  eq(env.calls.slice(before).map(c => /select=data/.test(c.url)), [false]);
+});
+
+testAsync('un 401 con la sesión «válida» renueva el token y repite', async () => {
+  const s = fresh();
+  const row = { user_id: 'u', data: copy(s), updated_at: '2026-01-01T00:00:00.000Z' };
+  const env = cloudEnv(row, { reject401: 1 });
+  env.cloud.localSize = () => 0;
+  env.cloud.onRemote = r => (r ? F.mergeStates(s, r) : s);
+  await env.cloud.sync();
+  eq(env.opts.refreshed, 1); eq(env.cloud.status, 'ok');
+});
+
+testAsync('una petición colgada termina con error y no bloquea la siguiente', async () => {
+  const env = cloudEnv({ user_id: 'u', data: null }, { hang: true });
+  env.cloud.onRemote = () => fresh();
+  env.cloud.timeout = 30;
+  await env.cloud.sync();
+  eq(env.cloud.status, 'error');
+  ok(/no respondió a tiempo/.test(env.cloud.error));
+});
+
+testAsync('dos dispositivos: la segunda subida fusiona en vez de pisar', async () => {
+  const a = fresh(), b = fresh();
+  const row = { user_id: 'u', data: null, updated_at: null };
+  // La nube empieza con la copia de A.
+  F.setDone(a, 'orar', today, true); row.data = copy(a); row.updated_at = '2026-01-01T00:00:00.000Z';
+  at(clock + 1000); F.setDone(b, 'agua', today, true);
+  const env = cloudEnv(row);
+  env.cloud.localSize = () => Object.keys(b.stamps).length;
+  let local = b;
+  env.cloud.onRemote = r => { if (r) local = F.mergeStates(local, r); return local; };
+  await env.cloud.sync();
+  eq(Object.keys(row.data.days[today]).sort(), ['agua', 'orar']);
+});
+
+(async () => {
+  for (const [name, fn] of asyncTests) {
+    try { await fn(); passed++; console.log('  ✓ ' + name); }
+    catch (e) { failed++; console.log('  ✗ ' + name + '\n      ' + e.message); }
+  }
+  console.log('\n' + passed + ' pruebas correctas' + (failed ? ', ' + failed + ' fallidas' : ''));
+  process.exit(failed ? 1 : 0);
+})();

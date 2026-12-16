@@ -79,7 +79,18 @@
       });
       Object.keys(ids).forEach(function (id) {
         var lt = actionTime(local, k, id), rt = actionTime(remote, k, id);
-        if (lt !== rt) return takeAction(k, id, lt > rt ? local : remote);
+        if (lt !== rt) {
+          var win = lt > rt ? local : remote, lose = win === local ? remote : local;
+          takeAction(k, id, win);
+          // Si la otra copia la tiene hecha a tiempo (y conoce `late`), no se pierde la XP por una
+          // marca tardía hecha después en otro dispositivo sin haber visto la primera.
+          var loseKnows = lose === local ? has.local.late : has.remote.late;
+          if (loseKnows && out.late[k] && out.late[k][id] && lose.days[k] && lose.days[k][id] && !(lose.late[k] && lose.late[k][id])) {
+            delete out.late[k][id];
+            if (!Object.keys(out.late[k]).length) delete out.late[k];
+          }
+          return;
+        }
         // Sin saber cuál es más reciente: unir lo marcado y quedarse con el mayor recuento.
         if ((local.days[k] && local.days[k][id]) || (remote.days[k] && remote.days[k][id])) (out.days[k] = out.days[k] || {})[id] = true;
         PER_DAY.forEach(function (f) {
