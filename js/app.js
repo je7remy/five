@@ -23,8 +23,17 @@
   };
 
   function commit() {
+    var done = F.checkChallenges(state);
     state.xp = F.computeXp(state);
     F.recordEarned(state);
+    if (done.length) {
+      // Después de la celebración del toque, para no taparla.
+      setTimeout(function () {
+        F.notify('Desafío cumplido: ' + done.map(function (c) { return c.tpl.name; }).join(', ') + ' · +' +
+          done.reduce(function (n, c) { return n + F.challengeXp(c.id); }, 0) + ' XP');
+        F.buzz([15, 50, 30]);
+      }, 2600);
+    }
     F.save(state);
     F.cloud.schedule();
   }
@@ -629,6 +638,11 @@
     }
     var sc = e.target.closest('[data-cat]');
     if (sc) { ui.shopCat = sc.getAttribute('data-cat'); return rerenderProfile(); }
+    var acc = e.target.closest('[data-accept]');
+    if (acc) {
+      if (F.acceptChallenge(state, acc.getAttribute('data-accept'))) { commit(); F.buzz(10); }
+      return rerenderProfile();
+    }
     var af = e.target.closest('[data-ach]');
     if (af) { ui.achFilter = af.getAttribute('data-ach'); return rerenderProfile(); }
     var per = e.target.closest('[data-period]');
@@ -814,6 +828,7 @@
     // Con sesión, las horas por defecto se ponen solo después de ver la copia de la nube:
     // así nunca pisan las que la persona eligió en otro dispositivo.
     if (!F.needsSetup(state)) F.seedReminders(state);
+    F.checkChallenges(state);
     state.xp = F.computeXp(state);
     F.recordEarned(state);
     F.save(state);

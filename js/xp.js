@@ -15,7 +15,7 @@
    * suma en su fecha y cada objetivo conseguido en la fecha en que se cerró.
    * Sirve para la XP total (computeXp), el historial de niveles y la evolución de la XP.
    */
-  F.xpByDay = function (state) {
+  F.xpByDay = function (state, noChallenges) {
     var out = {};
     function add(k, n) { if (n) out[k] = (out[k] || 0) + n; }
     Object.keys(state.days).forEach(function (k) {
@@ -30,6 +30,11 @@
     state.milestones.forEach(function (m) { add(m.date, F.XP_PER_MILESTONE); });
     state.objectives.forEach(function (o) { add(o.to, F.XP_PER_OBJECTIVE); });
     (state.records || []).forEach(function (r) { add(r.date, F.RECORD_XP[r.days] || 0); });
+    // Desafíos cumplidos: XP pequeña, una sola vez por desafío y periodo (ver challenges.js).
+    if (!noChallenges) for (var c in state.challenges || {}) {
+      var ch = state.challenges[c];
+      if (ch && ch.done && F.challengeXp) add(ch.done, F.challengeXp(c));
+    }
     return out;
   };
 
