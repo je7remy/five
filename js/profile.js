@@ -97,11 +97,14 @@
         '</section>';
     }
 
-    var shop = ['aura', 'frame', 'banner', 'badge'].map(function (kind) {
+    var shop = ['aura', 'frame', 'banner', 'sticker', 'badge'].map(function (kind) {
       var items = F.CATALOG.filter(function (it) { return it.kind === kind; }).map(function (it) {
         return itemHtml(state, it, stats, bal, ui);
       }).join('');
-      return '<h4>' + F.KIND_LABEL[kind] + (kind === 'badge' ? ' <small>hasta ' + F.MAX_BADGES + ' a la vez</small>' : '') + '</h4>' +
+      return '<h4>' + F.KIND_LABEL[kind] + (kind === 'badge' ? ' <small>hasta ' + F.MAX_BADGES + ' a la vez</small>' : '') +
+        (kind === 'sticker' ? ' <small>para tableta u ordenador</small>' : '') + '</h4>' +
+        (kind === 'sticker' ? '<p class="shop-note">Se pegan en los espacios vacíos a los lados de tus hábitos y se mueven arrastrándolos. ' +
+          'Nunca tapan tus acciones ni el calendario. En el móvil no hay sitio: se quedan guardados para cuando abras Constante en una pantalla grande.</p>' : '') +
         '<div class="items items-' + kind + '">' + items + '</div>';
     }).join('');
 
@@ -153,7 +156,8 @@
     var btn, sub = '';
 
     if (owned) {
-      btn = '<button type="button" class="it-btn' + (on ? ' on' : '') + '" data-equip="' + it.id + '">' + (on ? 'En uso ✓' : 'Usar') + '</button>';
+      var lbl = it.kind === 'sticker' ? (on ? 'Pegado ✓ · Quitar' : 'Pegar') : (on ? 'En uso ✓' : 'Usar');
+      btn = '<button type="button" class="it-btn' + (on ? ' on' : '') + '" data-equip="' + it.id + '">' + lbl + '</button>';
     } else if (!need.ok) {
       btn = '<button type="button" class="it-btn lock" disabled>' + esc(need.text) + '</button>';
       sub = '<span class="it-need"><span style="width:' + (need.have / need.want * 100) + '%"></span></span>';
@@ -169,6 +173,7 @@
     var preview;
     if (it.kind === 'frame') preview = '<div class="pv pv-frame">' + F.avatarHtml(state, it.id, 'av-pv') + '</div>';
     else if (it.kind === 'aura') preview = '<div class="pv pv-frame pv-aura">' + F.avatarHtml(state, '', 'av-pv', it.id) + '</div>';
+    else if (it.kind === 'sticker') preview = '<div class="pv pv-sticker"><span class="stk-pv">' + F.stickerSvg(it.id) + '</span></div>';
     else if (it.kind === 'banner') preview = '<div class="pv pv-banner">' + F.bannerHtml(state, it.id, 'bn-pv') + '</div>';
     else preview = '<div class="pv pv-badge">' + badgeHtml(it) + '</div>';
 

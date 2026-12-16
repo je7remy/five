@@ -37,6 +37,7 @@
     F.renderMe(state);
     F.renderProfile(state, ui);
     F.renderSetup(state, ui);
+    F.renderStickers(state);
   }
 
   /** Logros (decoraciones que se ganan) que ya están desbloqueados. */
@@ -556,7 +557,7 @@
 
     var equip = b.getAttribute('data-equip');
     if (equip) {
-      if (F.toggleEquip(state, equip)) { commit(); F.buzz(8); }
+      if (F.toggleEquip(state, equip)) { commit(); F.renderStickers(state); F.buzz(8); }
       ui.confirmBuy = null;
       return rerenderProfile();
     }
@@ -575,12 +576,17 @@
       if (!F.isEquipped(state, buy)) F.toggleEquip(state, buy);
       commit();
       rerenderProfile();
+      F.renderStickers(state);
       var it = F.item(buy);
       var card = sheet.querySelector('[data-item="' + buy + '"]');
       F.burst(card, state.actions.map(function (a) { return a.color; }), 30);
       F.replay(sheet.querySelector('.card'), 'pop');
       F.buzz([15, 50, 30]);
-      F.notify(it.name + ' es tuyo y ya lo llevas puesto. Te quedan ' + F.balance(state) + ' XP.');
+      F.notify(it.kind === 'sticker'
+        ? it.name + ' es tuyo y ya está pegado a un lado de tus hábitos' +
+          (window.matchMedia('(min-width: ' + F.STICKER_MIN_WIDTH + 'px)').matches ? '; arrástralo donde quieras.' : ' (se ve en tableta u ordenador).') +
+          ' Te quedan ' + F.balance(state) + ' XP.'
+        : it.name + ' es tuyo y ya lo llevas puesto. Te quedan ' + F.balance(state) + ' XP.');
     }
   });
 
@@ -757,6 +763,8 @@
 
   // Pide al navegador que no borre estos datos por falta de espacio.
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+
+  F.initStickers({ state: function () { return state; }, commit: commit });
 
   // Guarda la forma normalizada y recalcula hitos y XP al abrir.
   F.detectMilestones(state);

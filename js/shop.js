@@ -9,7 +9,8 @@
  * Algunas decoraciones no se compran: se ganan al cumplir un requisito (hitos, nivel, rachas).
  * Otras se compran pero piden antes un requisito.
  *
- * Perfil (state.profile): { name, motto, photo (dataURL pequeño), frame, banner, badges: [], at }.
+ * Perfil (state.profile): { name, motto, photo (dataURL pequeño), frame, banner, badges: [], stickers: [], at }.
+ * Los stickers pegados (posición incluida) se explican en stickers.js.
  */
 (function (F) {
   F.MAX_BADGES = 3;
@@ -47,6 +48,26 @@
     { id: 'a-lectura',  kind: 'aura', name: 'Páginas',          price: 0, text: 'Maestría en la lectura: 66 días seguidos.', need: { master: 'lectura' } },
     { id: 'a-maestria', kind: 'aura', name: 'Corona constante', price: 0, text: 'Maestría en cualquier hábito: 66 días seguidos.', need: { master: 'todos' } },
 
+    // ── Stickers: solo se ven en tableta u ordenador, en los márgenes de las acciones (stickers.js) ──
+    { id: 's-brote',      kind: 'sticker', name: 'Brote',            price: 80,   text: 'Todo empieza pequeño.' },
+    { id: 's-gota',       kind: 'sticker', name: 'Gota',             price: 80,   text: 'Un vaso más.' },
+    { id: 's-hoja',       kind: 'sticker', name: 'Hoja',             price: 120,  text: 'Crecer sin ruido.' },
+    { id: 's-taza',       kind: 'sticker', name: 'Té caliente',      price: 150,  text: 'Una pausa también cuenta.' },
+    { id: 's-sol',        kind: 'sticker', name: 'Sol',              price: 200,  text: 'Empezar con luz.' },
+    { id: 's-luna',       kind: 'sticker', name: 'Luna',             price: 200,  text: 'Descansar para volver.' },
+    { id: 's-ola',        kind: 'sticker', name: 'Ola',              price: 250,  text: 'Ir con calma, pero ir.' },
+    { id: 's-libro',      kind: 'sticker', name: 'Libro abierto',    price: 300,  text: 'Una página cada día.' },
+    { id: 's-latido',     kind: 'sticker', name: 'Latido',           price: 300,  text: 'Un corazón que entrena.' },
+    { id: 's-pesa',       kind: 'sticker', name: 'Pesa',             price: 350,  text: 'Fuerza que se repite.' },
+    { id: 's-cumbre',     kind: 'sticker', name: 'Cumbre',           price: 450,  text: 'Paso a paso se llega.' },
+    { id: 's-vela',       kind: 'sticker', name: 'Vela',             price: 450,  text: 'Una luz encendida cada día.' },
+    { id: 's-paloma',     kind: 'sticker', name: 'Paloma',           price: 600,  text: 'Paz para empezar el día.' },
+    { id: 's-loto',       kind: 'sticker', name: 'Loto',             price: 700,  text: 'Calma que florece.' },
+    { id: 's-un-dia',     kind: 'sticker', name: 'Un día a la vez',  price: 900,  text: 'El lema de quien no se rinde.' },
+    { id: 's-arcoiris',   kind: 'sticker', name: 'Arcoíris',         price: 1500, text: 'Tus cinco colores juntos.' },
+    { id: 's-sello-21',   kind: 'sticker', name: 'Sello 21 días',    price: 1200, text: 'Para quien ya formó un hábito.', need: { formed: 1 } },
+    { id: 's-constante',  kind: 'sticker', name: 'Constante',        price: 2000, text: 'Cinco barras, cinco compromisos.', need: { level: 5 } },
+
     // ── Insignias ──
     { id: 'i-paso',    kind: 'badge', icon: '●', name: 'Primer paso',      price: 0,   text: 'Marcaste tu primera acción.', need: { done: 1 } },
     { id: 'i-dia',     kind: 'badge', icon: '◉', name: 'Día completo',     price: 0,   text: 'Las cinco en un mismo día.', need: { perfect: 1 } },
@@ -77,7 +98,7 @@
     { id: 'i-fe',      kind: 'badge', icon: '✚', name: 'Fe constante',     price: 400, text: 'Volver cada día a lo esencial.' }
   ];
 
-  F.KIND_LABEL = { frame: 'Marcos', aura: 'Maestrías', banner: 'Banners', badge: 'Insignias' };
+  F.KIND_LABEL = { frame: 'Marcos', aura: 'Maestrías', banner: 'Banners', sticker: 'Stickers', badge: 'Insignias' };
 
   // ── Maestrías ─────────────────────────────────────────────
   /** Días seguidos en un mismo hábito para ganar su maestría (una de las metas de racha). */
@@ -131,7 +152,7 @@
 
   // ── Datos ─────────────────────────────────────────────────
   F.freshProfile = function () {
-    return { name: '', motto: '', photo: '', frame: '', aura: '', banner: '', badges: [], at: 0 };
+    return { name: '', motto: '', photo: '', frame: '', aura: '', banner: '', badges: [], stickers: [], at: 0 };
   };
 
   /** Completa el perfil y las compras sin borrar nada (llamado desde normalize). */
@@ -140,6 +161,7 @@
     var base = F.freshProfile();
     for (var k in base) if (typeof p[k] !== typeof base[k]) p[k] = base[k];
     if (!Array.isArray(p.badges)) p.badges = [];
+    F.normalizeStickers(p);
     if (p.photo && !/^data:image\//.test(p.photo)) p.photo = '';
     s.profile = p;
     if (!s.purchases || typeof s.purchases !== 'object' || Array.isArray(s.purchases)) s.purchases = {};
@@ -235,6 +257,7 @@
   F.toggleEquip = function (state, id) {
     var it = F.item(id), p = state.profile;
     if (!it || !F.owns(state, it)) return false;
+    if (it.kind === 'sticker') return F.toggleSticker(state, id);
     if (it.kind === 'badge') {
       var i = p.badges.indexOf(id);
       if (i !== -1) p.badges.splice(i, 1);
@@ -249,6 +272,7 @@
   F.isEquipped = function (state, id) {
     var it = F.item(id), p = state.profile;
     if (!it) return false;
+    if (it.kind === 'sticker') return !!F.stickerAt(state, id);
     return it.kind === 'badge' ? p.badges.indexOf(id) !== -1 : p[it.kind] === id;
   };
 
