@@ -409,10 +409,6 @@
       if (e.key === 'Escape') { e.preventDefault(); finishEdit(false); }
       return;
     }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('action') && !e.target.classList.contains('editing')) {
-      e.preventDefault();
-      tap(e.target.getAttribute('data-id'));
-    }
   });
 
   // Tocar fuera de la tarjeta en edición la cierra (guardando) y no hace nada más.
@@ -903,9 +899,36 @@
   F.cloud.start();
   F.push.refresh();
 
+  // Con una hoja abierta (perfil, bienvenida, compartir), lo que queda detrás no recibe el foco del teclado
+  // ni lo lee el lector de pantalla: `inert` en todo menos la hoja de arriba. Orden: compartir > bienvenida > perfil.
+  (function () {
+    var layers = ['share', 'setup', 'profile'].map(function (id) { return document.getElementById(id); });
+    var base = [document.querySelector('.top'), document.querySelector('.center')];
+    function sync() {
+      var top = null;
+      layers.forEach(function (el) { if (!top && el && !el.hidden) top = el; });
+      base.concat(layers).forEach(function (el) { if (el) el.inert = !!top && el !== top; });
+    }
+    var mo = new MutationObserver(sync);
+    layers.forEach(function (el) { if (el) mo.observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
+    sync();
+  })();
+
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
+      // Si ya había una versión controlando la página, el cambio de controlador significa que llegó otra nueva:
+      // se avisa con discreción y se recarga solo si la persona lo pide (nunca a mitad de algo).
+      var hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController) { hadController = true; return; }
+        F.notify('Hay una versión nueva de Constante.', { label: 'Actualizar', run: function () { location.reload(); } });
+      });
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        // Al volver a la app (p. ej. abierta desde ayer), busca si hay versión nueva.
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') reg.update().catch(function () {});
+        });
+      }).catch(function () {});
     });
   }
 })(window.FIVE);

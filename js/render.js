@@ -212,16 +212,16 @@
         ? '<span class="streak" aria-label="' + streak + ' días seguidos"><b>' + streak + '</b><small>' + (streak === 1 ? 'día' : 'días') + '</small></span>'
         : '';
 
+      // El círculo es el botón accesible (teclado y lector de pantalla); tocar cualquier parte de la tarjeta también marca.
+      var ariaName = esc(name || 'Hábito sin definir');
       var check = multi
-        ? '<span class="check ring" aria-hidden="true" style="--p:' + Math.min(100, cnt / goalN * 100) + '%"><b>' + cnt + '</b></span>'
-        : '<span class="check" aria-hidden="true"></span>';
+        ? '<button type="button" class="check ring" style="--p:' + Math.min(100, cnt / goalN * 100) + '%" aria-label="' + ariaName + ': ' + cnt + ' de ' + goalN + '. Sumar uno"><b aria-hidden="true">' + cnt + '</b></button>'
+        : '<button type="button" class="check" aria-pressed="' + done + '" aria-label="' + ariaName + (minimal ? ' (lo mínimo)' : '') + (streak ? ', ' + streak + ' días seguidos' : '') + '"></button>';
       var minus = multi && cnt > 0
         ? '<button class="minus" data-minus="' + def.id + '" aria-label="Quitar uno (llevas ' + cnt + ')">−</button>'
         : '';
       var comp = isToday ? F.companionOf(state, def.id) : '';
-      var aria = multi ? ' aria-label="' + esc(name || 'Hábito sin definir') + ': ' + cnt + ' de ' + goalN + '. Toca para sumar uno."' : '';
-
-      return '<div class="' + cls + (multi ? ' multi' : '') + '" data-id="' + def.id + '" role="button" tabindex="0" aria-pressed="' + done + '"' + aria + style + '>' +
+      return '<div class="' + cls + (multi ? ' multi' : '') + '" data-id="' + def.id + '"' + style + '>' +
           check +
           '<span class="body">' + (isFocus ? '<span class="focus-tag">Objetivo actual</span>' : '') +
             '<span class="title">' + label + badge + '</span>' +
