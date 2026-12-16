@@ -35,19 +35,25 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 
 - **Al abrir**, una portada breve (≈1 s) dibuja las cinco barras con tus colores y la pantalla entra escalonada.
   No bloquea nada y, si el teléfono tiene activado «reducir movimiento», no se muestra.
-
 - **Toca una acción** para marcarla: cambia a una tonalidad llena de su color al momento. Vuelve a tocarla para desmarcarla.
   No hay ventanas de confirmación y todo se guarda solo.
-- Las acciones iniciales son **Orar a Dios**, **Beber agua**, **Hacer ejercicio**, **Trabajar en el hobby actual**
-  y una **quinta acción** sin nombre, que defines tú.
+- Cada persona elige sus cinco en la [bienvenida](#bienvenida-cada-persona-elige-sus-cinco): cuatro hábitos y,
+  el último y destacado, su [objetivo actual](#objetivo-actual). Quien ya usaba la app conserva los suyos
+  (Orar a Dios, Beber agua, Hacer ejercicio, una quinta acción y el hobby actual como objetivo).
+- El **agua** y cualquier acción con meta de varias veces al día se marcan con un [contador](#agua-y-acciones-de-varias-veces-al-día).
 - Junto a «Hoy», cinco puntos de colores muestran cuántas llevas en el día.
 - **El calendario** pinta cada día según cuántas acciones se cumplieron (más claro = más completas; blanco = las cinco).
   Toca un día pasado para verlo o corregirlo. «Volver a hoy» te devuelve. Los días futuros no se pueden marcar.
-- Bajo el nombre de la app están tu **avatar** (abre el perfil), tu **nivel** (abre el resumen) y el estado de la **nube**.
+- Bajo el nombre de la app están tu **avatar** (abre el perfil), tu **nivel** (abre el resumen), el estado de la **nube**
+  y el botón de **avisos**.
 
-| Al marcar | Día completo | Escritorio |
+| Entrada | Al marcar | Día completo |
 |---|---|---|
-| <img src="docs/capturas/inicio.png" width="230"> | <img src="docs/capturas/dia-completo.png" width="230"> | <img src="docs/capturas/escritorio.png" width="420"> |
+| <img src="docs/capturas/entrada.png" width="230"> | <img src="docs/capturas/inicio.png" width="230"> | <img src="docs/capturas/dia-completo.png" width="230"> |
+
+| Escritorio |
+|---|
+| <img src="docs/capturas/escritorio.png" width="640"> |
 
 ## Rachas, hábito a los 21 días y metas
 
@@ -67,9 +73,13 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
   La racha sigue contando después y la barra pasa a la siguiente meta: 30, 50, 66, 100, 150, 200, 365…
 - Al alcanzar una meta (3, 7, 14, 21, 30…) aparece un mensaje breve de reconocimiento con destellos.
 
-| Hito de 21 días | Racha que perdona y versión mínima |
+| Hito de 21 días | Racha que perdona |
 |---|---|
 | <img src="docs/capturas/hito-21.png" width="260"> | <img src="docs/capturas/racha-amable/1-inicio.png" width="260"> |
+
+| Marcar lo mínimo | Racha salvada | Escribir la versión mínima |
+|---|---|---|
+| <img src="docs/capturas/racha-amable/2-lo-minimo.png" width="230"> | <img src="docs/capturas/racha-amable/3-racha-salvada.png" width="230"> | <img src="docs/capturas/racha-amable/4-editar-minimo.png" width="230"> |
 
 ## Experiencia (XP) y niveles
 
@@ -79,13 +89,14 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 | Acción hecha solo en su versión mínima | +4 |
 | Día completo (las cinco el mismo día, completas) | +25 |
 | Cada hito de 21 días seguidos | +100 |
+| Cada objetivo conseguido («Lo conseguí») | +200 |
 
 - La XP **se recalcula siempre desde el historial**: recargar no la duplica y desmarcar un error la devuelve.
 - **Niveles**: el nivel 2 pide 100 XP y cada nivel siguiente pide 50 más que el anterior (100, 150, 200, 250…).
 - Al marcar aparece un **+XP flotante**. Al completar el día hay una ola de brillo sobre las cinco, y al subir de nivel,
   una animación en el nivel. En móviles compatibles hay una vibración corta.
 - Toca el **nivel** para ver el resumen: XP total, lo que falta para el siguiente nivel, acciones, días completos,
-  la racha actual y la mejor de cada acción, y los hábitos formados con su fecha.
+  la racha actual, la mejor y el total de días de cada acción, y los hábitos formados con su fecha.
 
 | Resumen del nivel |
 |---|
@@ -154,9 +165,9 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 - Las veces de cada día se guardan y se sincronizan. Al elegir un día anterior en el calendario se ve cuántas fueron
   («Ese día: 5 de 8») y se puede corregir.
 
-| Contador de agua |
-|---|
-| <img src="docs/capturas/agua-contador.png" width="260"> |
+| Contador de agua | Agua en un día anterior |
+|---|---|
+| <img src="docs/capturas/agua-contador.png" width="260"> | <img src="docs/capturas/dia-anterior-agua.png" width="260"> |
 
 ## Avisos (notificaciones)
 
@@ -177,9 +188,12 @@ Una sola pantalla: las cinco acciones en el centro y un calendario pequeño arri
 - Configuración en Supabase: `supabase/push.sql` (tabla `push_subs`, función de configuración y tarea programada).
   Las claves VAPID y el secreto del cron viven en Vault, nunca en el repositorio. La clave pública VAPID está en `js/config.js`.
 
-| Editar meta y avisos |
-|---|
-| <img src="docs/capturas/avisos-editar.png" width="260"> |
+| Botón y panel de avisos | Aviso de prueba | Horas por defecto | Desde ✎ |
+|---|---|---|---|
+| <img src="docs/capturas/avisos-panel.png" width="200"> | <img src="docs/capturas/avisos-prueba.png" width="200"> | <img src="docs/capturas/avisos-defecto.png" width="200"> | <img src="docs/capturas/avisos-editar.png" width="200"> |
+
+- Si no llegan: la función necesita permiso de lectura sobre `push_subs` y `five_state` para `service_role`
+  (incluido en `supabase/push.sql`). Si no lo tiene, responde 500 y lo deja en los logs en vez de fingir que no hay dispositivos.
 
 ## Perfil y tienda de decoraciones
 
@@ -203,6 +217,12 @@ reduce a 192×192 antes de guardarse, para que sincronice rápido.
 - Para comprar hay que tocar dos veces: la primera vez el botón cambia a «Confirmar». Lo comprado se pone al momento.
 - Toca **Usar** o **En uso** para poner o quitar una decoración.
 - Los logros se desbloquean solos al cumplir su requisito, y un aviso te lo dice al marcar.
+- También hay logros por objetivos conseguidos: Objetivo logrado (1), Tres objetivos (3) y Diez objetivos (10).
+- El perfil muestra además el objetivo en curso y la lista de objetivos conseguidos (fechas, días, tiempo dedicado y XP).
+
+| Logros generales |
+|---|
+| <img src="docs/capturas/logros-generales.png" width="260"> |
 
 | Perfil | Tras comprar | Marcos | Banners |
 |---|---|---|---|
@@ -248,8 +268,10 @@ Es opcional: sin configurar, la app funciona igual, pero solo en ese dispositivo
 - **Entrar**: toca «Sin copia en la nube» bajo el nivel, escribe tu correo y abre el enlace que te llega
   **en el mismo dispositivo**. No hay contraseñas.
 - El indicador muestra el estado: guardado en la nube, sincronizando, sin conexión o error.
-- **Fusión sin pérdidas**: cada día gana su versión modificada más tarde; los nombres se conservan por fecha; los hitos
-  nunca se borran; el perfil editado más tarde gana; las compras se unen (nunca se pierde una).
+- **Fusión sin pérdidas**: cada día gana su versión modificada más tarde, y con él sus veces, minutos y marcas de
+  versión mínima; los nombres se conservan por fecha; los hitos nunca se borran; el perfil, las metas, los avisos y
+  las versiones mínimas editados más tarde ganan; las compras y los objetivos conseguidos se unen. Si solo una copia
+  tiene historial, sus hábitos mandan. Los campos que una versión antigua no conoce se conservan.
 - Cerrar sesión no borra nada del dispositivo.
 
 | Entrar a la nube |
@@ -282,7 +304,9 @@ Notas:
 ## Datos y reglas
 
 - Cada día empieza con las cinco acciones pendientes y cada fecha conserva su propio registro.
-- Las rachas se calculan por acción; omitir un día la interrumpe. Los días pasados se pueden corregir desde el calendario.
+- Las rachas se calculan por acción con una sola definición (`F.eachRun` en `js/streaks.js`) para tarjetas, hitos,
+  logros y maestrías: un día fallado se perdona una vez cada 7 días; dos seguidos la cortan.
+  Los días pasados se pueden corregir desde el calendario.
 - Se usa la fecha local del dispositivo. Si la app sigue abierta a medianoche, pasa sola al día nuevo.
 - Los datos viven en `localStorage`, clave **`five.v1`** (no cambiar: ahí está todo el historial):
 
@@ -294,14 +318,16 @@ Notas:
   stamps:    { 'YYYY-MM-DD': ms },           // última modificación de cada día (para fusionar)
   milestones:[{ action, date, days, name }], // hitos de 21 días, permanentes
   xp:        number,                         // derivada del historial
-  profile:   { name, motto, photo, frame, aura, banner, badges: [], at },
+  profile:   { name, motto, photo, frame, aura, banner, badges: [], at },  // aura = maestría puesta
   purchases: { <idDecoración>: ms },         // compras con XP
   counts:    { 'YYYY-MM-DD': { <idAcción>: n } },  // veces hechas (acciones con meta > 1)
   minutes:   { 'YYYY-MM-DD': { <idAcción>: n } },  // minutos dedicados (objetivo actual)
   goals:     { <idAcción>: { n, at } },             // meta diaria de veces
-  reminders: { at, items: { <idAcción>: ['HH:MM'] } }, // horas de aviso
+  reminders: { at, items: { <idAcción>: ['HH:MM'] }, defaults? }, // horas de aviso (defaults: ya se pusieron las de por defecto)
   setup:     ms,                             // cuándo se pasó por la bienvenida
-  objectives:[{ action, name, from, to, days, at }] // objetivos conseguidos (suman XP)
+  objectives:[{ action, name, from, to, days, minutes, at }], // objetivos conseguidos (suman XP)
+  minimal:   { 'YYYY-MM-DD': { <idAcción>: true } },  // hecha solo en su versión mínima
+  minis:     { <idAcción>: { text, at } }             // texto de la versión mínima
 }
 ```
 
