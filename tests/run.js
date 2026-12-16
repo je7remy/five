@@ -13,7 +13,7 @@ const ctx = {
 };
 ctx.window = ctx;
 vm.createContext(ctx);
-['definitions', 'dates', 'storage', 'record', 'streaks', 'levels', 'xp', 'shop', 'ranks', 'stats', 'links', 'stickers', 'merge', 'backup']
+['definitions', 'dates', 'storage', 'record', 'streaks', 'levels', 'xp', 'shop', 'ranks', 'achievements', 'stats', 'links', 'stickers', 'merge', 'backup']
   .forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), ctx, { filename: f + '.js' }));
 const F = ctx.FIVE;
 
@@ -250,6 +250,59 @@ test('los gráficos se generan sin errores con historial vacío y lleno', () => 
   const s = fresh(); ok(F.heatmapSvg(s).indexOf('<svg') === 0); eq(F.xpLineSvg(s), '');
   for (let i = 100; i >= 0; i--) s.days[ago(i)] = { agua: true, orar: true };
   ok(F.xpLineSvg(s).indexOf('<svg') === 0); eq(F.weeklySeries(s, 12).length, 12);
+});
+
+console.log('Logros');
+
+test('ningún id del catálogo se repite y los antiguos siguen', () => {
+  const ids = F.CATALOG.map(i => i.id);
+  eq(ids.length, new Set(ids).size);
+  ['i-paso', 'i-habito', 'i-cien', 'f-laurel', 'b-jardin', 'a-fe', 'i-fe', 's-brote'].forEach(id => ok(F.item(id), id));
+});
+
+test('todo logro tiene categoría', () => {
+  F.CATALOG.filter(i => i.kind === 'badge' && i.price === 0).forEach(i => ok(i.cat, i.id));
+});
+
+test('un logro obtenido se conserva aunque se desmarque el día', () => {
+  const s = fresh(); F.setDone(s, 'orar', today, true);
+  F.recordEarned(s); ok(s.earned['i-paso']);
+  F.setDone(s, 'orar', today, false);
+  ok(F.owns(s, F.item('i-paso')));
+});
+
+test('la fecha de obtención sale del historial', () => {
+  const s = fresh();
+  for (let i = 20; i >= 0; i--) s.days[ago(i)] = { agua: true };
+  F.recordEarned(s);
+  eq(s.earned['i-paso'], ago(20)); eq(s.earned['i-semana'], ago(14)); eq(s.earned['i-quincena'], ago(7));
+});
+
+test('logros nuevos: vuelta tras pausa, fin de semana perfecto', () => {
+  const s = fresh();
+  s.days[ago(30)] = { orar: true }; s.days[ago(20)] = { orar: true };
+  const st = F.progressStats(s); eq(st.comeback, 1);
+  ok(F.needStatus(F.item('l-vuelta'), st).ok);
+  let sat = today; while (F.parseKey(sat).getDay() !== 6) sat = F.addDays(sat, -1);
+  sat = F.addDays(sat, -7);
+  const all = {}; F.ACTIONS_DEF.forEach(d => all[d.id] = true);
+  s.days[sat] = Object.assign({}, all); s.days[F.addDays(sat, 1)] = Object.assign({}, all);
+  ok(F.progressStats(s).special.weekend);
+});
+
+test('fusión de logros: unión con la fecha más antigua', () => {
+  const a = fresh(), b = fresh();
+  a.earned = { 'i-paso': '2026-01-05' }; b.earned = { 'i-paso': '2026-01-02', 'i-dia': '2026-02-01' };
+  eq(F.mergeStates(a, b).earned, { 'i-paso': '2026-01-02', 'i-dia': '2026-02-01' });
+});
+
+test('rendimiento: logros con dos años de datos en menos de 100 ms', () => {
+  const s = fresh();
+  for (let i = 730; i >= 0; i--) { const d = {}; F.ACTIONS_DEF.forEach((x, j) => { if ((i + j) % 9) d[x.id] = true; }); s.days[ago(i)] = d; }
+  const t = Date.now ? process.hrtime.bigint() : 0;
+  F.recordEarned(s); F.progressStats(s);
+  const ms = Number(process.hrtime.bigint() - t) / 1e6;
+  console.log('      (' + ms.toFixed(0) + ' ms)'); ok(ms < 100, ms.toFixed(0) + ' ms');
 });
 
 console.log('\n' + passed + ' pruebas correctas' + (failed ? ', ' + failed + ' fallidas' : ''));

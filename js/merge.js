@@ -14,7 +14,7 @@
  * - Si solo una de las dos copias tiene historial (p. ej. alguien pasó por la bienvenida en un
  *   dispositivo nuevo antes de entrar en su cuenta), sus hábitos y metas mandan: así nadie
  *   sobrescribe sus hábitos de verdad con los de una bienvenida vacía.
- * - Los objetivos conseguidos se unen (nunca se pierde uno).
+ * - Los objetivos conseguidos se unen (nunca se pierde uno). Los logros (`earned`) también, con la fecha más antigua.
  * - Campos que esta versión no conoce (de versiones futuras) se conservan, no se borran.
  */
 (function (F) {
@@ -27,7 +27,7 @@
     return Object.keys(byFrom).sort().map(function (k) { return byFrom[k]; });
   }
 
-  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions', 'marks', 'late'];
+  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions', 'marks', 'late', 'earned'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -149,6 +149,11 @@
     if (setup) out.setup = setup;
     out.reminders = clone((remote.reminders.at || 0) > (local.reminders.at || 0) ? remote.reminders : local.reminders);
 
+    // Logros: se unen; si los dos lo tienen, vale la fecha más antigua.
+    out.earned = {};
+    [local.earned, remote.earned].forEach(function (e) {
+      for (var id in e || {}) if (!out.earned[id] || e[id] < out.earned[id]) out.earned[id] = e[id];
+    });
     F.mergeProfile(out, local, remote);
     return out;
   };

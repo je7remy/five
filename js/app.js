@@ -24,6 +24,7 @@
 
   function commit() {
     state.xp = F.computeXp(state);
+    F.recordEarned(state);
     F.save(state);
     F.cloud.schedule();
   }
@@ -42,9 +43,8 @@
 
   /** Logros (decoraciones que se ganan) que ya están desbloqueados. */
   function earnedIds() {
-    var stats = F.progressStats(state);
-    return F.CATALOG.filter(function (it) { return it.price === 0 && F.owns(state, it, stats); })
-      .map(function (it) { return it.id; });
+    // commit() anota cada logro al cumplirse (F.recordEarned), así que basta con mirar `earned`.
+    return Object.keys(state.earned || {});
   }
 
   function selectDate(key) {
@@ -609,6 +609,8 @@
       sheet.scrollTop = 0;
       return;
     }
+    var af = e.target.closest('[data-ach]');
+    if (af) { ui.achFilter = af.getAttribute('data-ach'); return rerenderProfile(); }
     var per = e.target.closest('[data-period]');
     if (per) { ui.statPeriod = per.getAttribute('data-period'); return rerenderProfile(); }
     if (e.target.closest('.stats')) return;
@@ -793,6 +795,7 @@
     // así nunca pisan las que la persona eligió en otro dispositivo.
     if (!F.needsSetup(state)) F.seedReminders(state);
     state.xp = F.computeXp(state);
+    F.recordEarned(state);
     F.save(state);
     if (ui.setup && !F.needsSetup(state)) closeSetup(); // llegaron sus hábitos desde la nube
     if (!ui.editing && !ui.profileEdit && !ui.setup) render();

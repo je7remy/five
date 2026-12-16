@@ -104,7 +104,8 @@
     }
 
     var shop = ['aura', 'frame', 'banner', 'sticker', 'badge'].map(function (kind) {
-      var items = F.CATALOG.filter(function (it) { return it.kind === kind; }).map(function (it) {
+      // Las insignias que se ganan viven en «Logros»; aquí solo las que se compran.
+      var items = F.CATALOG.filter(function (it) { return it.kind === kind && !(kind === 'badge' && it.price === 0); }).map(function (it) {
         return itemHtml(state, it, stats, bal, ui);
       }).join('');
       return '<h4>' + F.KIND_LABEL[kind] + (kind === 'badge' ? ' <small>hasta ' + F.MAX_BADGES + ' a la vez</small>' : '') +
@@ -120,6 +121,7 @@
       return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-ptab="' + t.id + '">' + t.label + '</button>';
     }).join('') + '</nav>';
     var body = tab === 'stats' ? F.statsHtml(state, ui)
+      : tab === 'logros' ? F.achievementsHtml(state, ui)
       : tab === 'tienda' ? shopHtml(state, ui, stats, bal, shop)
       : card + edit + objectivesHtml(state);
 
@@ -137,6 +139,7 @@
   /** Secciones de la vista «Tu progreso»: la pantalla principal no cambia. */
   F.PROFILE_TABS = [
     { id: 'perfil', label: 'Perfil' },
+    { id: 'logros', label: 'Logros' },
     { id: 'stats', label: 'Estadísticas' },
     { id: 'tienda', label: 'Tienda' }
   ];
