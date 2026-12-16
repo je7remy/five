@@ -15,6 +15,10 @@ create index if not exists push_subs_user on public.push_subs (user_id);
 
 alter table public.push_subs enable row level security;
 grant select, insert, update, delete on table public.push_subs to authenticated;
+-- La Edge Function usa la clave de servicio: sin estos GRANT ve la tabla vacía (los proyectos
+-- nuevos de Supabase no los dan solos). Ocurrió el 2026-12-16: los avisos no salían.
+grant select, insert, update, delete on table public.push_subs to service_role;
+grant select on table public.five_state to service_role;
 
 drop policy if exists "push: leer lo propio" on public.push_subs;
 create policy "push: leer lo propio" on public.push_subs
