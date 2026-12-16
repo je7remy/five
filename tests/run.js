@@ -467,6 +467,183 @@ test('si ninguna copia la tiene a tiempo, sigue sin dar XP', () => {
   ok(F.isLate(F.mergeStates(a, b), 'orar', ago(5)));
 });
 
+console.log('Estadísticas: periodos');
+
+test('«Semana» cuenta 7 días: ni uno más', () => {
+  const s = fresh(); s.setup = F.parseKey(ago(40)).getTime();
+  for (let i = 0; i <= 10; i++) s.days[ago(i)] = { orar: true };
+  const p = F.periodStats(s, 'semana');
+  eq(p.days, 7); eq(p.active, 7); eq(p.done, 7);
+  eq(F.periodStats(s, 'mes').active, 11);
+});
+
+test('hoy no cuenta como día terminado en el porcentaje', () => {
+  const s = fresh(); s.setup = F.parseKey(ago(30)).getTime();
+  for (let i = 1; i <= 7; i++) F.ACTIONS_DEF.forEach(d => { (s.days[ago(i)] = s.days[ago(i)] || {})[d.id] = true; });
+  eq(F.periodStats(s, 'semana').pct, 100, 'hoy sin marcar no baja el %');
+  const week = F.weeklySeries(s, 1);
+  ok(!week.length || week[0].value === 100, 'la semana en curso se mide hasta ayer');
+});
+
+test('un hábito cambiado se mide desde que empezó', () => {
+  const s = fresh(); s.setup = F.parseKey(ago(60)).getTime();
+  for (let i = 1; i <= 30; i++) s.days[ago(i)] = { orar: true };
+  s.actions.find(a => a.id === 'ejercicio').names.push({ from: ago(3), name: 'Nadar', fresh: true });
+  [1, 2, 3].forEach(i => { s.days[ago(i)].ejercicio = true; });
+  const h = F.periodStats(s, 'semana').habits.find(x => x.id === 'ejercicio');
+  eq([h.done, h.days, h.pct], [3, 3, 100]);
+});
+
+test('un hábito que empieza hoy no compite por «el que más cuesta»', () => {
+  const s = fresh(); s.setup = F.parseKey(ago(60)).getTime();
+  F.ACTIONS_DEF.forEach(d => { s.actions.find(a => a.id === d.id).names[0].name = d.name || 'Quinta'; });
+  for (let i = 1; i <= 20; i++) s.days[ago(i)] = { orar: true, agua: true, ejercicio: true, hobby: true, quinta: true };
+  s.actions.find(a => a.id === 'hobby').names.push({ from: today, name: 'Nuevo', fresh: true });
+  const p = F.periodStats(s, 'semana');
+  ok(p.worst.id !== 'hobby');
+});
+
+test('usuario nuevo con un día: sin porcentajes ni errores', () => {
+  const s = fresh(); s.setup = F.parseKey(today).getTime(); F.setDone(s, 'orar', today, true);
+  const p = F.periodStats(s, 'anio');
+  ok(!p.enough); eq(p.active, 1);
+  F.statsHtml && F.statsHtml(s, {});
+  F.weeklySeries(s, 12); F.monthlySeries(s, 6); F.heatmapSvg(s); F.xpLineSvg(s);
+});
+
+test('rendimiento: estadísticas con cinco años de historial en menos de 300 ms', () => {
+  const s = fresh(); s.setup = F.parseKey(ago(1830)).getTime();
+  for (let i = 1; i < 1826; i++) { const day = {}; F.ACTIONS_DEF.forEach((d, j) => { if ((i + j) % 4) day[d.id] = true; }); s.days[ago(i)] = day; }
+  s.xp = F.computeXp(s);
+  const t = Date.now.call ? process.hrtime.bigint() : 0n;
+  ['semana', 'mes', 'anio'].forEach(id => F.periodStats(s, id));
+  F.lifetimeStats(s); F.weeklySeries(s, 12); F.monthlySeries(s, 6); F.heatmapSvg(s); F.xpLineSvg(s);
+  const ms = Number(process.hrtime.bigint() - t) / 1e6;
+  ok(ms < 300, 'tardó ' + ms.toFixed(0) + ' ms');
+});
+
+console.log('Desafíos: periodos y una sola recompensa');
+
+test('desafío especial: lo marcado antes de aceptarlo ese día no cuenta', () => {
+  const s = fresh();
+  at(1000); F.setDone(s, 'orar', today, true);
+  at(2000); F.acceptChallenge(s, 's-actions500@unico');
+  const have = () => F.challengeOffers(s).find(x => x.id === 's-actions500@unico').have;
+  eq(have(), 0);
+  at(3000); F.setDone(s, 'agua', today, true);
+  eq(have(), 1);
+});
+
+test('desafío especial de racha: no vale una racha que ya venía de antes', () => {
+  const s = fresh();
+  for (let i = 1; i <= 40; i++) s.days[ago(i)] = { orar: true };
+  at(5000); F.acceptChallenge(s, 's-streak30@unico');
+  at(6000); F.setDone(s, 'orar', today, true);
+  eq(F.challengeOffers(s).find(x => x.id === 's-streak30@unico').have, 0);
+});
+
+test('desafío especial de XP: el día de aceptar solo suma lo de después', () => {
+  const s = fresh();
+  at(1000); F.setDone(s, 'orar', today, true);
+  at(2000); F.acceptChallenge(s, 's-xp1000@unico');
+  at(3000); F.setDone(s, 'agua', today, true);
+  eq(F.challengeOffers(s).find(x => x.id === 's-xp1000@unico').have, 10);
+});
+
+test('un desafío semanal solo cuenta los días de su semana y caduca sin cumplir', () => {
+  const s = fresh();
+  const mon = F.addDays(today, -((F.parseKey(today).getDay() + 6) % 7));
+  const lastMon = F.addDays(mon, -7);
+  s.challenges['w-actions30@' + lastMon] = { at: 1, from: lastMon };
+  for (let i = 1; i <= 14; i++) if (F.addDays(mon, -i) < lastMon) s.days[F.addDays(mon, -i)] = { orar: true, agua: true, ejercicio: true, hobby: true, quinta: true };
+  F.checkChallenges(s);
+  ok(!s.challenges['w-actions30@' + lastMon].done, 'días de otra semana no cuentan');
+  eq(F.xpByDay(s)[today] || 0, 0, 'sin XP de desafío');
+});
+
+test('un día de la semana pasada que llega después por la nube cumple el desafío una sola vez', () => {
+  const s = fresh();
+  const mon = F.addDays(today, -((F.parseKey(today).getDay() + 6) % 7));
+  const lastMon = F.addDays(mon, -7);
+  const inst = 'w-perfect3@' + lastMon;
+  s.challenges[inst] = { at: 1, from: lastMon };
+  const all = { orar: true, agua: true, ejercicio: true, hobby: true, quinta: true };
+  [0, 1].forEach(i => { s.days[F.addDays(lastMon, i)] = Object.assign({}, all); });
+  eq(F.checkChallenges(s).length, 0);
+  // Llega desde otro dispositivo un tercer día completo de esa semana, marcado a tiempo.
+  const other = copy(s); other.days[F.addDays(lastMon, 2)] = Object.assign({}, all); other.stamps[F.addDays(lastMon, 2)] = clock + 1;
+  const m = F.mergeStates(s, other);
+  eq(F.checkChallenges(m).length, 1);
+  eq(m.challenges[inst].done, today);
+  eq(F.checkChallenges(m).length, 0, 'no se cumple dos veces');
+  const xp1 = F.computeXp(m);
+  eq(F.computeXp(F.mergeStates(m, copy(m))), xp1, 'fusionar no duplica la XP');
+});
+
+console.log('Rachas, metas y correcciones del historial');
+
+test('días perdonados: uno sí, un segundo hueco antes de 7 días corta la racha', () => {
+  const s = fresh();
+  [20, 19, 17, 16, 15, 13, 12].forEach(n => { s.days[ago(n)] = { orar: true }; });
+  eq(F.streakEndingAt(s, 'orar', ago(15)), 5, 'el hueco de 18 se perdona');
+  eq(F.streakEndingAt(s, 'orar', ago(12)), 2, 'el hueco de 14 cae en el enfriamiento');
+});
+
+test('pasado el enfriamiento se vuelve a perdonar', () => {
+  const s = fresh();
+  [20, 18, 17, 16, 15, 14, 13, 12, 10].forEach(n => { s.days[ago(n)] = { orar: true }; });
+  eq(F.streakEndingAt(s, 'orar', ago(10)), 9);
+});
+
+test('cambiar de hábito no mezcla rachas ni hitos', () => {
+  const s = fresh();
+  for (let i = 1; i <= 25; i++) s.days[ago(i)] = { hobby: true };
+  F.detectMilestones(s);
+  eq(s.milestones.length, 1);
+  F.replaceHabit(s, 'hobby', 'Pintar');
+  F.setDone(s, 'hobby', today, true);
+  eq(F.streakFor(s, 'hobby', today), 1);
+  ok(!F.hasMilestone(s, 'hobby', today), 'el hito era del hábito anterior');
+  eq(s.milestones.length, 1, 'el hito anterior se conserva');
+});
+
+test('corregir un día pasado no duplica registros ni hitos', () => {
+  const s = fresh();
+  for (let i = 0; i < 21; i++) F.setDone(s, 'orar', ago(i), true);
+  F.detectMilestones(s);
+  const n = s.milestones.length, keys = Object.keys(s.days).length;
+  F.setDone(s, 'orar', ago(10), false); F.detectMilestones(s);
+  F.setDone(s, 'orar', ago(10), true); F.detectMilestones(s);
+  F.setDone(s, 'orar', ago(10), true); F.detectMilestones(s);
+  eq(s.milestones.length, n); eq(Object.keys(s.days).length, keys);
+  eq(Object.keys(s.days[ago(10)]), ['orar']);
+});
+
+test('cambiar la meta diaria: bajar la meta completa hoy, subirla lo deja a medias', () => {
+  const s = fresh();
+  F.addCount(s, 'agua', today, 1); F.addCount(s, 'agua', today, 1); F.addCount(s, 'agua', today, 1);
+  ok(!F.isDone(s, 'agua', today));
+  F.setGoal(s, 'agua', 3); ok(F.isDone(s, 'agua', today)); eq(F.countOf(s, 'agua', today), 3);
+  F.setGoal(s, 'agua', 5); ok(!F.isDone(s, 'agua', today)); eq(F.countOf(s, 'agua', today), 3);
+});
+
+test('versión mínima: cuenta para la racha, da menos XP y quita el bono de día completo', () => {
+  const s = fresh(); s.minis.orar = { text: '2 minutos', at: 1 };
+  F.ACTIONS_DEF.forEach(d => F.setDone(s, d.id, ago(1), true));
+  F.setDone(s, 'orar', today, true, true);
+  ok(F.isMinimal(s, 'orar', today)); eq(F.streakFor(s, 'orar', today), 2);
+  F.ACTIONS_DEF.forEach(d => { if (d.id !== 'orar') F.setDone(s, d.id, today, true); });
+  ok(!F.isPerfect(s, today));
+  eq(F.xpByDay(s)[today], 4 + 40);
+});
+
+test('la fecha del dispositivo manda: las claves de día son locales', () => {
+  const d = new Date(2026, 0, 1, 0, 30); // 00:30 hora local
+  eq(F.dateKey(d), '2026-01-01');
+  eq(F.addDays('2026-03-28', 2), '2026-03-30', 'sumar días cruza el cambio de hora');
+  eq(F.daysBetween('2026-03-28', '2026-03-30'), 2);
+});
+
 // ── Pruebas asíncronas (nube con un servidor simulado) ─────
 const asyncTests = [];
 function testAsync(name, fn) { asyncTests.push([name, fn]); }
