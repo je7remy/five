@@ -424,12 +424,28 @@ Notas:
 
 ## Pruebas
 
+La app no tiene dependencias. Las pruebas usan Node 22 o posterior:
+
 ```
-node tests/run.js
+node tests/check.js   # sintaxis, archivos del Service Worker, rutas bajo /five/ y que no haya secretos
+node tests/run.js     # lógica, sin dependencias
 ```
 
-Pruebas sin dependencias (solo Node): fusión entre dispositivos, rachas e hitos, XP tardía, rangos, estadísticas,
-logros permanentes, maestrías por etapas, tienda y desafíos.
+`tests/run.js` cubre la fusión entre dispositivos, la importación, la nube con un servidor simulado (datos
+reiniciados, sesión rechazada, peticiones colgadas), las rachas con días perdonados, los hitos, la XP tardía,
+los rangos, las estadísticas por periodo, los logros, las maestrías, la tienda, los desafíos y las reglas de
+los avisos de la Edge Function (zonas horarias, medianoche, cambio de hora, reintentos y envíos duplicados).
+
+Pruebas en un navegador real (Chromium con Playwright, solo para desarrollo):
+
+```
+npm install
+npx playwright install chromium   # la primera vez
+npm run e2e
+```
+
+GitHub Actions (`.github/workflows/pruebas.yml`) ejecuta todo lo anterior y `deno check` de la Edge Function
+en cada push y pull request.
 
 ## Datos y reglas
 
