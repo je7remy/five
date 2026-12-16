@@ -26,7 +26,8 @@
     var inner = p.photo && F.PHOTO_RE.test(p.photo)
       ? '<img src="' + esc(p.photo) + '" alt="">'
       : (initial(state) || '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4 21c1-4.5 4.2-6.5 8-6.5s7 2 8 6.5"/></svg>');
-    var halo = aura ? '<span class="aura ' + aura + '" aria-hidden="true">' + AURA_LAYERS + '</span>' : '';
+    var lv = aura ? F.masteryStage(state, aura) : 0;
+    var halo = aura ? '<span class="aura ' + aura + (lv > 1 ? ' lv' + lv : '') + '" aria-hidden="true">' + AURA_LAYERS + '</span>' : '';
     return '<span class="av' + (frame ? ' fr ' + frame : '') + (aura ? ' has-aura' : '') + (cls ? ' ' + cls : '') + '">' + halo +
       '<span class="av-in">' + inner + '</span></span>';
   };
@@ -110,6 +111,8 @@
       }).join('');
       return '<h4>' + F.KIND_LABEL[kind] + (kind === 'badge' ? ' <small>hasta ' + F.MAX_BADGES + ' a la vez</small>' : '') +
         (kind === 'sticker' ? ' <small>para tableta u ordenador</small>' : '') + '</h4>' +
+        (kind === 'aura' ? '<p class="shop-note">Se ganan con 66 días seguidos y evolucionan a los 100, 200 y 365 días (+150, +250 y +500 XP). ' +
+          'Lo ganado se queda aunque la racha se corte.</p>' : '') +
         (kind === 'sticker' ? '<p class="shop-note">Se pegan en los espacios vacíos a los lados de tus hábitos y se mueven arrastrándolos. ' +
           'Nunca tapan tus acciones ni el calendario. En el móvil no hay sitio: se quedan guardados para cuando abras Constante en una pantalla grande.</p>' : '') +
         '<div class="items items-' + kind + '">' + items + '</div>';
@@ -201,6 +204,11 @@
     var need = F.needStatus(it, stats);
     var btn, sub = '';
 
+    if (owned && it.kind === 'aura') {
+      var lv = F.masteryStage(state, it.id, stats.master), nextD = F.MASTERY_STAGES[lv];
+      sub = '<span class="it-sub">Etapa ' + lv + ' de ' + F.MASTERY_STAGES.length +
+        (nextD ? ' · evoluciona a los ' + nextD + ' días' : ' · completa') + '</span>';
+    }
     if (owned) {
       var lbl = it.kind === 'sticker' ? (on ? 'Pegado ✓ · Quitar' : 'Pegar') : (on ? 'En uso ✓' : 'Usar');
       btn = '<button type="button" class="it-btn' + (on ? ' on' : '') + '" data-equip="' + it.id + '">' + lbl + '</button>';

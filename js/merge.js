@@ -27,7 +27,7 @@
     return Object.keys(byFrom).sort().map(function (k) { return byFrom[k]; });
   }
 
-  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions', 'marks', 'late', 'earned'];
+  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions', 'marks', 'late', 'earned', 'records'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -149,6 +149,14 @@
     if (setup) out.setup = setup;
     out.reminders = clone((remote.reminders.at || 0) > (local.reminders.at || 0) ? remote.reminders : local.reminders);
 
+    // Registros de maestría: se unen, sin repetir acción + fecha + días.
+    var seenRec = {};
+    out.records = [];
+    local.records.concat(remote.records).forEach(function (r) {
+      var k = r.action + '|' + r.date + '|' + r.days;
+      if (!seenRec[k]) { seenRec[k] = true; out.records.push(clone(r)); }
+    });
+    out.records.sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
     // Logros: se unen; si los dos lo tienen, vale la fecha más antigua.
     out.earned = {};
     [local.earned, remote.earned].forEach(function (e) {

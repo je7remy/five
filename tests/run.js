@@ -305,5 +305,43 @@ test('rendimiento: logros con dos años de datos en menos de 100 ms', () => {
   console.log('      (' + ms.toFixed(0) + ' ms)'); ok(ms < 100, ms.toFixed(0) + ' ms');
 });
 
+console.log('Maestrías');
+
+test('rachas de 66, 100, 200 y 365 días quedan registradas y suman XP', () => {
+  const s = fresh();
+  for (let i = 370; i >= 0; i--) s.days[ago(i)] = { orar: true };
+  F.detectMilestones(s);
+  eq(s.records.map(r => r.days), [66, 100, 200, 365]);
+  const base = 371 * 10 + 100;
+  eq(F.computeXp(s), base + 150 + 250 + 500);
+});
+
+test('registros permanentes: desmarcar no los borra ni los repite', () => {
+  const s = fresh();
+  for (let i = 120; i >= 0; i--) s.days[ago(i)] = { orar: true };
+  F.detectMilestones(s);
+  const n = s.records.length;
+  delete s.days[ago(120)].orar; s.days[ago(0)].orar = true; F.detectMilestones(s);
+  eq(s.records.length, n);
+  delete s.days[ago(50)]; F.detectMilestones(s);
+  eq(s.records.length, n);
+});
+
+test('la etapa de la maestría nunca retrocede', () => {
+  const s = fresh(); s.actions[0].names = [{ from: '', name: 'Orar a Dios' }];
+  for (let i = 210; i >= 0; i--) s.days[ago(i)] = { orar: true };
+  F.detectMilestones(s);
+  eq(F.masteryStage(s, 'a-fe'), 3); eq(F.masteryStage(s, 'a-maestria'), 3);
+  for (let i = 0; i < 100; i++) delete s.days[ago(i)];
+  eq(F.masteryStage(s, 'a-fe'), 3);
+});
+
+test('fusión de registros sin duplicados', () => {
+  const a = fresh(), b = fresh();
+  a.records = [{ action: 'orar', date: '2026-03-01', days: 66 }];
+  b.records = [{ action: 'orar', date: '2026-03-01', days: 66 }, { action: 'orar', date: '2026-04-04', days: 100 }];
+  eq(F.mergeStates(a, b).records.length, 2);
+});
+
 console.log('\n' + passed + ' pruebas correctas' + (failed ? ', ' + failed + ' fallidas' : ''));
 process.exit(failed ? 1 : 0);

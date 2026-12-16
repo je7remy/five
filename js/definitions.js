@@ -77,6 +77,12 @@ FIVE.MILESTONE_DAYS = 21;
 /** Experiencia: cada acción completada, cada día completo y cada hito alcanzado. */
 FIVE.XP_PER_COMPLETION = 10;
 FIVE.XP_PER_MILESTONE = 100;
+/**
+ * Maestrías a largo plazo: rachas de 66, 100, 200 y 365 días quedan registradas para siempre
+ * (`records`) y hacen evolucionar la maestría. XP única por cada registro (66 no da XP).
+ */
+FIVE.MASTERY_STAGES = [66, 100, 200, 365];
+FIVE.RECORD_XP = { 100: 150, 200: 250, 365: 500 };
 /** Bono por completar las cinco acciones el mismo día. */
 FIVE.XP_PER_PERFECT_DAY = 25;
 /**

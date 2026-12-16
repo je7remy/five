@@ -95,6 +95,31 @@
       });
     });
     state.milestones.sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
+    F.lastRecords = F.detectRecords(state); // maestrías de 66/100/200/365 (para la celebración)
+    return added;
+  };
+
+  /**
+   * Registra para siempre cada racha que llega a 66, 100, 200 o 365 días (F.MASTERY_STAGES).
+   * Igual que los hitos: nunca se borran ni se repiten (dos registros iguales de la misma acción
+   * necesitan al menos esa cantidad de días entre ellos). Devuelve los nuevos.
+   */
+  F.detectRecords = function (state) {
+    var added = [];
+    if (!state.records) state.records = [];
+    state.actions.forEach(function (a) {
+      F.eachRun(state, a.id, function (key, run) {
+        if (F.MASTERY_STAGES.indexOf(run) === -1) return;
+        var exists = state.records.some(function (r) {
+          return r.action === a.id && r.days === run && Math.abs(F.daysBetween(r.date, key)) < run;
+        });
+        if (exists) return;
+        var r = { action: a.id, date: key, days: run, name: F.nameOn(state, a.id, key) };
+        state.records.push(r);
+        added.push(r);
+      });
+    });
+    state.records.sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
     return added;
   };
 
