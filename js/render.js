@@ -336,9 +336,10 @@
     for (var k in state.reminders.items) n += state.reminders.items[k].length;
     btn.hidden = false;
     var on = st === 'on' && n;
-    btn.className = 'cloud-btn rem-btn' + (on ? ' st-ok' : st === 'on' || n ? ' st-code' : '');
+    var need = n && st !== 'on' && st !== 'unsupported';
+    btn.className = 'cloud-btn rem-btn' + (on ? ' st-ok' : need ? ' need' : st === 'on' ? ' st-code' : '');
     btn.textContent = on ? 'Avisos activos (' + n + ')'
-      : st === 'on' ? 'Avisos: elige las horas' : n ? 'Avisos sin activar aquí' : 'Activar avisos';
+      : st === 'on' ? 'Avisos: elige las horas' : need ? 'Activa los avisos aquí' : 'Activar avisos';
     btn.setAttribute('aria-expanded', !!ui.remOpen);
     panel.hidden = !ui.remOpen;
     if (!ui.remOpen) return;
@@ -354,7 +355,8 @@
       '<p class="cl-sub">Llegan a la hora elegida (hasta 5 min después) solo si ese hábito aún no está hecho.</p>' +
       '<div class="cl-row"><button data-rem="test">Enviarme un aviso de prueba</button>' +
       '<button class="cl-link" data-rem="off">Desactivar en este dispositivo</button></div>';
-    else head = '<p class="cl-txt">Te avisamos a la hora que elijas si un hábito sigue sin hacer.</p>' +
+    else head = '<p class="cl-txt">' + (n ? 'Tus hábitos ya tienen horas de aviso, pero en este móvil aún no están activados: no te llegará nada hasta que los actives.'
+        : 'Te avisamos a la hora que elijas si un hábito sigue sin hacer.') + '</p>' +
       '<button class="push-on" data-rem="on">Activar avisos en este dispositivo</button>';
     if (F.push.error) head += '<p class="cl-err">' + esc(F.push.error) + '</p>';
     if (F.push.info) head += '<p class="cl-sub ok">' + esc(F.push.info) + '</p>';

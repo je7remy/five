@@ -123,6 +123,37 @@
     return true;
   };
 
+  /** Horas de aviso por defecto para el hábito que ocupa un hueco (según su nombre). */
+  F.defaultTimesFor = function (state, actionId) {
+    var name = (F.nameOn(state, actionId, F.todayKey()) || '').trim();
+    if (!name) return [];
+    for (var i = 0; i < F.SUGGESTIONS.length; i++) {
+      if (F.SUGGESTIONS[i].name.toLowerCase() === name.toLowerCase()) return F.SUGGESTIONS[i].remind.slice();
+    }
+    if (actionId === F.focusId(state)) return F.FOCUS_REMIND.slice();
+    for (var j = 0; j < F.REMIND_KEYWORDS.length; j++) {
+      if (F.REMIND_KEYWORDS[j][0].test(name)) return F.REMIND_KEYWORDS[j][1].slice();
+    }
+    return F.OTHER_REMIND.slice();
+  };
+
+  /**
+   * Pone las horas por defecto (una sola vez por cuenta: marca `reminders.defaults`) en cada
+   * hábito con nombre que aún no tenga horas. Nunca toca las horas que la persona ya eligió.
+   * Devuelve true si cambió algo.
+   */
+  F.seedReminders = function (state) {
+    if (state.reminders.defaults) return false;
+    F.ACTIONS_DEF.forEach(function (def) {
+      if (F.reminderTimes(state, def.id).length) return;
+      var t = F.defaultTimesFor(state, def.id);
+      if (t.length) state.reminders.items[def.id] = t;
+    });
+    state.reminders.defaults = 1;
+    state.reminders.at = Date.now();
+    return true;
+  };
+
   F.hasReminders = function (state) {
     return Object.keys(state.reminders.items).some(function (id) { return state.reminders.items[id].length; });
   };
@@ -203,7 +234,8 @@
     state.goals[actionId] = { n: 1, at: now };
     if (F.miniOf(state, actionId)) state.minis[actionId] = { text: '', at: now }; // la versión mínima era del hábito anterior
     // El objetivo actual conserva sus horas de aviso: el siguiente objetivo también se trabaja a diario.
-    if (actionId !== F.focusId(state)) F.setReminderTimes(state, actionId, []);
+    // Los demás empiezan con las horas por defecto del hábito nuevo.
+    if (actionId !== F.focusId(state)) F.setReminderTimes(state, actionId, F.defaultTimesFor(state, actionId));
   };
 
   // ── Tiempo dedicado (objetivo actual) ────────────────────
