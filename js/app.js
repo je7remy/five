@@ -158,8 +158,10 @@
     var msgs = [];
 
     F.replay(card, 'pop');
-    F.floatText(card, '+' + gained + ' XP', color);
+    var late = F.isLate(state, id, key);
+    F.floatText(card, late ? 'Sin XP' : '+' + gained + ' XP', color);
     F.buzz(how.minimal ? 8 : 12);
+    if (late) msgs.push('Marcado con más de ' + F.LATE_XP_DAYS + ' días de retraso: cuenta para la racha y el historial, pero no da XP');
 
     // Lo mínimo cuenta: se reconoce sin hacer tanto ruido. Completarlo después sí se celebra.
     if (how.minimal) msgs.push(name + ': lo mínimo también cuenta. La racha sigue');

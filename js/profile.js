@@ -23,8 +23,8 @@
   /** Avatar con su marco. `frame` permite dibujar otro marco (vista previa en la tienda). */
   F.avatarHtml = function (state, frame, cls, aura) {
     var p = state.profile;
-    var inner = p.photo
-      ? '<img src="' + p.photo + '" alt="">'
+    var inner = p.photo && F.PHOTO_RE.test(p.photo)
+      ? '<img src="' + esc(p.photo) + '" alt="">'
       : (initial(state) || '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4 21c1-4.5 4.2-6.5 8-6.5s7 2 8 6.5"/></svg>');
     var halo = aura ? '<span class="aura ' + aura + '" aria-hidden="true">' + AURA_LAYERS + '</span>' : '';
     return '<span class="av' + (frame ? ' fr ' + frame : '') + (aura ? ' has-aura' : '') + (cls ? ' ' + cls : '') + '">' + halo +

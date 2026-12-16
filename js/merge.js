@@ -2,7 +2,8 @@
  * merge.js — Fusión de dos copias del estado (este dispositivo y la nube).
  *
  * Nada se pierde:
- * - Cada día se resuelve por separado: gana la versión modificada más tarde.
+ * - Cada acción de cada día se resuelve por separado: gana la modificada más tarde (`marks`).
+ *   Con datos sin sello por acción, decide el sello del día (`stamps`), como antes.
  * - Los nombres se combinan por fecha de vigencia; si chocan, gana el más reciente.
  * - Los hitos se unen (son permanentes).
  * - Los colores: gana el cambiado más tarde (`colorAt`); sin fecha, el local.
@@ -26,14 +27,14 @@
     return Object.keys(byFrom).sort().map(function (k) { return byFrom[k]; });
   }
 
-  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions'];
+  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions', 'marks', 'late'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   F.mergeStates = function (local, remote) {
     // Datos por día que acompañan a `days` (veces de agua, minutos dedicados). Una copia de una
     // versión que aún no conocía el campo no lo trae: entonces se conserva el de la otra copia.
-    var PER_DAY = ['counts', 'minutes', 'minimal'];
+    var PER_DAY = ['counts', 'minutes', 'minimal', 'late'];
     var has = { local: {}, remote: {} };
     PER_DAY.forEach(function (f) { has.local[f] = !!(local && local[f]); has.remote[f] = !!(remote && remote[f]); });
     var extra = {};
@@ -42,44 +43,65 @@
     });
     local = F.normalize(clone(local));
     remote = F.normalize(clone(remote));
-    var out = { v: 1, objectives: [], actions: [], days: {}, stamps: {}, milestones: [], xp: 0, counts: {}, minutes: {}, minimal: {}, minis: {}, companions: {}, goals: {}, reminders: null };
+    var out = { v: 1, objectives: [], actions: [], days: {}, stamps: {}, marks: {}, late: {}, milestones: [], xp: 0, counts: {}, minutes: {}, minimal: {}, minis: {}, companions: {}, goals: {}, reminders: null };
     for (var x in extra) out[x] = extra[x];
-
-    /** Datos por día de `k` según la copia ganadora (o la otra, si la ganadora es de una versión sin ese campo). */
-    function takePerDay(k, src) {
-      PER_DAY.forEach(function (f) {
-        var c = src[f][k];
-        if (src === remote && !has.remote[f]) c = local[f][k];
-        if (src === local && !has.local[f]) c = remote[f][k];
-        if (c) out[f][k] = clone(c);
-      });
-    }
 
     var dates = {};
     Object.keys(local.days).concat(Object.keys(local.stamps), Object.keys(remote.days), Object.keys(remote.stamps))
       .forEach(function (k) { dates[k] = true; });
+
+    /**
+     * Cuándo cambió una acción ese día en una copia. Con sello por acción (`marks`) se usa ese;
+     * si la copia tiene sellos de ese día pero no de esta acción, la acción no se tocó desde que
+     * existen (0); sin ningún sello por acción (datos antiguos o versión antigua), el del día.
+     */
+    function actionTime(s, k, id) {
+      var m = s.marks[k];
+      if (m && m[id]) return m[id];
+      return m && Object.keys(m).length ? 0 : (s.stamps[k] || 0);
+    }
+    /** Copia lo de la acción `id` el día `k` desde `src` (o la otra copia si `src` no conoce el campo). */
+    function takeAction(k, id, src) {
+      if (src.days[k] && src.days[k][id]) (out.days[k] = out.days[k] || {})[id] = true;
+      PER_DAY.forEach(function (f) {
+        var from = src;
+        if (src === remote && !has.remote[f]) from = local;
+        if (src === local && !has.local[f]) from = remote;
+        var c = from[f][k];
+        if (c && c[id] !== undefined) (out[f][k] = out[f][k] || {})[id] = clone(c[id]);
+      });
+    }
+
     Object.keys(dates).forEach(function (k) {
-      var ls = local.stamps[k] || 0, rs = remote.stamps[k] || 0;
-      var src;
-      if (ls === rs) {
-        // Sin información de quién es más reciente: unir lo marcado.
-        var day = {};
-        [local.days[k], remote.days[k]].forEach(function (d) { for (var id in d || {}) day[id] = true; });
-        if (Object.keys(day).length) out.days[k] = day;
-        if (ls) out.stamps[k] = ls;
+      var ids = {};
+      [local, remote].forEach(function (s) {
+        ['days', 'marks'].concat(PER_DAY).forEach(function (f) { for (var id in (s[f] && s[f][k]) || {}) ids[id] = true; });
+      });
+      Object.keys(ids).forEach(function (id) {
+        var lt = actionTime(local, k, id), rt = actionTime(remote, k, id);
+        if (lt !== rt) return takeAction(k, id, lt > rt ? local : remote);
+        // Sin saber cuál es más reciente: unir lo marcado y quedarse con el mayor recuento.
+        if ((local.days[k] && local.days[k][id]) || (remote.days[k] && remote.days[k][id])) (out.days[k] = out.days[k] || {})[id] = true;
         PER_DAY.forEach(function (f) {
-          var cnt = {};
           [local[f][k], remote[f][k]].forEach(function (c) {
-            for (var id in c || {}) cnt[id] = c[id] === true ? true : Math.max(cnt[id] || 0, c[id]);
+            if (!c || c[id] === undefined) return;
+            var cur = out[f][k] && out[f][k][id];
+            (out[f][k] = out[f][k] || {})[id] = c[id] === true ? true : Math.max(cur || 0, c[id]);
           });
-          if (Object.keys(cnt).length) out[f][k] = cnt;
         });
-        return;
+      });
+      var ls = local.stamps[k] || 0, rs = remote.stamps[k] || 0;
+      if (ls || rs) out.stamps[k] = Math.max(ls, rs);
+      var mk = {};
+      [local.marks[k], remote.marks[k]].forEach(function (m) { for (var id in m || {}) mk[id] = Math.max(mk[id] || 0, m[id]); });
+      if (Object.keys(mk).length) out.marks[k] = mk;
+    });
+    // `late` y `minimal` solo valen para acciones hechas.
+    ['minimal', 'late'].forEach(function (f) {
+      for (var k in out[f]) {
+        for (var id in out[f][k]) if (!(out.days[k] && out.days[k][id])) delete out[f][k][id];
+        if (!Object.keys(out[f][k]).length) delete out[f][k];
       }
-      src = ls > rs ? local : remote;
-      if (src.days[k]) out.days[k] = clone(src.days[k]);
-      out.stamps[k] = Math.max(ls, rs);
-      takePerDay(k, src);
     });
 
     out.actions = local.actions.map(function (a) {

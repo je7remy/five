@@ -32,3 +32,7 @@ create policy "five: actualizar lo propio" on public.five_state
   with check ((select auth.uid()) = user_id);
 
 -- Sin política de borrado: la app nunca borra la copia en la nube.
+
+-- 2026-12-16: los proyectos de Supabase daban además TRUNCATE, TRIGGER y REFERENCES a anon y
+-- authenticated. La app no los usa (y TRUNCATE no respeta RLS): se quitan. Revertir = GRANT de lo mismo.
+revoke truncate, trigger, references on table public.five_state from anon, authenticated;

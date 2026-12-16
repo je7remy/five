@@ -1,10 +1,20 @@
 /**
  * record.js — Registro diario y nombres de las acciones.
  * Un día se representa como { actionId: true }; marcar dos veces no duplica nada.
- * `stamps[fecha]` guarda cuándo se modificó ese día por última vez: sirve para
- * fusionar sin pérdidas los cambios hechos en distintos dispositivos.
+ * `stamps[fecha]` guarda cuándo se modificó ese día por última vez y `marks[fecha][acción]`, cuándo
+ * se modificó cada acción ese día: así la fusión entre dispositivos decide acción por acción y
+ * marcar «Orar» en el móvil no se pierde porque otro dispositivo marcó «Agua» ese mismo día.
  */
 (function (F) {
+  /** Anota que la acción cambió ese día (sello por acción y sello del día, para versiones antiguas). */
+  F.touch = function (state, key, actionId, now) {
+    now = now || Date.now();
+    state.stamps[key] = now;
+    if (!state.marks) state.marks = {};
+    var m = state.marks[key] || (state.marks[key] = {});
+    m[actionId] = now;
+  };
+
   F.isDone = function (state, actionId, key) {
     var day = state.days[key];
     return !!(day && day[actionId]);
@@ -16,12 +26,24 @@
    */
   F.setDone = function (state, actionId, key, done, minimal) {
     var day = state.days[key] || {};
+    var wasDone = !!day[actionId];
     if (done) day[actionId] = true; else delete day[actionId];
+    // Marcada con retraso (ver F.LATE_XP_DAYS): cuenta para la racha y el historial, sin XP.
+    if (!state.late) state.late = {};
+    var late = state.late[key] || {};
+    if (!done) delete late[actionId];
+    else if (!wasDone && F.daysBetween(key, F.todayKey()) > F.LATE_XP_DAYS) late[actionId] = true;
+    if (Object.keys(late).length) state.late[key] = late; else delete state.late[key];
     if (Object.keys(day).length) state.days[key] = day; else delete state.days[key];
     var mins = state.minimal[key] || {};
     if (done && minimal) mins[actionId] = true; else delete mins[actionId];
     if (Object.keys(mins).length) state.minimal[key] = mins; else delete state.minimal[key];
-    state.stamps[key] = Date.now();
+    F.touch(state, key, actionId);
+  };
+
+  /** ¿Se marcó ese día con más de F.LATE_XP_DAYS días de retraso? (no da XP). */
+  F.isLate = function (state, actionId, key) {
+    return F.isDone(state, actionId, key) && !!(state.late[key] && state.late[key][actionId]);
   };
 
   // ── Versión mínima ───────────────────────────────────────
@@ -224,12 +246,12 @@
     if (state.counts[today] && state.counts[today][actionId]) {
       delete state.counts[today][actionId];
       if (!Object.keys(state.counts[today]).length) delete state.counts[today];
-      state.stamps[today] = now;
+      F.touch(state, today, actionId, now);
     }
     if (state.minutes[today] && state.minutes[today][actionId]) {
       delete state.minutes[today][actionId];
       if (!Object.keys(state.minutes[today]).length) delete state.minutes[today];
-      state.stamps[today] = now;
+      F.touch(state, today, actionId, now);
     }
     state.goals[actionId] = { n: 1, at: now };
     if (F.miniOf(state, actionId)) state.minis[actionId] = { text: '', at: now }; // la versión mínima era del hábito anterior
@@ -255,7 +277,7 @@
     if (n) day[actionId] = n; else delete day[actionId];
     if (Object.keys(day).length) state.minutes[key] = day; else delete state.minutes[key];
     if (n && delta > 0 && !F.isDone(state, actionId, key)) F.setDone(state, actionId, key, true);
-    state.stamps[key] = Date.now();
+    F.touch(state, key, actionId);
     return n;
   };
 

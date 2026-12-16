@@ -15,6 +15,7 @@
  */
 (function (F) {
   F.MAX_BADGES = 3;
+  F.PHOTO_RE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+\/]+={0,2}$/;
   F.DEFAULT_MOTTO = 'Un paso más para estar mejor que ayer.';
 
   /**
@@ -164,7 +165,8 @@
     if (!Array.isArray(p.badges)) p.badges = [];
     if (!p.links || typeof p.links !== 'object' || Array.isArray(p.links)) p.links = {};
     F.normalizeStickers(p);
-    if (p.photo && !/^data:image\//.test(p.photo)) p.photo = '';
+    // Solo una imagen en base64 (lo que produce shrinkPhoto): nada que pueda romper el HTML.
+    if (p.photo && !F.PHOTO_RE.test(p.photo)) p.photo = '';
     s.profile = p;
     if (!s.purchases || typeof s.purchases !== 'object' || Array.isArray(s.purchases)) s.purchases = {};
   };

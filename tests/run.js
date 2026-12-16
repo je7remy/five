@@ -1,0 +1,191 @@
+/**
+ * Pruebas de la lógica de Constante, sin dependencias: `node tests/run.js`.
+ * Cargan los mismos archivos que el navegador (js/*.js) en un entorno mínimo.
+ */
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+
+const store = {};
+const ctx = {
+  console, Date, Math, JSON,
+  localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+  document: { createElement: () => ({}) }
+};
+ctx.window = ctx;
+vm.createContext(ctx);
+['definitions', 'dates', 'storage', 'record', 'streaks', 'levels', 'xp', 'shop', 'links', 'stickers', 'merge', 'backup']
+  .forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), ctx, { filename: f + '.js' }));
+const F = ctx.FIVE;
+
+let failed = 0, passed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ✓ ' + name); }
+  catch (e) { failed++; console.log('  ✗ ' + name + '\n      ' + e.message); }
+}
+function eq(a, b, msg) {
+  const x = JSON.stringify(a), y = JSON.stringify(b);
+  if (x !== y) throw new Error((msg || 'distinto') + ': ' + x + ' ≠ ' + y);
+}
+function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
+
+/** Reloj controlado para las marcas de tiempo. */
+let clock = 1e12;
+ctx.Date.now = () => clock;
+function at(t) { clock = t; }
+
+const today = F.todayKey();
+const ago = n => F.addDays(today, -n);
+const fresh = () => { const s = F.normalize(null); s.setup = 1; return s; };
+const copy = s => JSON.parse(JSON.stringify(s));
+
+console.log('Fusión entre dispositivos');
+
+test('acciones distintas el mismo día en dos dispositivos se conservan las dos', () => {
+  const base = fresh(), phone = copy(base), laptop = copy(base);
+  at(1000); F.setDone(phone, 'orar', today, true);
+  at(2000); F.setDone(laptop, 'agua', today, true);
+  eq(Object.keys(F.mergeStates(phone, laptop).days[today]).sort(), ['agua', 'orar']);
+  eq(Object.keys(F.mergeStates(laptop, phone).days[today]).sort(), ['agua', 'orar']);
+});
+
+test('desmarcar más tarde en otro dispositivo gana', () => {
+  const a = fresh(); at(1000); F.setDone(a, 'orar', today, true);
+  const b = copy(a); at(3000); F.setDone(b, 'orar', today, false);
+  ok(!F.isDone(F.mergeStates(a, b), 'orar', today));
+  ok(!F.isDone(F.mergeStates(b, a), 'orar', today));
+});
+
+test('copia de una versión antigua (sin marks) sigue la regla por día', () => {
+  const old = fresh(); delete old.marks; delete old.late;
+  old.days[ago(1)] = { orar: true }; old.stamps[ago(1)] = 5000;
+  const now = fresh(); at(4000); F.setDone(now, 'agua', ago(1), true);
+  const m = F.mergeStates(now, old);
+  ok(F.isDone(m, 'orar', ago(1)), 'orar de la copia antigua');
+  ok(!F.isDone(m, 'agua', ago(1)), 'la copia antigua es más reciente para ese día');
+});
+
+test('sin sellos se unen las marcas (como antes)', () => {
+  const a = fresh(), b = fresh();
+  a.days[ago(3)] = { orar: true }; b.days[ago(3)] = { agua: true };
+  eq(Object.keys(F.mergeStates(a, b).days[ago(3)]).sort(), ['agua', 'orar']);
+});
+
+test('los vasos de agua siguen a quien los cambió más tarde', () => {
+  const a = fresh(); at(1000); F.addCount(a, 'agua', today, 1);
+  const b = copy(a); at(2000); F.addCount(b, 'agua', today, 1); F.addCount(b, 'agua', today, 1);
+  at(2500); F.setDone(a, 'orar', today, true);
+  const m = F.mergeStates(a, b);
+  eq(F.countOf(m, 'agua', today), 3); ok(F.isDone(m, 'orar', today));
+});
+
+test('las compras se unen y no se duplican', () => {
+  const a = fresh(), b = fresh();
+  a.purchases['b-calma'] = 10; b.purchases['b-calma'] = 5; b.purchases['f-brote'] = 7;
+  eq(F.mergeStates(a, b).purchases, { 'b-calma': 5, 'f-brote': 7 });
+});
+
+test('fusionar es estable: fusionar el resultado otra vez no cambia nada', () => {
+  const a = fresh(), b = fresh();
+  at(1000); F.setDone(a, 'orar', today, true); F.setDone(a, 'ejercicio', ago(2), true, true);
+  at(2000); F.setDone(b, 'agua', today, true); F.addMinutes(b, 'quinta', today, 30);
+  const m = F.mergeStates(a, b);
+  eq(F.mergeStates(m, m).days, m.days); eq(F.mergeStates(m, b).days, m.days);
+});
+
+test('campos desconocidos de versiones futuras se conservan', () => {
+  const a = fresh(), b = fresh(); b.futuro = { x: 1 };
+  eq(F.mergeStates(a, b).futuro, { x: 1 });
+});
+
+console.log('Hitos y XP');
+
+test('21 días seguidos dan un hito', () => {
+  const s = fresh(); at(Date.UTC(2030, 0, 1));
+  for (let i = 20; i >= 0; i--) { s.days[ago(i)] = { orar: true }; }
+  eq(F.detectMilestones(s).length, 1);
+});
+
+test('desmarcar y volver a marcar no repite el hito', () => {
+  const s = fresh();
+  for (let i = 30; i >= 10; i--) s.days[ago(i)] = { orar: true };
+  F.detectMilestones(s);
+  for (let k = 0; k < 5; k++) {
+    delete s.days[ago(30 - k)].orar;
+    (s.days[ago(9 - k)] = s.days[ago(9 - k)] || {}).orar = true;
+    F.detectMilestones(s);
+  }
+  eq(s.milestones.length, 1);
+});
+
+test('una segunda racha real de 21 días tras un corte sí da otro hito', () => {
+  const s = fresh();
+  for (let i = 60; i >= 40; i--) s.days[ago(i)] = { orar: true };
+  for (let i = 20; i >= 0; i--) s.days[ago(i)] = { orar: true };
+  F.detectMilestones(s);
+  eq(s.milestones.length, 2);
+});
+
+test('los hitos ya guardados nunca se borran', () => {
+  const s = fresh();
+  s.milestones = [{ action: 'orar', date: ago(5), days: 21, name: 'x' }, { action: 'orar', date: ago(3), days: 21, name: 'x' }];
+  F.detectMilestones(s);
+  eq(s.milestones.length, 2);
+});
+
+test('XP: 10 por acción, 4 por lo mínimo, 25 por día completo', () => {
+  const s = fresh();
+  F.ACTIONS_DEF.forEach(d => F.setDone(s, d.id, today, true));
+  eq(F.computeXp(s), 75);
+  F.setDone(s, 'orar', today, true, true);
+  eq(F.computeXp(s), 44);
+});
+
+test('marcar con más de 2 días de retraso no da XP, pero cuenta para la racha', () => {
+  const s = fresh();
+  F.setDone(s, 'orar', ago(2), true);
+  eq(F.computeXp(s), 10);
+  F.setDone(s, 'orar', ago(3), true);
+  eq(F.computeXp(s), 10);
+  eq(F.streakFor(s, 'orar', ago(2)), 2);
+  F.setDone(s, 'orar', ago(3), false);
+  ok(!s.late[ago(3)], 'desmarcar borra la marca de retraso');
+});
+
+test('lo marcado antes de la regla (sin late) conserva su XP', () => {
+  const s = fresh(); delete s.late;
+  s.days[ago(100)] = { orar: true };
+  eq(F.computeXp(F.normalize(s)), 10);
+});
+
+test('sumar vasos a un día ya hecho no lo convierte en tardío', () => {
+  const s = fresh(); s.days[ago(10)] = { agua: true };
+  F.addCount(s, 'agua', ago(10), 1);
+  ok(!F.isLate(s, 'agua', ago(10)));
+});
+
+console.log('Tienda y perfil');
+
+test('el saldo nunca es negativo y la XP total no baja al comprar', () => {
+  const s = fresh(); s.xp = 120;
+  ok(F.buy(s, 'b-calma')); eq(F.balance(s), 20); eq(s.xp, 120);
+  ok(!F.buy(s, 'b-calma'), 'no se compra dos veces');
+  s.xp = 50; eq(F.balance(s), 0);
+});
+
+test('una foto que no es base64 limpio se descarta', () => {
+  const s = fresh();
+  s.profile.photo = 'data:image/png;base64,AAA" onerror="alert(1)';
+  F.normalizeProfile(s); eq(s.profile.photo, '');
+  s.profile.photo = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  F.normalizeProfile(s); eq(s.profile.photo, 'data:image/jpeg;base64,/9j/4AAQSkZJRg==');
+});
+
+test('importar un archivo exportado lo combina sin borrar', () => {
+  const a = fresh(); F.setDone(a, 'orar', ago(1), true);
+  const file = JSON.stringify({ formato: 'constante.datos', version: 1, datos: (() => { const b = fresh(); b.days[ago(50)] = { agua: true }; return b; })() });
+  const m = F.mergeStates(a, F.parseImport(file));
+  ok(F.isDone(m, 'orar', ago(1)) && F.isDone(m, 'agua', ago(50)));
+});
+
+console.log('\n' + passed + ' pruebas correctas' + (failed ? ', ' + failed + ' fallidas' : ''));
+process.exit(failed ? 1 : 0);
