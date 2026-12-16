@@ -5,7 +5,9 @@
  * localStorage y la app funciona sin conexión. Tras cada cambio se hace
  * "traer → fusionar → subir", de modo que varios dispositivos convergen.
  *
- * Acceso: código o enlace enviado al correo (sin contraseñas).
+ * Acceso: enlace enviado al correo o «Continuar con Google» (sin contraseñas).
+ * Supabase une las dos formas si el correo es el mismo (vinculación automática de
+ * identidades), así que entrar con Google con el mismo Gmail abre la misma cuenta.
  * La sesión se guarda en localStorage ('five.session').
  */
 (function (F) {
@@ -152,16 +154,55 @@
     }, function (err) { set('code', { error: err.message }); });
   };
 
-  /** Si se abrió el enlace del correo, los tokens llegan en el fragmento (#). */
-  function takeSessionFromUrl() {
-    if (!/access_token=/.test(location.hash)) return;
+  // ── Acceso con Google ─────────────────────────────────────
+  /** Proveedores activos en Supabase (se consulta al arrancar; el botón solo sale si Google está activo). */
+  cloud.providers = {};
+  function loadProviders() {
+    return request('/auth/v1/settings').then(function (st) {
+      var ext = (st && st.external) || {};
+      cloud.providers = { google: !!ext.google };
+      cloud.onChange();
+    }, function () {});
+  }
+
+  /** Dirección a la que se envía al usuario: Supabase lo pasa a Google y lo devuelve aquí con la sesión. */
+  cloud.googleUrl = function () {
+    var redirect = location.origin + location.pathname;
+    return base + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(redirect);
+  };
+  cloud.signInWithGoogle = function () {
+    set('busy');
+    location.assign(cloud.googleUrl());
+  };
+
+  function parseParams(str) {
     var p = {};
-    location.hash.slice(1).split('&').forEach(function (kv) {
+    (str || '').split('&').forEach(function (kv) {
+      if (!kv) return;
       var i = kv.indexOf('=');
-      p[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1));
+      if (i < 0) return;
+      try { p[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); } catch (_) {}
     });
-    if (p.access_token && p.refresh_token) writeSession(sessionFrom(p));
-    history.replaceState(null, '', location.pathname + location.search);
+    return p;
+  }
+
+  /**
+   * Al volver del enlace del correo o de Google, los tokens llegan en el fragmento (#).
+   * Si algo falló (p. ej. se canceló en Google), llega `error` en el fragmento o en la
+   * consulta (?): se devuelve un mensaje para mostrarlo.
+   */
+  function takeSessionFromUrl() {
+    var p = parseParams(location.hash.slice(1)), q = parseParams(location.search.slice(1));
+    var err = p.error || q.error, desc = (p.error_description || q.error_description || '').replace(/\+/g, ' ');
+    if (p.access_token && p.refresh_token) {
+      writeSession(sessionFrom(p));
+      history.replaceState(null, '', location.pathname + location.search);
+      return '';
+    }
+    if (!err) return '';
+    history.replaceState(null, '', location.pathname);
+    if (err === 'access_denied' && !/email/i.test(desc)) return 'Se canceló el acceso.';
+    return 'No se pudo entrar' + (desc ? ': ' + desc : '.');
   }
 
   cloud.logout = function () {
@@ -290,11 +331,12 @@
 
   cloud.start = function () {
     if (!cloud.enabled()) { set('off'); return; }
-    takeSessionFromUrl();
+    var urlError = takeSessionFromUrl();
+    loadProviders();
     window.addEventListener('online', function () { cloud.sync(); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) cloud.sync(); });
     var s = readSession();
-    if (!s) { set('out'); return; }
+    if (!s) { set('out', urlError ? { error: urlError } : null); return; }
     cloud.email = s.email || '';
     cloud.sync();
   };

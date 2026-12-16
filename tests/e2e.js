@@ -41,6 +41,7 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
     opts = opts || {};
     const ctx = await browser.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, reducedMotion: opts.reducedMotion || 'no-preference', serviceWorkers: opts.sw ? 'allow' : 'block' });
     await ctx.route(/supabase\.co/, r => r.abort());
+    if (opts.routes) await opts.routes(ctx); // las rutas añadidas después tienen prioridad
     const page = await ctx.newPage();
     page.errors = [];
     page.on('pageerror', e => page.errors.push(e.message));
@@ -187,6 +188,33 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
     await page.context().close();
   });
 
+  await test('Continuar con Google: botón visible si Supabase lo activa, va a Google y vuelve con el motivo si se cancela', async () => {
+    let authorize = '';
+    const page = await open({
+      state: seeded(3), reducedMotion: 'reduce',
+      routes: async ctx => {
+        await ctx.route(/supabase\.co\/auth\/v1\/settings/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"external":{"email":true,"google":true}}' }));
+        await ctx.route(/supabase\.co\/auth\/v1\/authorize/, r => {
+          authorize = r.request().url();
+          const back = decodeURIComponent(authorize.split('redirect_to=')[1]);
+          r.fulfill({ status: 302, headers: { Location: back + '#error=access_denied&error_code=403&error_description=The+user+denied' } });
+        });
+      }
+    });
+    await page.click('#cloudToggle');
+    await page.waitForSelector('.cl-google');
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/google-panel.png' });
+    await page.click('.cl-google');
+    await page.waitForSelector('.action');
+    await page.waitForTimeout(300);
+    ok(/provider=google/.test(authorize), 'no fue a Google: ' + authorize);
+    ok(!/#|error/.test(page.url()), 'la dirección no se limpió: ' + page.url());
+    await page.click('#cloudToggle');
+    ok(/Se canceló/.test(await page.locator('.cl-err').textContent()), 'sin motivo');
+    ok(!page.errors.length, page.errors.join(' | '));
+    await page.context().close();
+  });
+
   await test('sueño: anotar las horas, ver la valoración y el consejo con ejercicio', async () => {
     const page = await open({ state: seeded(3) });
     await page.click('#sleep [data-sleep="edit"]');
@@ -201,6 +229,14 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
     await page.click('#sleep [data-sleep="bed"]');
     ok(await page.isVisible('#sleep [data-sleep="wake"]'), 'tras «Me acuesto» aparece «Me levanto»');
     ok(!page.errors.length, page.errors.join(' | '));
+    await page.context().close();
+  });
+
+  await test('sin Google activo en Supabase no aparece el botón', async () => {
+    const page = await open({ state: seeded(3) });
+    await page.click('#cloudToggle');
+    await page.waitForSelector('#emailForm');
+    ok(await page.locator('.cl-google').count() === 0, 'apareció el botón');
     await page.context().close();
   });
 

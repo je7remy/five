@@ -96,6 +96,14 @@ button:focus-visible, .action:focus-visible { outline: 2px solid var(--muted); o
 }
 .cl-data { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cl-data .pill { padding: 0 10px; font-size: .78rem; }
+.cl-google {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+  background: #fff; color: #1f1f1f; border: 1px solid #dadce0; border-radius: 8px;
+  padding: 10px 12px; font-size: .84rem; font-weight: 600;
+}
+.cl-google:hover { background: #f6f7f8; }
+.cl-or { display: flex; align-items: center; gap: 10px; margin: 12px 0 8px; color: var(--muted2); font-family: var(--mono); font-size: .62rem; }
+.cl-or::before, .cl-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .cl-link { color: var(--muted); font-size: .72rem; margin-top: 6px; text-decoration: underline; }
 
 /* ── Calendario ─────────────────────────────── */
