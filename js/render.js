@@ -364,7 +364,7 @@
     var btn = $('remToggle'), panel = $('remPanel');
     if (!F.cloud.enabled() || !F.push.supported()) { btn.hidden = true; panel.hidden = true; return; }
     var st = F.push.status, n = 0;
-    for (var k in state.reminders.items) n += state.reminders.items[k].length;
+    for (var k in state.reminders.items) n += F.reminderTimes(state, k).length;
     btn.hidden = false;
     var on = st === 'on' && n;
     var need = n && st !== 'on' && st !== 'unsupported';

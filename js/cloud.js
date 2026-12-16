@@ -17,6 +17,7 @@
     status: 'off',      // off | out | code | busy | ok | error | offline
     email: '',
     lastSync: 0,
+    timeout: 20000,     // ms; una petición colgada no debe bloquear las sincronizaciones siguientes
     codeSent: false,
     error: '',
     onChange: function () {},
@@ -59,13 +60,17 @@
   }
 
   // ── Peticiones ────────────────────────────────────────────
+
   function request(path, opts, token) {
     opts = opts || {};
     var headers = { apikey: cfg.key, 'Content-Type': 'application/json' };
     if (token) headers.Authorization = 'Bearer ' + token;
     for (var h in opts.headers || {}) headers[h] = opts.headers[h];
-    return fetch(base + path, { method: opts.method || 'GET', headers: headers, body: opts.body })
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, cloud.timeout) : null;
+    return fetch(base + path, { method: opts.method || 'GET', headers: headers, body: opts.body, signal: ctrl ? ctrl.signal : undefined })
       .then(function (res) {
+        clearTimeout(timer);
         return res.text().then(function (text) {
           var data = null;
           try { data = text ? JSON.parse(text) : null; } catch (_) { data = text; }
@@ -75,6 +80,10 @@
           }
           return data;
         });
+      }, function (err) {
+        clearTimeout(timer);
+        if (err && err.name === 'AbortError') throw new Error('La nube no respondió a tiempo');
+        throw err;
       });
   }
 
@@ -84,10 +93,10 @@
    * la segunda podría cerrar la sesión.
    */
   var refreshing = null;
-  function validToken() {
+  function validToken(force) {
     var s = readSession();
     if (!s) return Promise.reject(new Error('Sin sesión'));
-    if (s.expires_at - Date.now() > 60000) return Promise.resolve(s);
+    if (!force && s.expires_at - Date.now() > 60000) return Promise.resolve(s);
     if (refreshing) return refreshing;
     refreshing = request('/auth/v1/token?grant_type=refresh_token', {
       method: 'POST', body: JSON.stringify({ refresh_token: s.refresh_token })
@@ -104,8 +113,21 @@
 
   /** Petición a la API con la sesión del usuario (para otros módulos, como los avisos). */
   cloud.api = function (path, opts) {
-    return validToken().then(function (s) { return request(path, opts, s.access_token).then(function (d) { return { data: d, session: s }; }); });
+    return withSession(function (s) { return request(path, opts, s.access_token).then(function (d) { return { data: d, session: s }; }); });
   };
+
+  /**
+   * Ejecuta `fn(sesión)`. Si el servidor rechaza el token (401: reloj del dispositivo desajustado
+   * o token revocado aunque aún no «caducara»), lo renueva una vez y repite.
+   */
+  function withSession(fn) {
+    return validToken().then(function (s) {
+      return fn(s).catch(function (err) {
+        if (!err || err.status !== 401) throw err;
+        return validToken(true).then(fn);
+      });
+    });
+  }
   cloud.userId = function () { var s = readSession(); return s ? s.user_id : null; };
   cloud.beforeLogout = function () { return Promise.resolve(); };
 
@@ -162,7 +184,8 @@
 
   /**
    * Lo que este dispositivo sabe de la copia en la nube ('five.cloudSeen'):
-   * { uid, at: updated_at de la última versión vista o subida, sum: huella de lo último subido }.
+   * { uid, at: updated_at de la última versión vista o subida, sum: huella de lo último subido,
+   *   n: días con sello (`stamps`) que tenía el estado entonces }.
    * Sirve para no descargar el historial entero en cada toque (la transferencia es el límite
    * que antes se alcanza en el plan gratis): primero se pregunta solo la fecha de la copia,
    * y el historial se descarga únicamente si otro dispositivo lo cambió.
@@ -177,6 +200,10 @@
   function writeSeen(m) {
     try { if (m) localStorage.setItem(SEEN_KEY, JSON.stringify(m)); else localStorage.removeItem(SEEN_KEY); } catch (_) {}
   }
+  /** Días con sello de un estado: nunca bajan (la fusión los une), salvo si los datos se reinician. */
+  function sizeOf(st) { return st && st.stamps ? Object.keys(st.stamps).length : 0; }
+  /** La app lo sustituye por el tamaño de su estado actual. */
+  cloud.localSize = function () { return Infinity; };
   function sameTime(a, b) { return !!a && !!b && Date.parse(a) === Date.parse(b); }
   /** Huella corta del estado, para saber si hay algo nuevo que subir. */
   function checksum(obj) {
@@ -200,7 +227,10 @@
     var path = '/rest/v1/five_state?user_id=eq.' + encodeURIComponent(s.user_id);
     return request(path + '&select=updated_at', {}, s.access_token).then(function (rows) {
       var head = rows && rows[0];
-      if (head && sameTime(head.updated_at, seen.at)) return { at: head.updated_at, remote: null };
+      // Saltarse la descarga solo es seguro si este dispositivo aún tiene todo lo que vio. Si sus datos
+      // se reiniciaron (p. ej. 'five.v1' ilegible) tiene menos días con sello: entonces se descarga
+      // siempre, para no subir un estado vacío encima de la nube.
+      if (head && sameTime(head.updated_at, seen.at) && cloud.localSize() >= (seen.n || 0)) return { at: head.updated_at, remote: null };
       if (!head) return { at: null, remote: null };
       return request(path + '&select=data,updated_at', {}, s.access_token).then(function (full) {
         var row = full && full[0];
@@ -208,8 +238,8 @@
       });
     }).then(function (r) {
       var merged = cloud.onRemote(r.remote); // la app fusiona y guarda; devuelve el estado final
-      var sum = checksum(merged);
-      if (r.at && sum === seen.sum) { seen.at = r.at; return seen; } // nada nuevo que subir
+      var sum = checksum(merged), n = sizeOf(merged);
+      if (r.at && sum === seen.sum) { seen.at = r.at; seen.n = n; return seen; } // nada nuevo que subir
       var now = new Date().toISOString();
       var body = JSON.stringify({ user_id: s.user_id, data: merged, updated_at: now });
       var up = r.at
@@ -223,7 +253,7 @@
             method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=representation' }, body: body
           }, s.access_token);
       return up.then(function (done) {
-        if (done && done.length) { seen.at = done[0].updated_at || now; seen.sum = sum; return seen; }
+        if (done && done.length) { seen.at = done[0].updated_at || now; seen.sum = sum; seen.n = n; return seen; }
         // Otro dispositivo subió entre medias: se vuelve a fusionar con su versión.
         if (attempt >= 3) throw new Error('La nube cambió varias veces seguidas; reintentando más tarde');
         return syncOnce(s, seen, attempt + 1);
@@ -236,7 +266,7 @@
     if (running) { again = true; return running; }
     if (!navigator.onLine) { set('offline'); return Promise.resolve(); }
     set('busy');
-    running = validToken().then(function (s) {
+    running = withSession(function (s) {
       cloud.email = s.email || cloud.email;
       return syncOnce(s, readSeen(s.user_id), 1).then(writeSeen);
     }).then(function () {

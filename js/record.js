@@ -88,7 +88,7 @@
   /** Veces al día que pide la acción (1 = un solo toque). */
   F.goalOf = function (state, actionId) {
     var g = state.goals[actionId];
-    if (g && g.n >= 1) return g.n;
+    if (g && typeof g.n === 'number' && g.n >= 1) return Math.min(F.MAX_GOAL, Math.round(g.n));
     var def = F.ACTIONS_DEF.filter(function (d) { return d.id === actionId; })[0];
     return (def && def.goal) || 1;
   };
@@ -132,7 +132,8 @@
 
   // ── Recordatorios ────────────────────────────────────────
   F.reminderTimes = function (state, actionId) {
-    return (state.reminders.items[actionId] || []).slice();
+    var t = state.reminders.items[actionId];
+    return Array.isArray(t) ? t.filter(function (x) { return typeof x === 'string'; }) : [];
   };
 
   /** Guarda las horas de aviso de una acción ('HH:MM', ordenadas, sin repetir, máx. 8). */
@@ -177,7 +178,7 @@
   };
 
   F.hasReminders = function (state) {
-    return Object.keys(state.reminders.items).some(function (id) { return state.reminders.items[id].length; });
+    return Object.keys(state.reminders.items).some(function (id) { return F.reminderTimes(state, id).length; });
   };
 
   F.countDone = function (state, key) {

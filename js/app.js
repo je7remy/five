@@ -816,6 +816,7 @@
   F.push.onChange = function () { if (ui.editing) rerenderEditing(); F.renderRem(state, ui); };
 
   /** Recibe la copia de la nube, la fusiona con la local y devuelve el resultado a subir. */
+  F.cloud.localSize = function () { return Object.keys(state.stamps).length; };
   F.cloud.onRemote = function (remote) {
     if (remote) {
       state = F.mergeStates(state, remote);
