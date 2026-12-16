@@ -778,6 +778,16 @@ body.setup-open { overflow: hidden; }
 .action.done .time-panel { border-top-color: rgba(11, 12, 16, .25); }
 .action.done .time-panel button { background: rgba(255, 255, 255, .2); border-color: rgba(11, 12, 16, .25); color: var(--ink); }
 
+/* ── Avisos (panel bajo la nube) ─────────────────────────── */
+.rem-btn::before { content: "◔"; font-size: .7rem; }
+.rem-panel .push-on { margin-top: 4px; --c: var(--text); }
+.rem-panel .cl-row { margin-top: 4px; }
+.rem-panel .cl-sub.ok { color: #58cf98; }
+.rm-list { list-style: none; display: grid; gap: 12px; }
+.rm-list li { display: grid; gap: 6px; padding-left: 10px; border-left: 2px solid var(--c); }
+.rm-name { font-size: .82rem; font-weight: 600; }
+.rem-panel .chip.add { color: var(--c); }
+
 @media (prefers-reduced-motion: reduce) { .aura i { animation: none !important; } .aura .s { display: none; } }
 .pv-aura { padding: 26px 0 30px; }
 

@@ -33,6 +33,7 @@
     F.renderCalendar(state, ui);
     F.renderXp(state, ui);
     F.renderCloud(ui);
+    F.renderRem(state, ui);
     F.renderMe(state);
     F.renderProfile(state, ui);
     F.renderSetup(state, ui);
@@ -386,16 +387,16 @@
   document.getElementById('xpToggle').addEventListener('click', function () {
     ui.xpOpen = !ui.xpOpen;
     ui.cloudOpen = false;
-    F.renderXp(state, ui);
-    F.renderCloud(ui);
+    ui.remOpen = false;
+    renderPanels();
   });
 
   // ── Nube ──────────────────────────────────────────────────
   document.getElementById('cloudToggle').addEventListener('click', function () {
     ui.cloudOpen = !ui.cloudOpen;
     ui.xpOpen = false;
-    F.renderXp(state, ui);
-    F.renderCloud(ui);
+    ui.remOpen = false;
+    renderPanels();
   });
 
   document.getElementById('cloudPanel').addEventListener('submit', function (e) {
@@ -412,6 +413,46 @@
     if (what === 'sync') F.cloud.sync();
     if (what === 'logout') F.cloud.logout();
     if (what === 'back') { F.cloud.codeSent = false; F.cloud.error = ''; F.cloud.status = 'out'; F.renderCloud(ui); }
+  });
+
+  // ── Avisos ────────────────────────────────────────────────
+  function renderPanels() { F.renderXp(state, ui); F.renderCloud(ui); F.renderRem(state, ui); }
+
+  document.getElementById('remToggle').addEventListener('click', function () {
+    ui.remOpen = !ui.remOpen;
+    ui.xpOpen = false;
+    ui.cloudOpen = false;
+    F.push.info = '';
+    renderPanels();
+  });
+
+  var remPanel = document.getElementById('remPanel');
+  remPanel.addEventListener('click', function (e) {
+    var del = e.target.closest('[data-deltime]');
+    if (del) {
+      var rid = del.getAttribute('data-rid');
+      if (F.setReminderTimes(state, rid, F.reminderTimes(state, rid).filter(function (t) { return t !== del.getAttribute('data-deltime'); }))) commit();
+      return F.renderRem(state, ui);
+    }
+    var b = e.target.closest('[data-rem]');
+    if (!b) return;
+    var what = b.getAttribute('data-rem');
+    F.push.info = '';
+    if (what === 'login') { ui.remOpen = false; ui.cloudOpen = true; renderPanels(); return; }
+    if (what === 'on') F.push.enable();
+    if (what === 'off') F.push.disable();
+    if (what === 'test') {
+      b.disabled = true;
+      b.textContent = 'Enviando…';
+      commit(); // que la nube tenga las horas al día
+      F.push.test().then(function (msg) { F.push.info = msg; F.renderRem(state, ui); });
+    }
+  });
+  remPanel.addEventListener('change', function (e) {
+    if (!e.target.matches('[data-addtime]') || !e.target.value) return;
+    var rid = e.target.getAttribute('data-rid');
+    if (F.setReminderTimes(state, rid, F.reminderTimes(state, rid).concat([e.target.value.slice(0, 5)]))) commit();
+    F.renderRem(state, ui);
   });
 
   // ── Perfil y tienda ───────────────────────────────────────
@@ -628,7 +669,7 @@
     if (loggedIn !== lastLoggedIn) { lastLoggedIn = loggedIn; F.push.refresh(); }
   };
   var lastLoggedIn = null;
-  F.push.onChange = function () { if (ui.editing) rerenderEditing(); };
+  F.push.onChange = function () { if (ui.editing) rerenderEditing(); F.renderRem(state, ui); };
 
   /** Recibe la copia de la nube, la fusiona con la local y devuelve el resultado a subir. */
   F.cloud.onRemote = function (remote) {

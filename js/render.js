@@ -328,6 +328,51 @@
     return m < 60 ? 'hace ' + m + ' min' : 'hace ' + Math.round(m / 60) + ' h';
   }
 
+  // ── Avisos: botón visible y panel con todas las horas ─────
+  F.renderRem = function (state, ui) {
+    var btn = $('remToggle'), panel = $('remPanel');
+    if (!F.cloud.enabled() || !F.push.supported()) { btn.hidden = true; panel.hidden = true; return; }
+    var st = F.push.status, n = 0;
+    for (var k in state.reminders.items) n += state.reminders.items[k].length;
+    btn.hidden = false;
+    var on = st === 'on' && n;
+    btn.className = 'cloud-btn rem-btn' + (on ? ' st-ok' : st === 'on' || n ? ' st-code' : '');
+    btn.textContent = on ? 'Avisos activos (' + n + ')'
+      : st === 'on' ? 'Avisos: elige las horas' : n ? 'Avisos sin activar aquí' : 'Activar avisos';
+    btn.setAttribute('aria-expanded', !!ui.remOpen);
+    panel.hidden = !ui.remOpen;
+    if (!ui.remOpen) return;
+
+    var head;
+    if (st === 'needs-login') head = '<p class="cl-txt">Para recibir avisos, primero entra en la copia en la nube.</p>' +
+      '<button class="push-on" data-rem="login">Entrar con mi correo</button>';
+    else if (st === 'denied') head = '<p class="cl-txt">Las notificaciones están bloqueadas para Constante.</p>' +
+      '<p class="cl-sub">Ajustes del teléfono → Apps → Constante (o Chrome) → Notificaciones → Permitir. Luego vuelve aquí.</p>';
+    else if (st === 'unsupported') head = '<p class="cl-txt">' + PUSH_TEXT.unsupported + '</p>';
+    else if (st === 'busy') head = '<p class="cl-txt">Activando…</p>';
+    else if (st === 'on') head = '<p class="cl-txt">Avisos activos en este dispositivo.</p>' +
+      '<p class="cl-sub">Llegan a la hora elegida (hasta 5 min después) solo si ese hábito aún no está hecho.</p>' +
+      '<div class="cl-row"><button data-rem="test">Enviarme un aviso de prueba</button>' +
+      '<button class="cl-link" data-rem="off">Desactivar en este dispositivo</button></div>';
+    else head = '<p class="cl-txt">Te avisamos a la hora que elijas si un hábito sigue sin hacer.</p>' +
+      '<button class="push-on" data-rem="on">Activar avisos en este dispositivo</button>';
+    if (F.push.error) head += '<p class="cl-err">' + esc(F.push.error) + '</p>';
+    if (F.push.info) head += '<p class="cl-sub ok">' + esc(F.push.info) + '</p>';
+
+    var rows = F.slotOrder(state).map(function (id) {
+      var a = F.getAction(state, id), name = F.nameOn(state, id, F.todayKey());
+      if (!name) return '';
+      var times = F.reminderTimes(state, id);
+      return '<li style="--c:' + a.color + ';--c-line:' + rgba(a.color, .38) + '"><span class="rm-name">' + esc(name) + '</span>' +
+        '<div class="chips">' + times.map(function (t) {
+          return '<span class="chip">' + t + '<button type="button" data-deltime="' + t + '" data-rid="' + id + '" aria-label="Quitar aviso de las ' + t + '">×</button></span>';
+        }).join('') +
+        (times.length < 8 ? '<label class="chip add">+ Hora<input type="time" data-addtime="1" data-rid="' + id + '" aria-label="Añadir hora de aviso para ' + esc(name) + '"></label>' : '') +
+        '</div></li>';
+    }).join('');
+    panel.innerHTML = head + '<p class="sec">Horas de aviso</p><ul class="rm-list">' + rows + '</ul>';
+  };
+
   F.renderCloud = function (ui) {
     var c = F.cloud, btn = $('cloudToggle'), panel = $('cloudPanel');
     if (!c.enabled()) { btn.hidden = true; panel.hidden = true; return; }

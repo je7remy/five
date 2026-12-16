@@ -102,10 +102,45 @@ function message(s: State, due: { id: string; day: string }[]) {
   return { title: 'Constante', body: 'Te quedan hoy: ' + due.map((d) => nameOf(s, d.id)).join(' · '), tag: 'constante-varias' };
 }
 
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS'
+};
+
+/** Aviso de prueba: lo pide la propia persona desde la app, con su sesión. Solo a sus dispositivos. */
+async function testPush(req: Request, cfg: { vapid: Vapid }) {
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const who = await fetch(URL_ + '/auth/v1/user', { headers: { apikey: SERVICE, Authorization: 'Bearer ' + token } });
+  if (!who.ok) return Response.json({ error: 'sesión no válida' }, { status: 401, headers: CORS });
+  const user = await who.json();
+  const subs: Row[] = await (await rest('push_subs?select=endpoint,user_id,p256dh,auth,tz,last_run&user_id=eq.' + user.id)).json();
+  let sent = 0;
+  const errors: string[] = [];
+  for (const sub of subs) {
+    try {
+      const status = await sendPush(sub, { title: 'Constante', body: 'Aviso de prueba: así te llegarán los recordatorios.', tag: 'constante-prueba' }, cfg.vapid);
+      if (status === 404 || status === 410) {
+        await rest('push_subs?endpoint=eq.' + encodeURIComponent(sub.endpoint), { method: 'DELETE' });
+        errors.push('suscripción caducada');
+      } else if (status < 300) sent++;
+      else errors.push('servicio push ' + status);
+    } catch (e) { errors.push(String(e)); }
+  }
+  console.log('test', subs.length, sent, errors.join('; '));
+  return Response.json({ subs: subs.length, sent, errors: errors.join('; ') }, { headers: CORS });
+}
+
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   const cfg = await getConfig();
   const given = req.headers.get('x-cron-secret') || '';
-  if (!cfg.cron || given !== cfg.cron) return new Response('no', { status: 401 });
+  if (!given) {
+    let body: { test?: boolean } = {};
+    try { body = await req.json(); } catch { /* sin cuerpo */ }
+    if (body.test) return testPush(req, cfg);
+  }
+  if (!cfg.cron || given !== cfg.cron) return new Response('no', { status: 401, headers: CORS });
 
   const now = Date.now();
   const subs: Row[] = await (await rest('push_subs?select=endpoint,user_id,p256dh,auth,tz,last_run')).json();

@@ -92,5 +92,18 @@
     }).then(function () { set('off'); }, function () { set('off'); });
   };
 
+  /** Pide al servidor un aviso de prueba a los dispositivos de esta cuenta. Devuelve un texto para mostrar. */
+  push.info = '';
+  push.test = function () {
+    return F.cloud.sync().then(function () {
+      return F.cloud.api('/functions/v1/recordatorios', { method: 'POST', body: JSON.stringify({ test: true }) });
+    }).then(function (r) {
+      var d = r.data || {};
+      if (!d.subs) return 'El servidor no encuentra este dispositivo. Desactiva y vuelve a activar los avisos.';
+      if (!d.sent) return 'El servidor no pudo entregar el aviso (' + (d.errors || 'sin detalle') + ').';
+      return 'Aviso enviado. Debería llegarte en unos segundos.';
+    }, function (err) { return 'No se pudo pedir la prueba: ' + (err && err.message || err); });
+  };
+
   F.cloud.beforeLogout = function () { return push.status === 'on' ? push.disable() : Promise.resolve(); };
 })(window.FIVE);
