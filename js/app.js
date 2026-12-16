@@ -172,11 +172,19 @@
       if (total > 1) msgs.push('Nueva racha · ya llevas ' + total + ' días en total');
     }
 
+    var recs = (F.lastRecords || []).filter(function (r) { return r.action === id && r.date === key; });
+    if (recs.length) {
+      var r = recs[recs.length - 1], rx = F.RECORD_XP[r.days];
+      F.burst(card, [color, '#fff1c1', '#ffffff'], 36);
+      F.buzz([20, 60, 20, 60, 60]);
+      msgs.push(name + ': ' + r.days + ' días seguidos. ' + (r.days === F.MASTERY_STAGES[0] ? 'Maestría conseguida' : 'Tu maestría evoluciona') +
+        (rx ? ' · +' + rx + ' XP' : ''));
+    }
     if (added.length) {
       F.burst(card, [color, '#ffffff'], 28);
       F.buzz([20, 60, 20, 60, 40]);
       msgs.push(name + ': ' + F.MARK_TEXT[F.MILESTONE_DAYS]);
-    } else if (F.isMark(streak) && streak !== F.MILESTONE_DAYS && !how.upgrading) {
+    } else if (F.isMark(streak) && streak !== F.MILESTONE_DAYS && !how.upgrading && !recs.length) {
       F.burst(card, [color], 14);
       msgs.push(name + ': ' + streak + ' días. ' + (F.MARK_TEXT[streak] || ''));
     }

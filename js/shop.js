@@ -147,6 +147,22 @@
     return best;
   };
 
+  /**
+   * Etapa de una maestría (1 a 4) según la racha más larga de su tipo: 66, 100, 200 o 365 días.
+   * Cuenta lo registrado para siempre (`records`) y la racha actual: nunca retrocede.
+   */
+  F.masteryStage = function (state, auraId, runs) {
+    var it = F.item(auraId), type = it && it.need && it.need.master;
+    if (!type) return 0;
+    var best = (runs || F.masteryRuns(state))[type] || 0;
+    (state.records || []).forEach(function (r) {
+      if (type === 'todos' || F.masteryType(r.name) === type) best = Math.max(best, r.days);
+    });
+    var stage = 0;
+    F.MASTERY_STAGES.forEach(function (d, i) { if (best >= d) stage = i + 1; });
+    return stage;
+  };
+
   F.item = function (id) {
     for (var i = 0; i < F.CATALOG.length; i++) if (F.CATALOG[i].id === id) return F.CATALOG[i];
     return null;

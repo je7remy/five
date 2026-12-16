@@ -29,6 +29,7 @@
     });
     state.milestones.forEach(function (m) { add(m.date, F.XP_PER_MILESTONE); });
     state.objectives.forEach(function (o) { add(o.to, F.XP_PER_OBJECTIVE); });
+    (state.records || []).forEach(function (r) { add(r.date, F.RECORD_XP[r.days] || 0); });
     return out;
   };
 
