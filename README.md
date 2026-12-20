@@ -161,23 +161,38 @@ consecuencia. Se miden solo con el historial (las marcas tardías no cuentan) y 
 
 ## Misiones dinámicas por hábito
 
-Debajo de las cinco tarjetas, «Misiones de hoy» propone **un pequeño reto por cada hábito activo**, en una
-lista compacta (toca una para ver el detalle; toca el título para plegar la sección, y se recuerda).
+Debajo de las cinco tarjetas, «Misiones de hoy» tiene dos grupos compactos (toca una para ver el detalle;
+toca el título para plegar la sección, y se recuerda):
 
-- **Categoría**: cada sugerencia tiene la suya (hidratación, ejercicio, lectura, meditación, espiritualidad,
-  caminata, estudio, escritura y reflexión, descanso, alimentación, movilidad, idiomas, productividad,
-  organización). Un hábito escrito a mano se clasifica por palabras clave o queda como «hábito general».
-  La categoría se guarda al empezar la actividad: renombrar no la cambia; «Cambiar por otro hábito» empieza otra.
-- **Etapas por hábito** (no por el nivel global): Inicio, Constancia (7 días y racha de 3), Superación (21 y
-  racha de 7) y Dominio (60 y racha de 21). Se ajustan en `F.MISSION_STAGES`.
-- **Retos medibles**: días en una semana, rachas, superar tu mejor racha, la meta de agua (como mucho una vez
-  más), noches anotadas en «Descanso» y, en hábitos de tiempo o lectura, **minutos o páginas anotados en la
-  tarjeta** (⏱ / 📖). Nada se supone: solo cuenta lo que anotas y lo marcado a tiempo.
-- **Estables**: la misión del día se genera con tu historial hasta ayer y no cambia al recargar ni entre
-  dispositivos. Cuando se cumple o caduca, al día siguiente llega otra; si una caducó, la siguiente es más suave.
-- **XP**: sencilla +10, intermedia +20, avanzada +30, excepcional +50 (`F.MISSION_XP`). Entra en `F.xpByDay`,
-  así que corregir un día mientras la misión sigue abierta la deshace y volver a marcar no la repite. Las
-  caducadas no restan nada.
+- **Para hoy** (punto hueco): hasta 2 misiones diarias repartidas entre tus hábitos, +10 o +20 XP.
+  Por ejemplo, 20 minutos de ejercicio, 10 páginas, anotar cómo dormiste o retomar un hábito tras un corte.
+- **Continuidad** (punto lleno y una marca por día): un desafío de 3 a 7 días por hábito, +20 a +50 XP.
+  Por ejemplo, días con tu meta de agua, una racha, una semana con un día más de lo habitual, tiempo
+  o páginas de la semana, acostarte a tu hora o superar tu mejor racha.
+
+Cómo se adapta:
+
+- **Categoría**: cada sugerencia tiene la suya y su biblioteca de misiones (hidratación, ejercicio, lectura,
+  meditación, espiritualidad, caminata, estudio, escritura, descanso, alimentación, movilidad, idiomas,
+  productividad, organización). Un hábito escrito a mano se clasifica por palabras clave o queda como «general».
+  Se guarda al empezar la actividad: renombrar no la cambia; «Cambiar por otro hábito» empieza otra.
+- **Etapas por hábito**: Inicio, Constancia (7 días y racha de 3), Superación (21 y 7) y Dominio (60 y 21).
+- **Tu ritmo**: mira tus últimos 7 y 30 días, tu sesión habitual y la mejor, tu racha y cómo te fue en tus
+  misiones. Si cumples casi todas, pide un poco más; si fallas, una más accesible (y tras un desafío
+  caducado hay un día de respiro con una diaria para retomar). Nunca pasa de un tope por categoría
+  (p. ej. 90 min de ejercicio, 45 de meditación) ni pide más agua que tu meta.
+- **Sin repetirse**: no encadena la misma misión, el mismo nombre ni el mismo tipo de objetivo.
+- **Sin cobrar dos veces**: la diaria de un hábito nunca pide lo mismo que su desafío en curso (si el
+  desafío cuenta días marcados, la diaria pide minutos, páginas o anotar la noche).
+- **Descanso de verdad**: «Dormir antes de las 23:00» se comprueba con la hora de «Me acuesto» del registro
+  de sueño, no con la marca del hábito; «Dormir 8 horas», con las horas dormidas.
+- **Estables**: se generan con tu historial hasta ayer; no cambian al recargar y salen iguales en tus dispositivos.
+- **XP** (`F.MISSION_XP`: 10 / 20 / 30 / 50) dentro de `F.xpByDay`: corregir un día con la misión abierta la
+  deshace y volver a marcar no la repite. Las caducadas no restan nada.
+
+Limitaciones de medición: no se registran palabras escritas ni la hora a la que haces cada hábito, así que
+escritura, espiritualidad, alimentación (con meta de 1) y los hábitos generales solo tienen desafíos de
+días y rachas, y sus diarias son «hoy» o «retomar» cuando no hay un desafío en curso que pida lo mismo.
 
 | Misiones de hoy |
 |---|

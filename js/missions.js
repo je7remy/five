@@ -1,9 +1,11 @@
 /**
- * missions.js — Misiones dinámicas: un pequeño reto por hábito, adaptado a su propio historial.
+ * missions.js — Misiones dinámicas: retos por hábito, adaptados a su propio historial.
  *
  * Reglas (todo determinista, sin red ni IA):
- * - Solo hay misiones para los hábitos con nombre (activos). Cada hábito tiene como mucho una
- *   misión pendiente; la siguiente llega al día siguiente de cumplir o de caducar la anterior.
+ * - Solo hay misiones para los hábitos con nombre (activos). Dos tipos: desafíos de continuidad
+ *   (3 a 7 días, uno en curso por hábito; el siguiente llega al día siguiente de cumplir o caducar)
+ *   y misiones diarias (hasta F.MISSION_DAILY_MAX al día, repartidas entre hábitos). Una diaria
+ *   nunca exige lo mismo que el desafío en curso de su hábito.
  * - La misión de un día se genera con el historial hasta AYER y una semilla (hueco + fecha + inicio
  *   del hábito): dos dispositivos con los mismos datos generan la misma, y recargar no la cambia.
  *   Una vez guardada, su objetivo nunca se recalcula.
@@ -18,7 +20,8 @@
  * - Cambiar un hábito por otro (F.replaceHabit) empieza otra época: sus misiones son nuevas y las
  *   pendientes del anterior se abandonan sin más.
  *
- * Datos: state.missions = { '<acción>@<fecha>[@<inicio>]': { t, e, to, w, q?, u?, b?, s, r, at, done?, ch? } }
+ * Datos: state.missions = { '<acción>@<fecha>[@<inicio>][#d]': { t, e, to, w, q?, u?, b?, j?, s, r, at, done?, ch? } }
+ *   '#d' al final = diaria · j ajuste aplicado (−1 más accesible, +1 un poco más)
  *   t plantilla · e inicio del hábito ('' = desde siempre) · to último día · w objetivo · q umbral diario
  *   u unidad · b referencia (tu mejor sesión o semana) · s etapa · r dificultad (1–4, ver F.MISSION_XP)
  *   at creada (ms) · done fecha en que se cumplió · ch cuándo cambió por última vez su estado (ms).
@@ -76,6 +79,30 @@
     return u;
   };
 
+  /** Primer nombre con texto de la actividad vigente (lo que la persona eligió al empezarla). */
+  function firstName(state, id, key) {
+    var n = epochNames(state, id, key).filter(function (x) { return (x.name || '').trim(); })[0];
+    return n ? n.name : '';
+  }
+
+  /**
+   * Descanso: lo que pide el propio hábito, leído del nombre con que empezó.
+   * «Dormir antes de las 23:00» → bed: 23:00 (en minutos; después de medianoche cuenta como más tarde).
+   * «Dormir 8 horas» → dur: 480. Sin hora ni duración: dur = F.SLEEP_GOOD (7 h) y sin hora.
+   */
+  F.sleepTargetOf = function (state, id, key) {
+    var name = firstName(state, id, key || F.todayKey()), out = { bed: null, dur: F.SLEEP_GOOD };
+    var b = /antes de (?:las |la )?(\d{1,2})(?:[:.h](\d{2}))?/i.exec(name);
+    if (b && +b[1] <= 24 && +(b[2] || 0) < 60) out.bed = bedMinutes((+b[1] % 24) * 60 + +(b[2] || 0));
+    var d = /(\d{1,2}(?:[.,]\d)?)\s*h(?:oras?)?\b/i.exec(name.replace(/antes de[^0-9]*\d{1,2}(?:[:.h]\d{2})?/i, ''));
+    if (d) { var h = parseFloat(d[1].replace(',', '.')); if (h >= 4 && h <= 12) out.dur = Math.round(h * 60); }
+    return out;
+  };
+  /** Minutos de una hora de acostarse en una escala que sigue después de medianoche (00:30 → 24:30). */
+  function bedMinutes(m) { return m < 12 * 60 ? m + 1440 : m; }
+  function hmMinutes(t) { return +t.slice(0, 2) * 60 + +t.slice(3, 5); }
+  function fmtBed(m) { m = m % 1440; var h = Math.floor(m / 60), r = m % 60; return (h < 10 ? '0' : '') + h + ':' + (r < 10 ? '0' : '') + r; }
+
   // ── Medidas sobre el historial real ──────────────────────
   function onTime(state, id, k) { return F.isDone(state, id, k) && !F.isLate(state, id, k); }
 
@@ -108,82 +135,128 @@
     /** Suma de la unidad en la ventana. */
     qsum: function (state, a, m) { var n = 0; eachDay(m.d, m.to, function (k) { n += amount(state, a, k, m.u); }); return n; },
     /** Mejor día (una sesión) de la ventana. */
-    qmax: function (state, a, m) { var n = 0; eachDay(m.d, m.to, function (k) { n = Math.max(n, amount(state, a, k, m.u)); }); return n; }
+    qmax: function (state, a, m) { var n = 0; eachDay(m.d, m.to, function (k) { n = Math.max(n, amount(state, a, k, m.u)); }); return n; },
+    /**
+     * Noches en que te acostaste a tu hora (`q`, en la escala de bedMinutes), según el registro de
+     * sueño, no según la marca del hábito. La noche que empieza el día k se guarda con la fecha en
+     * que te levantas (k + 1): la ventana cubre las noches que empiezan de `d` a `to − 1`.
+     */
+    bedBy: function (state, a, m) {
+      var n = 0;
+      eachDay(F.addDays(m.d, 1), m.to, function (k) { var x = F.sleepOf(state, k); if (x && bedMinutes(hmMinutes(x.bed)) <= m.q) n++; });
+      return n;
+    }
   };
 
-  // ── Plantillas ───────────────────────────────────────────
+  // ── Bibliotecas de misiones ──────────────────────────────
   function step(u) { return u === 'pag' ? 2 : 5; }
   function up(n, s) { return Math.ceil(n / s) * s; }
+  function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
   /** Racha: cuántos días hacen falta y ventana con un día de margen (la racha que perdona también vale). */
   function streakPlan(c, w) { var need = w - c.cur; return need >= 1 && need <= 7 ? { w: w, len: need + 1 } : null; }
+  /** Tope de una sesión en esa categoría (minutos o páginas). */
+  function cap(c) { return (F.CATEGORIES[c.cat] && F.CATEGORIES[c.cat].max) || (c.unit === 'pag' ? 100 : 120); }
+  /** Un poco más que `n`: un paso o un 10 %, lo que sea mayor, sin pasar del tope. */
+  function nudge(n, c) { var s = step(c.unit); return Math.min(cap(c), up(Math.max(n + s, n * 1.1), s)); }
 
   /**
-   * Cada plantilla: id estable (nunca se cambia ni se borra: las misiones guardadas lo nombran),
-   * etapas [desde, hasta], categorías (o todas), unidad necesaria, medida, dificultad y `plan(c)`,
-   * que devuelve { w, len, q?, b? } a partir del historial o null si no tiene sentido ahora.
-   * `once`: se ofrece solo hasta cumplirla una vez en ese hábito.
+   * Plantillas. Ids estables: nunca se cambian ni se borran (las misiones guardadas los nombran).
+   * - kind 'd' = diaria (un día, +10 o +20) · 'c' = desafío de continuidad (3 a 7 días, +20 a +50).
+   * - req: qué exige ('mark' marcar el hábito, 'amount' minutos o páginas, 'log' anotar la noche,
+   *   'bed' acostarte a tu hora, 'dur' dormir lo que pide). Una diaria nunca exige lo mismo que el
+   *   desafío de continuidad del mismo hábito: así un mismo toque no cobra dos recompensas.
+   * - kindOf: 'days', 'streak', 'amount', 'night'… para no repetir el mismo tipo de objetivo seguido.
+   * - cats / units: a qué categorías o unidades se ofrece (sin ellas: a todas).
+   * - retired: ya no se ofrece (se sigue midiendo y mostrando si había alguna guardada).
    */
   F.MISSION_TEMPLATES = [
-    // Inicio: crear regularidad.
-    { id: 'g-arranque', stages: [1, 1], measure: 'days', tier: 1, name: 'Primeros pasos',
-      plan: function () { return { w: 3, len: 4 }; } },
-    { id: 'g-dos', stages: [1, 1], measure: 'streak', tier: 1, name: 'Dos seguidos',
-      plan: function (c) { return c.cur < 2 ? streakPlan(c, 2) : null; } },
-    { id: 'g-tres', stages: [1, 2], measure: 'days', tier: 1, name: 'Tres de tres',
-      plan: function (c) { return c.goal > 1 || c.total >= 3 ? { w: 3, len: 3 } : null; } },
-    // Constancia: sostenerlo.
-    { id: 'g-cinco', stages: [2, 2], measure: 'days', tier: 2, name: 'flavor',
-      plan: function () { return { w: 5, len: 7 }; } },
-    { id: 'g-racha', stages: [2, 4], measure: 'streak', tier: 2, name: 'Racha de {w}',
+    // ── Desafíos de continuidad (para todos los hábitos) ──
+    { id: 'c-arranque', kind: 'c', req: 'mark', type: 'days', stages: [1, 1], measure: 'days', tier: 2,
+      plan: function (c) { return { w: c.adj > 0 ? 3 : 2, len: 3 }; } },
+    { id: 'c-tres-cinco', kind: 'c', req: 'mark', type: 'days', stages: [1, 2], measure: 'days', tier: 2,
+      plan: function (c) { return { w: c.adj < 0 ? 3 : 4, len: 5 }; } },
+    { id: 'c-racha', kind: 'c', req: 'mark', type: 'streak', stages: [1, 4], measure: 'streak', tier: 2,
       plan: function (c) {
-        var k = { 2: 3, 3: 5, 4: 7 }[c.stage];
-        var p = streakPlan(c, Math.max(c.cur + k, c.stage === 2 ? 5 : 0));
-        if (p && c.stage > 2) p.r = 3;
+        var need = clamp({ 1: 2, 2: 3, 3: 4, 4: 5 }[c.stage] + c.adj, 2, 6);
+        var p = streakPlan(c, c.cur + need);
+        if (p) p.r = need >= 5 ? 3 : 2;
         return p;
       } },
-    { id: 'g-frecuencia', stages: [2, 3], measure: 'days', tier: 2, name: 'Un día más',
-      plan: function (c) { return c.recent7 >= 3 && c.recent7 < 7 ? { w: c.recent7 + 1, len: 7, b: c.recent7 } : null; } },
-    // Superación: un poco más.
-    { id: 'g-seis', stages: [3, 3], measure: 'days', tier: 3, name: 'Seis de siete',
-      plan: function () { return { w: 6, len: 7 }; } },
-    { id: 'g-record', stages: [3, 4], measure: 'streak', tier: 4, name: 'Nuevo récord',
-      plan: function (c) { return c.best >= 7 ? streakPlan(c, c.best + 1) : null; } },
-    // Dominio.
-    { id: 'g-impecable', stages: [4, 4], measure: 'days', tier: 3, name: 'Semana impecable',
-      plan: function () { return { w: 7, len: 7 }; } },
-
-    // Con minutos o páginas anotados (nunca se suponen: solo cuenta lo que anotas).
-    { id: 'u-primera', stages: [1, 2], units: ['min', 'pag'], measure: 'qmax', tier: 1, once: true, name: 'Anota tu sesión',
-      plan: function (c) { return c.day30 ? null : { w: c.base, len: 3 }; } },
-    { id: 'u-sesion', stages: [2, 4], units: ['min', 'pag'], measure: 'qmax', tier: 2, name: 'Sesión más larga',
+    { id: 'c-semana', kind: 'c', req: 'mark', type: 'days', stages: [2, 4], measure: 'days', tier: 2,
+      plan: function (c) {
+        // Un día más de lo que sueles (últimos 30 días), entre 3 y 7: progresión gradual con techo.
+        var w = clamp(Math.round(c.freq30 * 7) + 1 + c.adj, 3, 7);
+        return { w: w, len: 7, b: Math.round(c.freq30 * 7), r: w >= 6 ? 3 : 2 };
+      } },
+    { id: 'c-record', kind: 'c', req: 'mark', type: 'record', stages: [3, 4], measure: 'streak', tier: 4,
+      plan: function (c) { return c.best >= 7 && c.adj >= 0 ? streakPlan(c, c.best + 1) : null; } },
+    // Con minutos o páginas (ejercicio, lectura, meditación, caminata, estudio, idiomas, movilidad, proyectos, orden).
+    { id: 'c-sesiones', kind: 'c', req: 'amount', type: 'sessions', units: ['min', 'pag'], stages: [1, 3], measure: 'qdays', tier: 2,
+      plan: function (c) {
+        if (!c.day30) return null; // primero se aprende a anotar con la diaria «Sesión de hoy»
+        var q = Math.min(cap(c), c.usual);
+        var w = clamp(c.sessions7 + 1 + c.adj, 2, 6);
+        return { w: w, len: 7, q: q, r: w >= 5 ? 3 : 2 };
+      } },
+    { id: 'c-tiempo', kind: 'c', req: 'amount', type: 'total', units: ['min', 'pag'], stages: [2, 4], measure: 'qsum', tier: 3,
       plan: function (c) {
         if (!c.day30) return null;
-        var s = step(c.unit), w = Math.min(up(c.day30 + s, s), Math.max(up(c.day30 * 1.25, s), c.day30 + s));
-        return { w: w, len: 3, b: c.day30, r: c.stage > 2 ? 3 : 2 };
+        var s = step(c.unit), wk = c.week || c.base * 3;
+        var w = Math.min(cap(c) * 5, up(wk * (1 + 0.1 * (1 + c.adj)), s));
+        return w > (c.week || 0) ? { w: w, len: 7, b: c.week || 0 } : null;
       } },
-    { id: 'u-semana', stages: [2, 3], units: ['min', 'pag'], measure: 'qsum', tier: 2, name: 'Tu semana',
+    { id: 'c-mejor', kind: 'c', req: 'amount', type: 'best', units: ['min', 'pag'], stages: [3, 4], measure: 'qmax', tier: 4,
       plan: function (c) {
-        var s = step(c.unit);
-        return { w: c.week ? up(Math.max(c.week * 1.1, c.week + s), s) : c.base * 3, len: 7, b: c.week || 0 };
+        if (!c.day30 || c.day30 >= cap(c) || c.adj < 0) return null;
+        return { w: nudge(c.day30, c), len: 5, b: c.day30 };
       } },
-    { id: 'u-record', stages: [4, 4], units: ['min', 'pag'], measure: 'qsum', tier: 4, name: 'Semana récord',
-      plan: function (c) { var s = step(c.unit); return c.bestWeek ? { w: up(c.bestWeek + s, s), len: 7, b: c.bestWeek } : null; } },
+    // Hidratación y otras metas de varias veces: cumplir la meta que eligió la persona, nunca más.
+    { id: 'c-meta', kind: 'c', req: 'mark', type: 'goal', units: ['veces'], stages: [1, 4], measure: 'days', tier: 2,
+      plan: function (c) { var len = c.stage === 1 ? 3 : c.stage === 2 ? 5 : 7; var w = clamp(len - (c.adj < 0 ? 1 : 0) - (c.stage === 1 ? 1 : 0), 2, 7); return { w: w, len: len, r: len === 7 ? 3 : 2 }; } },
+    // Descanso, con el registro «Me acuesto / Me levanto».
+    { id: 'c-acostarse', kind: 'c', req: 'bed', type: 'bed', units: ['noche'], stages: [1, 4], measure: 'bedBy', tier: 2, needsBed: true,
+      plan: function (c) {
+        var len = { 1: 3, 2: 5, 3: 7, 4: 7 }[c.stage], w = clamp(len - (c.stage < 4 ? 1 : 0) + Math.min(0, c.adj), 2, len);
+        return { w: w, len: len + 1, q: c.bed, r: len === 7 ? (w === 7 ? 4 : 3) : 2 };
+      } },
+    { id: 'c-noches', kind: 'c', req: 'log', type: 'night', units: ['noche'], stages: [1, 3], measure: 'qdays', tier: 2,
+      plan: function (c) { return { w: clamp({ 1: 3, 2: 4, 3: 5 }[c.stage] + c.adj, 2, 6), len: 7, q: 1 }; } },
+    { id: 'c-duermes', kind: 'c', req: 'dur', type: 'duration', units: ['noche'], stages: [2, 4], measure: 'qdays', tier: 3,
+      plan: function (c) { return { w: clamp((c.stage > 3 ? 5 : 4) + Math.min(0, c.adj), 3, 6), len: 7, q: c.dur }; } },
 
-    // Hidratación: respetar la meta elegida; como mucho, una vez más.
-    { id: 'h-meta', stages: [1, 1], units: ['veces'], measure: 'days', tier: 1, name: 'Meta de hoy',
+    // ── Misiones diarias ──
+    { id: 'd-hoy', kind: 'd', req: 'mark', type: 'today', stages: [1, 4], measure: 'days', tier: 1,
       plan: function () { return { w: 1, len: 1 }; } },
-    { id: 'h-extra', stages: [3, 4], units: ['veces'], measure: 'qdays', tier: 3, name: 'Una más',
+    { id: 'd-vuelta', kind: 'd', req: 'mark', type: 'comeback', stages: [1, 4], measure: 'days', tier: 1,
+      plan: function (c) { return c.total && !c.cur ? { w: 1, len: 1 } : null; } },
+    { id: 'd-sesion', kind: 'd', req: 'amount', type: 'session', units: ['min', 'pag'], stages: [1, 4], measure: 'qmax', tier: 1,
+      plan: function (c) { return { w: Math.min(cap(c), c.usual || c.base), len: 1, b: c.usual || 0 }; } },
+    { id: 'd-mas', kind: 'd', req: 'amount', type: 'more', units: ['min', 'pag'], stages: [2, 4], measure: 'qmax', tier: 2,
       plan: function (c) {
-        if (c.goal < 2 || c.goal + 1 > F.MAX_GOAL) return null;
-        var w = c.stage > 3 ? 3 : 2;
-        return { w: w, len: w + 1, q: c.goal + 1, b: c.goal };
+        if (!c.usual || c.usual >= cap(c) || c.adj < 0) return null;
+        return { w: nudge(c.usual, c), len: 1, b: c.usual };
       } },
+    { id: 'd-noche', kind: 'd', req: 'log', type: 'night', units: ['noche'], stages: [1, 4], measure: 'qdays', tier: 1,
+      plan: function () { return { w: 1, len: 1, q: 1 }; } },
 
-    // Descanso: con el registro «Me acuesto / Me levanto».
-    { id: 'n-registro', stages: [1, 4], units: ['noche'], measure: 'qdays', tier: 1, name: 'Registra tu descanso',
-      plan: function (c) { var w = { 1: 3, 2: 4, 3: 5, 4: 6 }[c.stage]; return { w: w, len: 7, q: 1, r: c.stage > 2 ? 2 : 1 }; } },
-    { id: 'n-completo', stages: [3, 4], units: ['noche'], measure: 'qdays', tier: 3, name: 'Noches completas',
-      plan: function (c) { return { w: c.stage > 3 ? 5 : 4, len: 7, q: F.SLEEP_GOOD }; } }
+    // ── Primera versión (retiradas: solo para medir y mostrar las que ya estaban guardadas) ──
+    { id: 'g-arranque', retired: true, measure: 'days', tier: 1, plan: function () { return null; } },
+    { id: 'g-dos', retired: true, measure: 'streak', tier: 1, plan: function () { return null; } },
+    { id: 'g-tres', retired: true, measure: 'days', tier: 1, plan: function () { return null; } },
+    { id: 'g-cinco', retired: true, measure: 'days', tier: 2, plan: function () { return null; } },
+    { id: 'g-racha', retired: true, measure: 'streak', tier: 2, plan: function () { return null; } },
+    { id: 'g-frecuencia', retired: true, measure: 'days', tier: 2, plan: function () { return null; } },
+    { id: 'g-seis', retired: true, measure: 'days', tier: 3, plan: function () { return null; } },
+    { id: 'g-record', retired: true, measure: 'streak', tier: 4, plan: function () { return null; } },
+    { id: 'g-impecable', retired: true, measure: 'days', tier: 3, plan: function () { return null; } },
+    { id: 'u-primera', retired: true, measure: 'qmax', tier: 1, plan: function () { return null; } },
+    { id: 'u-sesion', retired: true, measure: 'qmax', tier: 2, plan: function () { return null; } },
+    { id: 'u-semana', retired: true, measure: 'qsum', tier: 2, plan: function () { return null; } },
+    { id: 'u-record', retired: true, measure: 'qsum', tier: 4, plan: function () { return null; } },
+    { id: 'h-meta', retired: true, measure: 'days', tier: 1, plan: function () { return null; } },
+    { id: 'h-extra', retired: true, measure: 'qdays', tier: 3, plan: function () { return null; } }, // pedía un vaso más que la meta: ya no
+    { id: 'n-registro', retired: true, measure: 'qdays', tier: 1, plan: function () { return null; } },
+    { id: 'n-completo', retired: true, measure: 'qdays', tier: 3, plan: function () { return null; } }
   ];
 
   function tpl(id) { return F.MISSION_TEMPLATES.filter(function (t) { return t.id === id; })[0] || null; }
@@ -191,89 +264,187 @@
   F.missionXp = function (m) { return F.MISSION_XP[m.r] || 0; };
 
   // ── Identificadores ──────────────────────────────────────
-  F.missionId = function (a, d, e) { return a + '@' + d + (e ? '@' + e : ''); };
-  /** { a, d } a partir del id (el resto de datos va en el registro). */
-  function parts(id) { var p = id.split('@'); return { a: p[0], d: p[1] }; }
+  /**
+   * Continuidad: '<acción>@<fecha>[@<inicio>]' (como en la primera versión). Diaria: lo mismo + '#d'.
+   * Así un hábito puede tener el mismo día su desafío y su diaria sin chocar.
+   */
+  F.missionId = function (a, d, e, kind) { return a + '@' + d + (e ? '@' + e : '') + (kind === 'd' ? '#d' : ''); };
+  function parts(id) { var k = id.indexOf('#d') !== -1, p = id.replace('#d', '').split('@'); return { a: p[0], d: p[1], e: p[2] || '', k: k ? 'd' : '' }; }
+  F.missionParts = parts;
 
-  /** Misiones de un hábito (hueco + época), con a y d, ordenadas por fecha. */
+  /** Tipo de una misión: 'd' diaria o 'c' continuidad (las de la primera versión, por su duración). */
+  function kindOf(id, m) {
+    if (parts(id).k === 'd') return 'd';
+    var t = tpl(m.t);
+    if (t && t.kind) return t.kind;
+    return m.to === parts(id).d ? 'd' : 'c';
+  }
+
+  function full(id, m) {
+    var p = parts(id), o = { id: id, a: p.a, d: p.d };
+    for (var k in m) o[k] = m[k];
+    o.e = m.e || ''; o.k = kindOf(id, m);
+    return o;
+  }
+
+  /** Misiones de un hábito (hueco + época), con a, d y k, ordenadas por fecha. */
   function missionsOf(state, a, e) {
     var out = [];
     for (var id in state.missions) {
       var p = parts(id), m = state.missions[id];
       if (p.a === a && (m.e || '') === e) out.push(full(id, m));
     }
-    return out.sort(function (x, y) { return x.d < y.d ? -1 : x.d > y.d ? 1 : 0; });
+    return out.sort(function (x, y) { return x.d < y.d ? -1 : x.d > y.d ? 1 : x.k < y.k ? -1 : x.k > y.k ? 1 : 0; });
   }
-  function full(id, m) { var p = parts(id), o = { id: id, a: p.a, d: p.d }; for (var k in m) o[k] = m[k]; o.e = m.e || ''; return o; }
 
   // ── Historial del hábito antes de un día ─────────────────
-  /** Lo que se sabe del hábito hasta el día anterior a `d` (desde que empezó en su hueco). */
+  function median(list) { if (!list.length) return 0; var s = list.slice().sort(function (x, y) { return x - y; }); return s[Math.floor((s.length - 1) / 2)]; }
+
+  /**
+   * Lo que se sabe del hábito hasta el día anterior a `d` (desde que empezó en su hueco):
+   * días hechos, mejor racha y racha viva, frecuencia de 7 y 30 días, mediciones (sesión habitual
+   * y mejor, semana) y cómo le fue en sus misiones. De ahí salen la etapa y el ajuste `adj`
+   * (−1 más accesible, 0, +1 un poco más exigente).
+   */
   F.habitContext = function (state, a, d) {
     var e = F.epochOf(state, a, d), y = F.addDays(d, -1);
-    var total = 0, best = 0;
-    var end = F.eachRun(state, a, function (k, run) { if (k >= e) { total++; if (run > best) best = run; } }, y);
+    var total = 0, best = 0, first = null;
+    var end = F.eachRun(state, a, function (k, run) { if (k >= e) { total++; if (!first) first = k; if (run > best) best = run; } }, y);
     var cur = end.last && end.last >= e && F.linkStep(state, a, end.last, d, end.lastGrace) ? end.run : 0;
-    var unit = F.habitUnit(state, a, d), recent7 = 0, week = 0, day30 = 0, daily = [];
+    var unit = F.habitUnit(state, a, d), recent7 = 0, recent30 = 0, week = 0, day30 = 0, sessions7 = 0, daily = [], amounts = [];
     for (var i = 56; i >= 1; i--) {
       var k = F.addDays(d, -i), ok = k >= e;
-      if (i <= 7 && ok && onTime(state, a, k)) recent7++;
-      var v = ok && unit && unit !== 'veces' ? amount(state, a, k, unit) : 0;
+      var done = ok && onTime(state, a, k);
+      if (i <= 7 && done) recent7++;
+      if (i <= 30 && done) recent30++;
+      var v = ok && unit && unit !== 'veces' && unit !== 'noche' ? amount(state, a, k, unit) : 0;
       daily.push(v);
-      if (i <= 7) week += v;
-      if (i <= 30) day30 = Math.max(day30, v);
+      if (i <= 7) { week += v; if (v) sessions7++; }
+      if (i <= 30) { day30 = Math.max(day30, v); if (v) amounts.push(v); }
     }
     var bestWeek = 0;
     for (var j = 0; j + 7 <= daily.length; j++) {
-      var s = 0;
-      for (var x = j; x < j + 7; x++) s += daily[x];
-      bestWeek = Math.max(bestWeek, s);
+      var sum = 0;
+      for (var x = j; x < j + 7; x++) sum += daily[x];
+      bestWeek = Math.max(bestWeek, sum);
     }
+    // Frecuencia de 30 días sobre los días que lleva el hábito (un hábito de 10 días no se mide sobre 30).
+    var span = first ? Math.min(30, F.daysBetween(first < F.addDays(d, -30) ? F.addDays(d, -30) : first, d)) : 0;
+    var freq30 = span ? Math.min(1, recent30 / span) : 0;
     var cat = F.categoryOf(state, a, d), stage = 1;
     F.MISSION_STAGES.forEach(function (st) { if (total >= st.total && best >= st.best) stage = st.n; });
+    // Resultados de sus misiones anteriores (las resueltas: cumplidas o caducadas).
+    var prev = missionsOf(state, a, e).filter(function (m) { return m.d < d; });
+    var resolved = prev.filter(function (m) { return m.done || m.to < d; }).slice(-6);
+    var won = resolved.filter(function (m) { return m.done; }).length;
+    var lastC = prev.filter(function (m) { return m.k === 'c'; }).pop();
+    var failedC = !!(lastC && !lastC.done && lastC.to < d);
+    var rate = resolved.length ? won / resolved.length : 0;
+    var adj = 0;
+    if (resolved.length >= 3 && rate >= 0.8 && freq30 >= 0.6) adj = 1;
+    if ((resolved.length >= 2 && rate <= 0.4) || failedC) adj = -1;
+    var sl = unit === 'noche' ? F.sleepTargetOf(state, a, d) : null;
+    var meas = unit !== 'veces' && unit !== 'noche';
     return {
       e: e, cat: cat, unit: unit, goal: F.goalOf(state, a), total: total, best: best, cur: cur,
-      recent7: recent7, week: unit === 'noche' ? 0 : week, day30: unit === 'noche' ? 0 : day30, bestWeek: unit === 'noche' ? 0 : bestWeek,
-      base: F.CATEGORIES[cat].base || (unit === 'pag' ? 10 : 15), stage: stage, histStage: stage
+      recent7: recent7, freq30: freq30, week: meas ? week : 0, day30: meas ? day30 : 0, bestWeek: meas ? bestWeek : 0,
+      usual: meas ? median(amounts) : 0, sessions7: sessions7,
+      base: F.CATEGORIES[cat].base || (unit === 'pag' ? 10 : 15), stage: failedC ? Math.max(1, stage - 1) : stage, histStage: stage,
+      adj: adj, rate: rate, resolved: resolved.length, failed: failedC, lastC: lastC || null, prev: prev,
+      bed: sl ? sl.bed : null, dur: sl ? sl.dur : F.SLEEP_GOOD
     };
   };
 
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
 
+  /** Nombre que tendría la plantilla en este hábito (para no repetir nombres seguidos). */
+  function nameFor(t, c, m) { return F.missionName(t.id, c.cat, c.unit, m || {}); }
+
   /**
-   * Elige la misión del día para un hábito. Considera las anteriores: no repite las dos últimas
-   * plantillas si hay otras, no vuelve a ofrecer una «once» ya cumplida, y si la última caducó sin
-   * cumplirse baja una etapa (y deja de pedir anotar si era de minutos o páginas).
+   * Elige entre plantillas aplicables evitando repetir: misma plantilla, mismo nombre o mismo tipo
+   * de objetivo que la última de ese tipo de misión, y cualquiera de las tres últimas. Las propias de
+   * la categoría (con unidad) pesan el doble; si hay pocas, las genéricas sirven de alternativa.
    */
-  F.planMission = function (state, a, d) {
-    var c = F.habitContext(state, a, d), prev = missionsOf(state, a, c.e).filter(function (m) { return m.d < d; });
-    var last = prev[prev.length - 1], failed = last && !last.done && last.to < d;
-    if (failed) c.stage = Math.max(1, c.stage - 1);
-    var recent = prev.slice(-2).map(function (m) { return m.t; });
-    var doneOnce = {};
-    prev.forEach(function (m) { if (m.done) doneOnce[m.t] = true; });
-    var cands = [];
+  function choose(c, kind, list, seed) {
+    var mine = c.prev.filter(function (m) { return m.k === kind; }), last = mine[mine.length - 1];
+    var last3 = mine.slice(-3).map(function (m) { return m.t; });
+    var lastT = last && tpl(last.t), lastName = last ? F.missionName(last.t, c.cat, last.u || c.unit, last) : '';
+    var scored = list.map(function (x) {
+      var pen = 0;
+      if (last && x.t.id === last.t) pen += 4;
+      if (last3.indexOf(x.t.id) !== -1) pen += 1;
+      if (lastName && nameFor(x.t, c, x.p) === lastName) pen += 2;
+      if (lastT && lastT.type && lastT.type === x.t.type) pen += 2;
+      if (lastT && lastT.measure === x.t.measure) pen += 1;
+      return { x: x, pen: pen };
+    });
+    var min = Math.min.apply(null, scored.map(function (s) { return s.pen; }));
+    var pool = scored.filter(function (s) { return s.pen === min; }).map(function (s) { return s.x; });
+    var sum = pool.reduce(function (n, x) { return n + x.w; }, 0), r = hash(seed) % sum;
+    for (var i = 0; i < pool.length; i++) { r -= pool[i].w; if (r < 0) return pool[i]; }
+    return pool[0];
+  }
+
+  function candidates(c, kind, extra) {
+    var out = [];
     F.MISSION_TEMPLATES.forEach(function (t) {
+      if (t.retired || t.kind !== kind) return;
       if (c.stage < t.stages[0] || c.stage > t.stages[1]) return;
       if (t.units && t.units.indexOf(c.unit) === -1) return;
-      if (t.once && doneOnce[t.id]) return;
+      if (t.needsBed && c.bed === null) return;
+      if (extra && !extra(t)) return;
       var p = t.plan(c);
-      if (p) cands.push({ t: t, p: p, w: t.units ? 2 : 1 }); // las propias de su categoría, el doble de probables
+      if (p) out.push({ t: t, p: p, w: t.units ? 2 : 1 });
     });
-    var fresh = cands.filter(function (x) { return recent.indexOf(x.t.id) === -1; });
-    if (fresh.length) cands = fresh;
-    var lastTpl = failed && tpl(last.t);
-    if (lastTpl && lastTpl.units) {
-      var plain = cands.filter(function (x) { return !x.t.units; });
-      if (plain.length) cands = plain;
-    }
-    if (!cands.length) return null;
-    var sum = cands.reduce(function (n, x) { return n + x.w; }, 0), r = hash(a + '|' + d + '|' + c.e) % sum, pick = cands[0];
-    for (var i = 0; i < cands.length; i++) { r -= cands[i].w; if (r < 0) { pick = cands[i]; break; } }
+    return out;
+  }
+
+  function build(pick, c, d) {
     var m = { t: pick.t.id, e: c.e, to: F.addDays(d, pick.p.len - 1), w: pick.p.w, s: c.stage, r: pick.p.r || pick.t.tier, at: Date.now() };
     if (pick.p.q) m.q = pick.p.q;
     if (pick.t.units) m.u = c.unit;
     if (pick.p.b) m.b = pick.p.b;
+    if (c.adj) m.j = c.adj; // ajuste aplicado (para mostrar «más accesible» o «un poco más»)
     return m;
+  }
+
+  /**
+   * Desafío de continuidad del día para un hábito, o null. Un hábito que aún no se ha hecho nunca
+   * empieza con misiones diarias; tras un desafío caducado ayer hay un día de respiro (sin desafío),
+   * y el siguiente es más accesible.
+   */
+  F.planMission = function (state, a, d, c) {
+    c = c || F.habitContext(state, a, d);
+    if (!c.total) return null;
+    if (c.failed && c.lastC.to === F.addDays(d, -1)) return null;
+    var list = candidates(c, 'c');
+    if (!list.length) return null;
+    return build(choose(c, 'c', list, 'c|' + a + '|' + d + '|' + c.e), c, d);
+  };
+
+  /** Requisito del desafío de continuidad activo ese día (o ''), para que la diaria no pida lo mismo. */
+  function activeReq(state, a, e, d) {
+    var act = missionsOf(state, a, e).filter(function (m) { return m.k === 'c' && m.d <= d && m.to >= d && !m.done; }).pop();
+    var t = act && tpl(act.t);
+    if (!t) return act ? 'mark' : '';
+    return t.req || (t.measure === 'qdays' || t.measure === 'qsum' || t.measure === 'qmax' ? 'amount' : 'mark');
+  }
+
+  /**
+   * Misión diaria para un hábito, o null. Nunca exige lo mismo que su desafío de continuidad en
+   * curso (si el desafío cuenta días marcados, la diaria pide minutos, páginas o anotar la noche;
+   * si no hay nada distinto que pedir, ese hábito no tiene diaria hoy y la recibe otro).
+   */
+  F.planDaily = function (state, a, d, c) {
+    c = c || F.habitContext(state, a, d);
+    var busy = activeReq(state, a, c.e, d);
+    var list = candidates(c, 'd', function (t) { return t.req !== busy; });
+    // Volver después de un corte es lo más útil: si aplica, se prefiere.
+    var back = list.filter(function (x) { return x.t.id === 'd-vuelta'; });
+    if (back.length) list = back;
+    else list = list.filter(function (x) { return x.t.id !== 'd-hoy' || !list.some(function (y) { return y.t.req !== 'mark'; }); });
+    if (!list.length) return null;
+    return build(choose(c, 'd', list, 'd|' + a + '|' + d + '|' + c.e), c, d);
   };
 
   // ── Generación diaria ────────────────────────────────────
@@ -284,25 +455,50 @@
   };
 
   /**
-   * Asegura la misión de hoy de cada hábito activo (una nueva solo si no tiene ninguna pendiente
-   * ni recibió otra hoy). Olvida las caducadas sin cumplir de hace más de F.MISSION_KEEP_DAYS días
-   * (las cumplidas se guardan siempre: son su historial y su XP). Devuelve true si cambió algo.
+   * Asegura las misiones de hoy:
+   * 1. Un desafío de continuidad por hábito activo, si no tiene uno en curso ni recibió otro hoy.
+   * 2. Hasta F.MISSION_DAILY_MAX misiones diarias, una vez al día y para todos los hábitos a la vez
+   *    (repartidas por una semilla de la fecha; se evita repetir el hábito de ayer si hay otros).
+   * Olvida las caducadas sin cumplir de hace más de F.MISSION_KEEP_DAYS días (las cumplidas se
+   * guardan siempre: son su historial y su XP). Devuelve true si cambió algo.
    */
   F.MISSION_KEEP_DAYS = 30;
   F.ensureMissions = function (state) {
     var today = F.todayKey(), changed = false;
     if (F.needsSetup && F.needsSetup(state)) return false; // aún no ha elegido sus hábitos
-    F.activeHabits(state, today).forEach(function (a) {
-      var e = F.epochOf(state, a, today), list = missionsOf(state, a, e);
+    var habits = F.activeHabits(state, today), ctx = {};
+    habits.forEach(function (a) {
+      var e = F.epochOf(state, a, today), list = missionsOf(state, a, e).filter(function (m) { return m.k === 'c'; });
       var busy = list.some(function (m) { return m.d === today || (!m.done && m.d <= today && m.to >= today); });
       if (busy) return;
-      var m = F.planMission(state, a, today);
-      if (m) { state.missions[F.missionId(a, today, e)] = m; changed = true; }
+      var c = ctx[a] = F.habitContext(state, a, today);
+      var m = F.planMission(state, a, today, c), id = F.missionId(a, today, e);
+      if (m && !state.missions[id]) { state.missions[id] = m; changed = true; } // nunca pisa una guardada (p. ej. de la primera versión)
     });
-    var old = F.addDays(today, -F.MISSION_KEEP_DAYS);
+    var hasDaily = false, yesterday = {};
     for (var id in state.missions) {
-      var m = state.missions[id];
-      if (!m.done && m.to < old) { delete state.missions[id]; changed = true; }
+      var p = parts(id), k = kindOf(id, state.missions[id]);
+      if (k !== 'd') continue;
+      if (p.d === today) hasDaily = true;
+      if (p.d === F.addDays(today, -1)) yesterday[p.a] = true;
+    }
+    if (!hasDaily && habits.length) {
+      var order = habits.slice().sort(function (x, y) {
+        var dx = (yesterday[x] ? 1 : 0) - (yesterday[y] ? 1 : 0);
+        return dx || hash(today + '|' + x) - hash(today + '|' + y);
+      });
+      var n = 0;
+      order.forEach(function (a) {
+        if (n >= F.MISSION_DAILY_MAX) return;
+        var c = ctx[a] || F.habitContext(state, a, today);
+        var m = F.planDaily(state, a, today, c);
+        if (m) { state.missions[F.missionId(a, today, c.e, 'd')] = m; n++; changed = true; }
+      });
+    }
+    var old = F.addDays(today, -F.MISSION_KEEP_DAYS);
+    for (var mid in state.missions) {
+      var x = state.missions[mid];
+      if (!x.done && x.to < old) { delete state.missions[mid]; changed = true; }
     }
     return changed;
   };
@@ -314,10 +510,7 @@
     return { have: have, want: m.w, pct: Math.min(100, m.w ? have / m.w * 100 : 0) };
   };
 
-  /**
-   * Estado: 'pendiente', 'cumplida', 'caducada' o 'abandonada' (el hábito se cambió por otro).
-   * `today` opcional.
-   */
+  /** Estado: 'pendiente', 'cumplida', 'caducada' o 'abandonada' (el hábito se cambió por otro). */
   F.missionStatus = function (state, id, today) {
     var m = full(id, state.missions[id]);
     today = today || F.todayKey();
@@ -329,18 +522,21 @@
   /**
    * Recalcula las misiones con la ventana abierta: se cumplen al llegar al objetivo y, si una
    * corrección las deja por debajo, dejan de estarlo (su XP también). Las de ventana cerrada, las
-   * abandonadas y las que ya tienen una misión posterior del mismo hábito no se tocan.
+   * abandonadas y las que ya tienen una posterior del mismo hábito y tipo no se tocan.
    * Devuelve las recién cumplidas (para celebrarlas).
    */
   F.checkMissions = function (state) {
     var today = F.todayKey(), now = Date.now(), fresh = [];
     var latest = {};
-    for (var id in state.missions) { var p = parts(id), k = p.a + '|' + (state.missions[id].e || ''); if (!latest[k] || p.d > latest[k]) latest[k] = p.d; }
+    for (var id in state.missions) {
+      var p = parts(id), key = p.a + '|' + (state.missions[id].e || '') + '|' + kindOf(id, state.missions[id]);
+      if (!latest[key] || p.d > latest[key]) latest[key] = p.d;
+    }
     Object.keys(state.missions).sort().forEach(function (id) {
       var m = state.missions[id], p = parts(id);
       if (!tpl(m.t) || m.to < today || p.d > today) return;
       if (F.epochOf(state, p.a, today) !== (m.e || '')) return;
-      if (latest[p.a + '|' + (m.e || '')] > p.d) return;
+      if (latest[p.a + '|' + (m.e || '') + '|' + kindOf(id, m)] > p.d) return;
       var have = F.missionProgress(state, id).have;
       if (have >= m.w && !m.done) { m.done = today; m.ch = now; fresh.push(id); }
       else if (have < m.w && m.done) { delete m.done; m.ch = now; }
@@ -348,11 +544,14 @@
     return fresh;
   };
 
-  /** Totales: misiones cumplidas y XP ganada con ellas. */
+  /** Totales: misiones cumplidas y XP ganada con ellas (y por tipo). */
   F.missionTotals = function (state) {
-    var n = 0, xp = 0;
-    for (var id in state.missions) if (state.missions[id].done) { n++; xp += F.missionXp(state.missions[id]); }
-    return { done: n, xp: xp };
+    var out = { done: 0, xp: 0, daily: 0, streaks: 0 };
+    for (var id in state.missions) if (state.missions[id].done) {
+      out.done++; out.xp += F.missionXp(state.missions[id]);
+      if (kindOf(id, state.missions[id]) === 'd') out.daily++; else out.streaks++;
+    }
+    return out;
   };
 
   // ── Fusión entre dispositivos ────────────────────────────
@@ -360,6 +559,8 @@
    * Una misión con el mismo id en las dos copias: se conserva la creada primero (su objetivo
    * original) y, para saber si está cumplida, manda el cambio de estado más reciente (`ch`),
    * siempre que sea de esa misma misión. Lo demás se une. Nunca hay dos misiones iguales ni XP repetida.
+   * Si dos dispositivos sin conexión generaron cada uno las diarias del mismo día para hábitos
+   * distintos, se quedan solo las del dispositivo que las creó primero (el tope diario se respeta).
    */
   F.mergeMissions = function (a, b) {
     var out = {};
@@ -381,10 +582,54 @@
         out[id] = res;
       }
     });
+    // Tope de diarias por día: si sobran, se quedan las creadas antes (las cumplidas nunca se quitan).
+    var byDay = {};
+    for (var id2 in out) { var p = parts(id2); if (p.k === 'd') (byDay[p.d] = byDay[p.d] || []).push(id2); }
+    for (var day in byDay) {
+      var ids = byDay[day].sort(function (x, y) { return (out[x].at || 0) - (out[y].at || 0) || (x < y ? -1 : 1); });
+      var keep = ids.filter(function (i) { return out[i].done; }).length;
+      ids.forEach(function (i) {
+        if (out[i].done) return;
+        if (keep < F.MISSION_DAILY_MAX) keep++; else delete out[i];
+      });
+    }
     return out;
   };
 
-  // ── Vista ────────────────────────────────────────────────
+  // ── Textos (biblioteca de nombres por categoría) ─────────
+  /** Nombres propios de cada categoría para las plantillas que lo merecen. */
+  var NAMES = {
+    'd-hoy': { hidratacion: 'Meta de agua de hoy', ejercicio: 'Sesión de hoy', lectura: 'Lectura de hoy', meditacion: 'Pausa de hoy',
+      espiritualidad: 'Momento de hoy', caminata: 'Paseo de hoy', estudio: 'Estudio de hoy', escritura: 'Página de hoy',
+      descanso: 'Descanso de hoy', alimentacion: 'Hoy, bien', movilidad: 'Estirar hoy', idiomas: 'Práctica de hoy',
+      productividad: 'Avance de hoy', organizacion: 'Orden de hoy', general: 'Hoy cuenta' },
+    'c-sesiones': { ejercicio: 'Varias sesiones', lectura: 'Lecturas de la semana', meditacion: 'Sesiones de calma', caminata: 'Salidas de la semana',
+      estudio: 'Sesiones de estudio', idiomas: 'Práctica constante', movilidad: 'Estiramientos de la semana', productividad: 'Bloques de trabajo',
+      organizacion: 'Orden constante', general: 'Varias sesiones' },
+    'c-meta': { hidratacion: 'Días hidratado', alimentacion: 'Días con tu meta', general: 'Días con tu meta' }
+  };
+  var BASE = {
+    'c-arranque': 'Primeros días', 'c-tres-cinco': 'Cogiendo ritmo', 'c-racha': 'Racha de {w}', 'c-semana': 'flavor',
+    'c-record': 'Nuevo récord', 'c-sesiones': 'Varias sesiones', 'c-tiempo': '{total} de la semana', 'c-mejor': '{best}',
+    'c-meta': 'Días con tu meta', 'c-acostarse': 'A tu hora', 'c-noches': 'Registra tu descanso', 'c-duermes': 'Noches completas',
+    'd-hoy': 'Hoy cuenta', 'd-vuelta': 'Vuelve hoy', 'd-sesion': '{session} de hoy', 'd-mas': 'Un poco más', 'd-noche': 'Anota tu noche',
+    'g-arranque': 'Primeros pasos', 'g-dos': 'Dos seguidos', 'g-tres': 'Tres de tres', 'g-cinco': 'flavor', 'g-racha': 'Racha de {w}',
+    'g-frecuencia': 'Un día más', 'g-seis': 'Seis de siete', 'g-record': 'Nuevo récord', 'g-impecable': 'Semana impecable',
+    'u-primera': 'Anota tu sesión', 'u-sesion': 'Sesión más larga', 'u-semana': 'Tu semana', 'u-record': 'Semana récord',
+    'h-meta': 'Meta de hoy', 'h-extra': 'Una más', 'n-registro': 'Registra tu descanso', 'n-completo': 'Noches completas'
+  };
+
+  /** Nombre visible de una plantilla en una categoría. */
+  F.missionName = function (tid, cat, unit, m) {
+    var n = (NAMES[tid] && (NAMES[tid][cat] || NAMES[tid].general)) || BASE[tid] || 'Misión';
+    var c = F.CATEGORIES[cat] || F.CATEGORIES.general;
+    if (n === 'flavor') n = c.flavor;
+    return n.replace('{w}', m && m.w || '')
+      .replace('{total}', unit === 'pag' ? 'Páginas' : 'Tiempo')
+      .replace('{best}', unit === 'pag' ? 'Mejor lectura' : 'Mejor sesión')
+      .replace('{session}', unit === 'pag' ? 'Lectura' : 'Sesión');
+  };
+
   function esc(t) {
     return String(t).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -398,32 +643,46 @@
   }
   function days(n) { return n + (n === 1 ? ' día' : ' días'); }
 
-  /** Nombre y descripción de una misión para mostrarla. */
+  /** Nombre, descripción y hábito de una misión para mostrarla. */
   F.missionText = function (state, id) {
-    var m = full(id, state.missions[id]), t = tpl(m.t) || { name: 'Misión' };
+    var m = full(id, state.missions[id]);
     var h = F.nameOn(state, m.a, m.d) || 'tu hábito', q = '«' + h + '»';
-    var len = F.daysBetween(m.d, m.to) + 1, cat = F.CATEGORIES[F.categoryOf(state, m.a, m.d)] || F.CATEGORIES.general;
-    var name = t.name === 'flavor' ? cat.flavor : t.name.replace('{w}', m.w);
+    var len = F.daysBetween(m.d, m.to) + 1, cat = F.categoryOf(state, m.a, m.d), unit = m.u || F.habitUnit(state, m.a, m.d);
+    var name = F.missionName(m.t, cat, unit, m), goal = F.goalOf(state, m.a);
     var text = {
-      'g-arranque': 'Haz ' + q + ' ' + m.w + ' de ' + len + ' días.',
-      'g-dos': 'Llega a 2 días seguidos con ' + q + '.',
-      'g-tres': 'Haz ' + q + ' los ' + len + ' días seguidos.',
-      'g-cinco': 'Haz ' + q + ' ' + m.w + ' de ' + len + ' días.',
-      'g-racha': 'Llega a ' + m.w + ' días seguidos con ' + q + '.',
-      'g-frecuencia': 'Los últimos 7 días lo hiciste ' + days(m.b || m.w - 1) + '. Ahora, ' + m.w + ' de ' + len + '.',
-      'g-seis': 'Haz ' + q + ' ' + m.w + ' de ' + len + ' días.',
-      'g-record': 'Supera tu mejor racha (' + days(m.w - 1) + '): llega a ' + m.w + ' seguidos.',
-      'g-impecable': 'Haz ' + q + ' los ' + len + ' días.',
-      'u-primera': 'Anota ' + fmt(m.w, m.u) + ' o más en un día. Se anota en la tarjeta (' + (m.u === 'pag' ? '📖' : '⏱') + ').',
-      'u-sesion': 'Un día con ' + fmt(m.w, m.u) + ' o más' + (m.b ? ' (tu mejor reciente: ' + fmt(m.b, m.u) + ')' : '') + '.',
-      'u-semana': 'Suma ' + fmt(m.w, m.u) + ' en ' + len + ' días' + (m.b ? ' (la semana pasada: ' + fmt(m.b, m.u) + ')' : '') + '.',
-      'u-record': 'Supera tu mejor semana (' + fmt(m.b || 0, m.u) + '): ' + fmt(m.w, m.u) + ' en ' + len + ' días.',
-      'h-meta': 'Completa tu meta de hoy en ' + q + '.',
-      'h-extra': 'Llega a ' + m.q + ' en ' + q + ' ' + m.w + ' de ' + len + ' días (tu meta es ' + (m.b || m.q - 1) + ').',
-      'n-registro': 'Anota «Me acuesto» y «Me levanto» ' + m.w + ' de ' + len + ' noches.',
-      'n-completo': 'Duerme 7 h o más ' + m.w + ' de ' + len + ' noches (según tu registro).'
+      'c-arranque': 'Haz ' + q + ' ' + m.w + ' de estos ' + len + ' días.',
+      'c-tres-cinco': 'Haz ' + q + ' ' + m.w + ' de estos ' + len + ' días.',
+      'c-racha': 'Llega a ' + m.w + ' días seguidos con ' + q + '.',
+      'c-semana': m.b >= m.w ? 'Mantén tu ritmo: ' + q + ' ' + m.w + ' de ' + len + ' días.'
+        : 'Haz ' + q + ' ' + m.w + ' de ' + len + ' días' + (m.b ? ' (sueles hacerlo ' + days(m.b) + ' por semana)' : '') + '.',
+      'c-record': 'Supera tu mejor racha (' + days(m.w - 1) + '): llega a ' + m.w + ' seguidos.',
+      'c-sesiones': m.w + ' días con al menos ' + fmt(m.q, unit) + ' en ' + len + ' días.',
+      'c-tiempo': 'Suma ' + fmt(m.w, unit) + ' en ' + len + ' días' + (m.b ? ' (los últimos 7: ' + fmt(m.b, unit) + ')' : '') + '.',
+      'c-mejor': 'Un día con ' + fmt(m.w, unit) + ' (tu mejor reciente: ' + fmt(m.b || 0, unit) + ').',
+      'c-meta': 'Llega a tu meta (' + goal + ') ' + m.w + ' de estos ' + len + ' días.',
+      'c-acostarse': 'Acuéstate antes de las ' + fmtBed(m.q || 0) + ' ' + m.w + ' de ' + (len - 1) + ' noches. Cuenta la hora de «Me acuesto» (o la que anotes), no la marca del hábito.',
+      'c-noches': 'Anota «Me acuesto» y «Me levanto» ' + m.w + ' de ' + len + ' noches.',
+      'c-duermes': 'Duerme ' + F.formatMinutes(m.q || F.SLEEP_GOOD) + ' o más ' + m.w + ' de ' + len + ' noches (según tu registro).',
+      'd-hoy': cat === 'hidratacion' || goal > 1 ? 'Llega hoy a tu meta en ' + q + ' (' + goal + ').' : 'Haz ' + q + ' hoy.',
+      'd-vuelta': 'Retoma ' + q + ' hoy: un día basta para empezar otra racha.',
+      'd-sesion': unit === 'pag' ? 'Lee ' + fmt(m.w, unit) + ' hoy y anótalas en la tarjeta de ' + q + ' (📖).'
+        : 'Dedica ' + fmt(m.w, unit) + ' hoy a ' + q + ' y anótalo en su tarjeta (⏱).',
+      'd-mas': 'Hoy, ' + fmt(m.w, unit) + ' en ' + q + ' (lo habitual: ' + fmt(m.b || 0, unit) + ').',
+      'd-noche': 'Anota cómo dormiste anoche (arriba, en «Descanso»).',
+      // Primera versión
+      'g-arranque': 'Haz ' + q + ' ' + m.w + ' de ' + len + ' días.', 'g-dos': 'Llega a 2 días seguidos con ' + q + '.',
+      'g-tres': 'Haz ' + q + ' los ' + len + ' días seguidos.', 'g-cinco': 'Haz ' + q + ' ' + m.w + ' de ' + len + ' días.',
+      'g-racha': 'Llega a ' + m.w + ' días seguidos con ' + q + '.', 'g-frecuencia': 'Haz ' + q + ' ' + m.w + ' de ' + len + ' días.',
+      'g-seis': 'Haz ' + q + ' ' + m.w + ' de ' + len + ' días.', 'g-record': 'Llega a ' + m.w + ' días seguidos.',
+      'g-impecable': 'Haz ' + q + ' los ' + len + ' días.', 'u-primera': 'Anota ' + fmt(m.w, m.u) + ' o más en un día.',
+      'u-sesion': 'Un día con ' + fmt(m.w, m.u) + ' o más.', 'u-semana': 'Suma ' + fmt(m.w, m.u) + ' en ' + len + ' días.',
+      'u-record': 'Suma ' + fmt(m.w, m.u) + ' en ' + len + ' días.', 'h-meta': 'Completa tu meta de hoy en ' + q + '.',
+      'h-extra': 'Llega a ' + m.q + ' en ' + q + ' ' + m.w + ' de ' + len + ' días.', 'n-registro': 'Anota tus noches: ' + m.w + ' de ' + len + '.',
+      'n-completo': 'Duerme 7 h o más ' + m.w + ' de ' + len + ' noches.'
     }[m.t] || '';
-    return { name: name, text: text, habit: h };
+    if (m.j < 0) text += ' Más accesible: vas a tu ritmo.';
+    else if (m.j > 0) text += ' Un poco más: lo estás haciendo bien.';
+    return { name: name, text: text, habit: h, kind: m.k };
   };
 
   /** «hoy», «mañana» o «quedan N días». */
@@ -432,17 +691,41 @@
     return n <= 0 ? 'termina hoy' : n === 1 ? 'termina mañana' : 'quedan ' + (n + 1) + ' días';
   }
 
-  /** Misiones que se ven hoy: la pendiente de cada hábito activo y las cumplidas hoy. */
+  /** Misiones que se ven hoy: diarias de hoy, el desafío en curso de cada hábito y los cumplidos hoy. */
   F.missionsToday = function (state) {
-    var today = F.todayKey(), out = [], done = [];
+    var today = F.todayKey(), daily = [], cont = [], done = [];
     F.activeHabits(state, today).forEach(function (a) {
       var e = F.epochOf(state, a, today), list = missionsOf(state, a, e);
-      var pend = list.filter(function (m) { return !m.done && m.d <= today && m.to >= today; }).pop();
-      if (pend) out.push(pend.id);
-      list.forEach(function (m) { if (m.done === today) done.push(m.id); });
+      list.forEach(function (m) { if (m.k === 'd' && m.d === today) daily.push(m.id); });
+      var pend = list.filter(function (m) { return m.k === 'c' && !m.done && m.d <= today && m.to >= today; }).pop();
+      if (pend) cont.push(pend.id);
+      list.forEach(function (m) { if (m.k === 'c' && m.done === today) done.push(m.id); });
     });
-    return out.concat(done.filter(function (id) { return out.indexOf(id) === -1; }));
+    return daily.concat(cont, done.filter(function (id) { return cont.indexOf(id) === -1; }));
   };
+
+  function row(state, id, ui, today) {
+    var m = full(id, state.missions[id]), a = F.getAction(state, m.a), tx = F.missionText(state, id), pr = F.missionProgress(state, id);
+    var have = Math.min(pr.have, m.w), unit = m.u;
+    var num = m.done ? '✓' : unit === 'min' ? (m.w < 60 ? have + '/' + m.w + ' min' : F.formatMinutes(have, true) + '/' + F.formatMinutes(m.w, true))
+      : have + '/' + m.w + (unit === 'pag' ? ' pág' : '');
+    var exp = ui.missionOpen === id, stage = F.MISSION_STAGES[(m.s || 1) - 1];
+    // Continuidad: una marca por día de la ventana (las hechas, rellenas) en lugar de la barra.
+    var len = F.daysBetween(m.d, m.to) + 1;
+    var bar = m.k === 'c' && m.w <= 8 && !unit
+      ? '<span class="ms-pips" aria-hidden="true">' + Array.apply(null, Array(m.w)).map(function (_, i) { return '<i' + (i < have || m.done ? ' class="on"' : '') + '></i>'; }).join('') + '</span>'
+      : '<span class="ms-bar" aria-hidden="true"><span style="width:' + (m.done ? 100 : pr.pct) + '%"></span></span>';
+    return '<li class="ms ms-' + m.k + (m.done ? ' done' : '') + (ui.missionJust === id ? ' just' : '') + '" data-mid="' + esc(id) + '" style="--c:' + a.color + '">' +
+      '<button type="button" class="ms-row" data-mission="' + esc(id) + '" aria-expanded="' + exp + '">' +
+        '<i class="ms-dot" aria-hidden="true"></i>' +
+        '<span class="ms-name"><b>' + esc(tx.name) + '</b><small>' + esc(tx.habit) + '</small></span>' +
+        '<span class="ms-num">' + num + '</span>' +
+        '<span class="ms-xp">+' + F.missionXp(m) + ' XP</span>' +
+      '</button>' + bar +
+      (exp ? '<div class="ms-more"><p>' + esc(tx.text) + '</p><p class="ms-meta">' +
+        (m.done ? 'Cumplida' : m.k === 'd' ? 'Solo hoy' : left(m.to, today) + ' · ' + days(len)) + ' · ' + esc(F.MISSION_TIER[m.r] || '') + ' · etapa ' + esc(stage ? stage.name : '') + '</p></div>' : '') +
+    '</li>';
+  }
 
   F.renderMissions = function (state, ui) {
     var box = document.getElementById('missions');
@@ -452,25 +735,12 @@
     box.hidden = !ids.length;
     if (!ids.length) { box.innerHTML = ''; return; }
     var open = ui.missionsOpen !== false, pending = 0;
-    var rows = ids.map(function (id) {
-      var m = full(id, state.missions[id]), a = F.getAction(state, m.a), tx = F.missionText(state, id), pr = F.missionProgress(state, id);
+    var daily = [], cont = [];
+    ids.forEach(function (id) {
+      var m = state.missions[id];
       if (!m.done) pending++;
-      var have = Math.min(pr.have, m.w);
-      var num = m.done ? '✓' : m.u === 'min' ? F.formatMinutes(have, true) + '/' + F.formatMinutes(m.w, true)
-        : have + '/' + m.w + (m.u === 'pag' ? ' pág' : '');
-      var exp = ui.missionOpen === id, stage = F.MISSION_STAGES[(m.s || 1) - 1];
-      return '<li class="ms' + (m.done ? ' done' : '') + (ui.missionJust === id ? ' just' : '') + '" data-mid="' + esc(id) + '" style="--c:' + a.color + '">' +
-        '<button type="button" class="ms-row" data-mission="' + esc(id) + '" aria-expanded="' + exp + '">' +
-          '<i class="ms-dot" aria-hidden="true"></i>' +
-          '<span class="ms-name"><b>' + esc(tx.name) + '</b><small>' + esc(tx.habit) + '</small></span>' +
-          '<span class="ms-num">' + num + '</span>' +
-          '<span class="ms-xp">+' + F.missionXp(m) + ' XP</span>' +
-        '</button>' +
-        '<span class="ms-bar" aria-hidden="true"><span style="width:' + (m.done ? 100 : pr.pct) + '%"></span></span>' +
-        (exp ? '<div class="ms-more"><p>' + esc(tx.text) + '</p><p class="ms-meta">' +
-          (m.done ? 'Cumplida' : left(m.to, today)) + ' · ' + esc(F.MISSION_TIER[m.r] || '') + ' · etapa ' + esc(stage ? stage.name : '') + '</p></div>' : '') +
-      '</li>';
-    }).join('');
+      (kindOf(id, m) === 'd' ? daily : cont).push(row(state, id, ui, today));
+    });
     var tot = F.missionTotals(state);
     box.innerHTML =
       '<button type="button" class="ms-head" data-missions="toggle" aria-expanded="' + open + '" aria-controls="msList">' +
@@ -478,7 +748,10 @@
         '<small>' + (pending ? pending + (pending === 1 ? ' pendiente' : ' pendientes') : 'todas cumplidas') + '</small>' +
         '<i class="ms-chev" aria-hidden="true">' + (open ? '▾' : '▸') + '</i>' +
       '</button>' +
-      (open ? '<ul class="ms-list" id="msList">' + rows + '</ul>' +
+      (open ? '<div id="msList">' +
+        (daily.length ? '<p class="ms-sub">Para hoy</p><ul class="ms-list">' + daily.join('') + '</ul>' : '') +
+        (cont.length ? '<p class="ms-sub">Continuidad <small>varios días</small></p><ul class="ms-list">' + cont.join('') + '</ul>' : '') +
+        '</div>' +
         (tot.done ? '<p class="ms-foot">' + tot.done + (tot.done === 1 ? ' misión cumplida' : ' misiones cumplidas') + ' · +' + tot.xp + ' XP en total</p>' : '') : '');
   };
 })(window.FIVE);

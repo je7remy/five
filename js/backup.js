@@ -122,7 +122,7 @@
     // Misiones: solo con la forma que escribe la app (la XP sale de las cumplidas, así que nada inventado).
     out.missions = {};
     if (isObj(d.missions)) for (var mi in d.missions) {
-      var ms = d.missions[mi], mp = mi.split('@');
+      var ms = d.missions[mi], mp = mi.replace(/#d$/, '').split('@'); // '#d' = misión diaria
       var okId = (mp.length === 2 || (mp.length === 3 && DATE.test(mp[2]))) && known(mp[0]) && DATE.test(mp[1] || '');
       if (!okId || !isObj(ms) || typeof ms.t !== 'string' || !DATE.test(ms.to || '') || ms.to < mp[1]) continue;
       if ((ms.e || '') !== (mp[2] || '')) continue;
