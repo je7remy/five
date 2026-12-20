@@ -51,23 +51,25 @@ FIVE.SUGGESTIONS = [
  * `unit`: qué se puede anotar cada día además de marcarlo ('min' = minutos, 'pag' = páginas,
  * 'veces' = la meta de varias veces al día, 'noche' = el registro de sueño; sin unidad = solo marcar).
  * `base`: cantidad de partida para la primera misión con unidad (gradual, nunca excesiva).
+ * `max`: tope de una sesión (minutos o páginas): las misiones nunca piden más, por mucho que se progrese.
+ * 'veces' solo vale si la meta diaria es de 2 o más (agua, raciones de fruta…); con 1 se queda en marcar.
  * `flavor`: nombre propio de la misión semanal de esa categoría.
  */
 FIVE.CATEGORIES = {
   hidratacion:    { name: 'Hidratación',                 unit: 'veces', flavor: 'Semana hidratada' },
-  ejercicio:      { name: 'Ejercicio físico',            unit: 'min', base: 20, flavor: 'Semana activa' },
-  lectura:        { name: 'Lectura',                     unit: 'pag', base: 10, flavor: 'Semana lectora' },
-  meditacion:     { name: 'Meditación',                  unit: 'min', base: 5,  flavor: 'Semana en calma' },
+  ejercicio:      { name: 'Ejercicio físico',            unit: 'min', base: 20, max: 90,  flavor: 'Semana activa' },
+  lectura:        { name: 'Lectura',                     unit: 'pag', base: 10, max: 100, flavor: 'Semana lectora' },
+  meditacion:     { name: 'Meditación',                  unit: 'min', base: 5,  max: 45,  flavor: 'Semana en calma' },
   espiritualidad: { name: 'Espiritualidad',              flavor: 'Semana de fe' },
-  caminata:       { name: 'Caminata y actividad física', unit: 'min', base: 20, flavor: 'Semana en marcha' },
-  estudio:        { name: 'Estudio y aprendizaje',       unit: 'min', base: 25, flavor: 'Semana de estudio' },
+  caminata:       { name: 'Caminata y actividad física', unit: 'min', base: 20, max: 120, flavor: 'Semana en marcha' },
+  estudio:        { name: 'Estudio y aprendizaje',       unit: 'min', base: 25, max: 180, flavor: 'Semana de estudio' },
   escritura:      { name: 'Escritura y reflexión',       flavor: 'Semana escrita' },
   descanso:       { name: 'Descanso y sueño',            unit: 'noche', flavor: 'Semana descansada' },
-  alimentacion:   { name: 'Alimentación',                flavor: 'Semana nutritiva' },
-  movilidad:      { name: 'Movilidad y estiramientos',   unit: 'min', base: 5,  flavor: 'Semana flexible' },
-  idiomas:        { name: 'Idiomas',                     unit: 'min', base: 10, flavor: 'Semana de práctica' },
-  productividad:  { name: 'Productividad y proyectos',   unit: 'min', base: 30, flavor: 'Semana productiva' },
-  organizacion:   { name: 'Organización',                flavor: 'Semana en orden' },
+  alimentacion:   { name: 'Alimentación',                unit: 'veces', flavor: 'Semana nutritiva' },
+  movilidad:      { name: 'Movilidad y estiramientos',   unit: 'min', base: 5,  max: 30,  flavor: 'Semana flexible' },
+  idiomas:        { name: 'Idiomas',                     unit: 'min', base: 10, max: 90,  flavor: 'Semana de práctica' },
+  productividad:  { name: 'Productividad y proyectos',   unit: 'min', base: 30, max: 240, flavor: 'Semana productiva' },
+  organizacion:   { name: 'Organización',                unit: 'min', base: 10, max: 60,  flavor: 'Semana en orden' },
   general:        { name: 'Hábito general',              flavor: 'Semana constante' }
 };
 /**
@@ -102,6 +104,11 @@ FIVE.MISSION_TIER = { 1: 'Sencilla', 2: 'Intermedia', 3: 'Avanzada', 4: 'Excepci
  * Etapas de cada hábito, calculadas solo con su propio historial (desde que empezó en su hueco):
  * se llega a una etapa con al menos `total` días hechos y una mejor racha de `best` días.
  */
+/**
+ * Dos tipos de misión: las diarias (se hacen en el día, +10 o +20) y los desafíos de continuidad
+ * (3, 5 o 7 días, +20 a +50). Como mucho MISSION_DAILY_MAX diarias al día, repartidas entre hábitos.
+ */
+FIVE.MISSION_DAILY_MAX = 2;
 FIVE.MISSION_STAGES = [
   { n: 1, name: 'Inicio',     total: 0,  best: 0 },
   { n: 2, name: 'Constancia', total: 7,  best: 3 },

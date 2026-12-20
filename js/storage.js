@@ -20,7 +20,7 @@
  *   counts: { 'YYYY-MM-DD': { <actionId>: n } },   // veces hechas ese día (acciones con meta > 1)
  *   minutes: { 'YYYY-MM-DD': { <actionId>: n } },  // tiempo dedicado ese día (objetivo actual y hábitos con minutos)
  *   pages: { 'YYYY-MM-DD': { <actionId>: n } },    // páginas leídas ese día (hábitos de lectura)
- *   missions: { '<acción>@<fecha>[@<inicio del hábito>]': { t, e, to, w, q?, u?, b?, s, r, at, done?, ch? } }, // misiones dinámicas (missions.js)
+ *   missions: { '<acción>@<fecha>[@<inicio del hábito>][#d]': { t, e, to, w, q?, u?, b?, j?, s, r, at, done?, ch? } }, // misiones dinámicas (missions.js); '#d' = diaria
  *   goals: { <actionId>: { n, at } },               // meta diaria (veces) de cada acción
  *   reminders: { at, items: { <actionId>: ['HH:MM', …] } },  // horas de aviso
  *   objectives: [{ action, name, from, to, days, minutes, at }],      // objetivos conseguidos (hueco de foco)

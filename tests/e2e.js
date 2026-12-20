@@ -291,8 +291,12 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
     for (const vp of [{ width: 360, height: 740 }, { width: 1280, height: 800 }]) {
       const page = await open({ viewport: vp, state: seeded(30) });
       const ids = await page.locator('#missions .ms').evaluateAll(els => els.map(e => e.getAttribute('data-mid')));
-      const active = await page.evaluate(() => FIVE.activeHabits(JSON.parse(localStorage.getItem('five.v1'))).length);
-      ok(ids.length === active, ids.length + ' misiones para ' + active + ' hábitos activos');
+      const info = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('five.v1')); return { active: FIVE.activeHabits(s), max: FIVE.MISSION_DAILY_MAX }; });
+      const daily = ids.filter(i => i.endsWith('#d')), cont = ids.filter(i => !i.endsWith('#d'));
+      ok(cont.length === info.active.length, cont.length + ' desafíos para ' + info.active.length + ' hábitos activos');
+      ok(daily.length >= 1 && daily.length <= info.max, daily.length + ' diarias');
+      ok(ids.every(i => info.active.indexOf(i.split('@')[0]) !== -1), 'misión de un hábito inactivo');
+      ok(await page.locator('#missions .ms-sub').count() === 2, 'sin separar «Para hoy» y «Continuidad»');
       ok(!(await overflow(page)), 'desborda a ' + vp.width + ' px');
       await page.reload(); await page.waitForSelector('#missions .ms');
       const again = await page.locator('#missions .ms').evaluateAll(els => els.map(e => e.getAttribute('data-mid')));
@@ -325,6 +329,28 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
     ok(await page.locator('#missions .ms.done[data-mid^="orar@"]').count() === 1, 'no se ve cumplida');
     await card.locator('.check').click(); await card.locator('.check').click();
     ok(await xp() === x1, 'XP repetida');
+    ok(!page.errors.length, page.errors.join(' | '));
+    await page.context().close();
+  });
+
+  await test('misión diaria de minutos: se cumple al anotar el tiempo en la tarjeta, una sola vez', async () => {
+    const s = seeded(2);
+    const d = new Date(), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    s.actions[2].names = [{ from: '', name: 'Hacer ejercicio', cat: 'ejercicio' }];
+    s.missions = { ['ejercicio@' + k + '#d']: { t: 'd-sesion', e: '', to: k, w: 20, u: 'min', s: 1, r: 1, at: 1 } };
+    if (s.days[k]) delete s.days[k].ejercicio;
+    const page = await open({ state: s });
+    ok(await page.locator('#missions .ms-d[data-mid$="#d"]').count() >= 1, 'no se ve como diaria');
+    const card = page.locator('.action[data-id="ejercicio"]');
+    await card.locator('[data-time="open"]').click();
+    await card.locator('[data-time="15"]').click();
+    const st = () => page.evaluate(id => JSON.parse(localStorage.getItem('five.v1')).missions[id], 'ejercicio@' + k + '#d');
+    ok(!(await st()).done, 'cumplida con 15 de 20 min');
+    await card.locator('[data-time="5"]').click();
+    ok((await st()).done, 'no se cumplió con 20 min');
+    const xp = await page.evaluate(() => JSON.parse(localStorage.getItem('five.v1')).xp);
+    await card.locator('[data-time="-15"]').click(); await card.locator('[data-time="15"]').click();
+    ok(await page.evaluate(() => JSON.parse(localStorage.getItem('five.v1')).xp) === xp, 'XP repetida');
     ok(!page.errors.length, page.errors.join(' | '));
     await page.context().close();
   });
