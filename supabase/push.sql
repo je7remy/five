@@ -75,7 +75,10 @@ select cron.schedule(
       'Content-Type', 'application/json',
       'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'recordatorios_secret')
     ),
-    body := '{}'::jsonb
+    body := '{}'::jsonb,
+    -- 2026-12-20: pg_net corta a los 5 s por defecto y los arranques en frío
+    -- de la función a veces tardan más (respuesta sin estado en net._http_response).
+    timeout_milliseconds := 30000
   );
   $$
 );
