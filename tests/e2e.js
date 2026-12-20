@@ -341,6 +341,82 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
     await page.context().close();
   });
 
+  /** Nube simulada: una cuenta con sesión y, opcionalmente, su copia en five_state. Guarda lo subido. */
+  function fakeCloud(uid, row, uploads) {
+    return async ctx => {
+      await ctx.addInitScript(u => {
+        localStorage.setItem('five.session', JSON.stringify({ access_token: 't', refresh_token: 'r', expires_at: Date.now() + 36e5, user_id: u, email: u + '@x.test' }));
+      }, uid);
+      await ctx.route(/supabase\.co\/auth\/v1\/settings/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"external":{}}' }));
+      await ctx.route(/supabase\.co\/rest\/v1\/five_state/, r => {
+        const req = r.request(), url = req.url();
+        if (req.method() === 'GET') {
+          if (!row) return r.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+          return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([/select=data/.test(url) ? row : { updated_at: row.updated_at }]) });
+        }
+        uploads.push(JSON.parse(req.postData()));
+        r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ updated_at: new Date().toISOString() }]) });
+      });
+    };
+  }
+
+  await test('otra cuenta en el mismo dispositivo: no recibe el historial local, que queda apartado y vuelve con su cuenta', async () => {
+    const uploads = [], mine = seeded(6);
+    const page = await open({
+      state: mine, wait: 1500,
+      routes: async ctx => {
+        await ctx.addInitScript(() => { if (!localStorage.getItem('five.owner')) localStorage.setItem('five.owner', 'cuenta-a'); });
+        await fakeCloud('cuenta-b', null, uploads)(ctx);
+      }
+    });
+    await page.waitForFunction(() => localStorage.getItem('five.owner') === 'cuenta-b', null, { timeout: 5000 });
+    const st = await page.evaluate(() => ({
+      local: Object.keys(JSON.parse(localStorage.getItem('five.v1')).days).length,
+      parked: Object.keys(JSON.parse(localStorage.getItem('five.v1.account.cuenta-a') || '{"days":{}}').days).length
+    }));
+    ok(st.local === 0, 'la cuenta B ve días de A: ' + st.local);
+    ok(st.parked === Object.keys(mine.days).length, 'los datos de A no se apartaron: ' + st.parked);
+    ok(uploads.every(u => !Object.keys(u.data.days || {}).length), 'se subieron días de A a la cuenta B');
+    // Vuelve la cuenta A: sus datos regresan y se suben a su nube.
+    const back = [];
+    await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
+    await page.context().unrouteAll({ behavior: 'ignoreErrors' });
+    await page.context().route(/supabase\.co/, r => r.abort());
+    await fakeCloud('cuenta-a', null, back)(page.context());
+    await page.evaluate(() => localStorage.setItem('five.session', JSON.stringify({ access_token: 't', refresh_token: 'r', expires_at: Date.now() + 36e5, user_id: 'cuenta-a', email: 'a@x.test' })));
+    await page.reload();
+    await page.waitForFunction(() => localStorage.getItem('five.owner') === 'cuenta-a', null, { timeout: 5000 });
+    await page.waitForTimeout(800);
+    const days = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('five.v1')).days).length);
+    ok(days === Object.keys(mine.days).length, 'los datos de A no volvieron: ' + days);
+    ok(back.some(u => Object.keys(u.data.days).length === days), 'no se subieron a la cuenta A');
+    ok(!page.errors.length, page.errors.join(' | '));
+    await page.context().close();
+  });
+
+  await test('doble gasto sin conexión: al fusionar se devuelve la compra sobrante y se avisa', async () => {
+    const local = seeded(4), remote = JSON.parse(JSON.stringify(local)), uploads = [];
+    const xp = await (async () => { const p = await open({ state: local }); const x = await p.evaluate(() => FIVE.computeXp(JSON.parse(localStorage.getItem('five.v1')))); await p.context().close(); return x; })();
+    // Dos decoraciones (100 y 150 XP) que por separado se pueden pagar y juntas no.
+    local.purchases = { 'b-calma': 1000 };
+    remote.purchases = { 'f-brote': 2000 };
+    ok(xp >= 150 && xp < 250, 'XP de partida fuera de rango: ' + xp);
+    const page = await open({
+      state: local, wait: 1500,
+      routes: async ctx => {
+        await ctx.addInitScript(() => localStorage.setItem('five.owner', 'cuenta-a'));
+        await fakeCloud('cuenta-a', { data: remote, updated_at: '2026-01-01T00:00:00.000Z' }, uploads)(ctx);
+      }
+    });
+    await page.waitForFunction(() => /Se devolvió/.test(document.getElementById('notice').textContent), null, { timeout: 5000 });
+    const st = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('five.v1')); return { p: Object.keys(s.purchases), bal: FIVE.balance(s), xp: s.xp }; });
+    ok(JSON.stringify(st.p) === '["b-calma"]', 'compras: ' + st.p);
+    ok(st.bal === st.xp - 100, 'saldo: ' + st.bal);
+    ok(uploads.length && uploads[uploads.length - 1].data.refunds['f-brote'] === 2000, 'la devolución no se subió');
+    ok(!page.errors.length, page.errors.join(' | '));
+    await page.context().close();
+  });
+
   await browser.close();
   srv.close();
   console.log('\n' + passed + ' pruebas de navegador correctas' + (failed ? ', ' + failed + ' fallidas' : ''));

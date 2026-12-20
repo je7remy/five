@@ -1,6 +1,6 @@
 // Constante — service worker: guarda la app para abrir sin conexión.
 // Al cambiar cualquier archivo, sube el número de CACHE.
-const CACHE = 'five-v34';
+const CACHE = 'five-v35';
 const SHELL = [
   './', './index.html', './manifest.json', './css/style.css',
   './js/definitions.js', './js/config.js', './js/dates.js', './js/storage.js', './js/record.js', './js/sleep.js',
@@ -50,6 +50,28 @@ self.addEventListener('push', e => {
     lang: 'es',
     data: { url: './' }
   }));
+});
+
+// El navegador puede cambiar o caducar la suscripción (renovación de claves, limpieza del servicio push).
+// Se vuelve a suscribir aquí mismo para no perder avisos. El SW no tiene la sesión de la nube (vive en
+// localStorage), así que la app guarda la nueva suscripción en cuanto se abre (push.refresh) y borra
+// la antigua; si está abierta, se le avisa ya. Mientras tanto el servidor borra la vieja al recibir 410.
+const VAPID = 'BMETz2IA_Y6t_mL-_JjhqM4rChEZBzsLNreo6L8dN0NnsMV5lanQibneUHP7tFtyPWwmKKShbeQhCckKKsxcvh0';
+function vapidBytes() {
+  const s = atob(VAPID.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - VAPID.length % 4) % 4));
+  return Uint8Array.from(s, c => c.charCodeAt(0));
+}
+self.addEventListener('pushsubscriptionchange', e => {
+  const old = e.oldSubscription;
+  const key = (old && old.options && old.options.applicationServerKey) || vapidBytes();
+  e.waitUntil(
+    (e.newSubscription ? Promise.resolve(e.newSubscription)
+      : self.registration.pushManager.getSubscription().then(sub => sub ||
+          self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })))
+      .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      .then(list => list.forEach(c => c.postMessage({ type: 'push-renewed', old: old ? old.endpoint : '' })))
+      .catch(() => {})
+  );
 });
 
 self.addEventListener('notificationclick', e => {

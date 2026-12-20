@@ -200,17 +200,60 @@
     if (p.photo && !F.PHOTO_RE.test(p.photo)) p.photo = '';
     s.profile = p;
     if (!s.purchases || typeof s.purchases !== 'object' || Array.isArray(s.purchases)) s.purchases = {};
+    if (!s.refunds || typeof s.refunds !== 'object' || Array.isArray(s.refunds)) s.refunds = {};
   };
 
-  /** Fusión: el perfil editado más tarde gana; las compras se unen (nunca se pierde una). */
+  /**
+   * Fusión: el perfil editado más tarde gana; las compras se unen (nunca se pierde una), salvo
+   * las devueltas (`refunds`: { id: hora de la compra devuelta }). Una compra posterior a su
+   * devolución (volver a comprarla) vale de nuevo.
+   */
   F.mergeProfile = function (out, local, remote) {
     out.profile = (remote.profile.at || 0) > (local.profile.at || 0) ? remote.profile : local.profile;
+    out.refunds = {};
+    [local.refunds, remote.refunds].forEach(function (r) {
+      for (var id in r || {}) if (typeof r[id] === 'number') out.refunds[id] = Math.max(out.refunds[id] || 0, r[id]);
+    });
     out.purchases = {};
     [local.purchases, remote.purchases].forEach(function (p) {
       for (var id in p) {
+        if (out.refunds[id] && p[id] <= out.refunds[id]) continue;
         if (!out.purchases[id] || p[id] < out.purchases[id]) out.purchases[id] = p[id];
       }
     });
+  };
+
+  /**
+   * Doble gasto sin conexión: dos dispositivos gastan el mismo saldo en cosas distintas y, al
+   * unir las compras, lo gastado supera la XP. Si cada copia por separado podía pagar lo suyo,
+   * el exceso viene solo de la fusión: se devuelven las compras más recientes que no estaban en
+   * las dos copias hasta que el saldo vuelve a cuadrar. La XP y el historial no se tocan; la
+   * decoración devuelta se puede volver a comprar. Si alguna copia ya gastaba más de lo que
+   * tenía (p. ej. al desmarcar días), no se devuelve nada: lo comprado se conserva, como siempre.
+   * Devuelve los ids devueltos.
+   */
+  F.settleSpending = function (out, local, remote) {
+    var xp = F.computeXp(out), spent = F.spentXp(out);
+    if (spent <= xp) return [];
+    // Lo que pagaba cada copia, sin contar lo ya devuelto (la devolución puede venir de la otra).
+    function paid(c) {
+      var sum = 0;
+      for (var id in c.purchases) if (F.item(id) && !(out.refunds[id] && c.purchases[id] <= out.refunds[id])) sum += F.item(id).price;
+      return sum;
+    }
+    if (paid(local) > F.computeXp(local) || paid(remote) > F.computeXp(remote)) return [];
+    var only = Object.keys(out.purchases).filter(function (id) {
+      return F.item(id) && !(local.purchases[id] && remote.purchases[id]);
+    }).sort(function (a, b) { return out.purchases[b] - out.purchases[a]; });
+    var back = [];
+    for (var i = 0; i < only.length && spent > xp; i++) {
+      var id = only[i];
+      spent -= F.item(id).price;
+      out.refunds[id] = Math.max(out.refunds[id] || 0, out.purchases[id]);
+      delete out.purchases[id];
+      back.push(id);
+    }
+    return back;
   };
 
   // ── Saldo ─────────────────────────────────────────────────

@@ -30,6 +30,11 @@ const gone = cached.filter(f => f && !fs.existsSync(path.join(root, f)));
 gone.length ? fail('el SW pide archivos que no existen: ' + gone.join(', ')) : pass('todo lo que guarda el SW existe');
 if (!/const CACHE = 'five-v\d+'/.test(sw)) fail('sw.js sin versión de caché');
 
+const vapidSw = (sw.match(/const VAPID = '([^']+)'/) || [])[1];
+const vapidCfg = (fs.readFileSync(path.join(root, 'js/config.js'), 'utf8').match(/vapid: '([^']+)'/) || [])[1];
+vapidSw && vapidSw === vapidCfg ? pass('la clave VAPID del SW coincide con config.js') : fail('la clave VAPID de sw.js no coincide con config.js');
+/pushsubscriptionchange/.test(sw) ? pass('el SW renueva la suscripción de avisos (pushsubscriptionchange)') : fail('sw.js no maneja pushsubscriptionchange');
+
 const abs = [...html.matchAll(/(?:src|href)="(\/[^"]*)"/g)].map(m => m[1]);
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 [manifest.start_url, manifest.scope, manifest.id].concat(manifest.icons.map(i => i.src)).forEach(u => { if (/^\//.test(u)) abs.push(u); });

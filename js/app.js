@@ -914,12 +914,45 @@
   var lastLoggedIn = null;
   F.push.onChange = function () { if (ui.editing) rerenderEditing(); F.renderRem(state, ui); };
 
+  /**
+   * Antes de sincronizar con la cuenta `uid`: si los datos de este dispositivo son de otra cuenta,
+   * se apartan (no se borran) y se empieza en limpio, para que la nube de `uid` no reciba el
+   * historial de otra persona. Si `uid` tenía datos apartados aquí, vuelven y se fusionan.
+   * Datos sin dueño (antes de entrar por primera vez) pasan a ser de esta cuenta, como siempre.
+   */
+  F.cloud.onAccount = function (uid) {
+    var owner = F.dataOwner();
+    if (owner === uid) return;
+    var before = state;
+    if (owner) {
+      if (!F.parkState(owner, state)) throw new Error('No hay espacio para apartar los datos de la otra cuenta; no se ha mezclado nada');
+      state = F.normalize(null);
+    }
+    var parked = F.parkedState(uid);
+    if (parked) state = F.mergeStates(state, parked);
+    F.setDataOwner(uid);
+    if (state !== before) {
+      state.xp = F.computeXp(state);
+      F.save(state);
+      if (parked) F.dropParked(uid); // ya está en five.v1
+      if (owner) F.notify('Los datos de la otra cuenta quedan guardados en este dispositivo y vuelven cuando entre de nuevo.');
+      if (!ui.editing && !ui.profileEdit && !ui.setup) render();
+    }
+  };
+
   /** Recibe la copia de la nube, la fusiona con la local y devuelve el resultado a subir. */
   F.cloud.localSize = function () { return Object.keys(state.stamps).length; };
   F.cloud.onRemote = function (remote) {
     if (remote) {
+      var refunded = Object.keys(state.refunds || {}).map(function (id) { return id + '@' + state.refunds[id]; });
       state = F.mergeStates(state, remote);
       F.detectMilestones(state);
+      var back = Object.keys(state.refunds).filter(function (id) {
+        return refunded.indexOf(id + '@' + state.refunds[id]) === -1 && F.item(id);
+      });
+      if (back.length) F.notify('Gastaste el mismo saldo en dos dispositivos sin conexión. Se devolvió ' +
+        back.map(function (id) { return '«' + F.item(id).name + '»'; }).join(', ') + ' (' +
+        back.reduce(function (n, id) { return n + F.item(id).price; }, 0) + ' XP); puedes volver a comprarlo.');
     }
     // Con sesión, las horas por defecto se ponen solo después de ver la copia de la nube:
     // así nunca pisan las que la persona eligió en otro dispositivo.

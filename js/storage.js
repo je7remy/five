@@ -16,6 +16,7 @@
  *   xp: number,
  *   profile: { name, motto, photo, frame, banner, badges: [], at },   // ver shop.js
  *   purchases: { <idDecoración>: ms },                                 // compras con XP
+ *   refunds: { <idDecoración>: ms },     // compras devueltas por doble gasto sin conexión (hora de la compra devuelta)
  *   counts: { 'YYYY-MM-DD': { <actionId>: n } },   // veces hechas ese día (acciones con meta > 1)
  *   minutes: { 'YYYY-MM-DD': { <actionId>: n } },  // tiempo dedicado ese día (objetivo actual y hábitos con minutos)
  *   pages: { 'YYYY-MM-DD': { <actionId>: n } },    // páginas leídas ese día (hábitos de lectura)
@@ -121,4 +122,27 @@
   F.save = function (state) {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) { /* sin almacenamiento: queda en memoria */ }
   };
+
+  // ── Dueño de los datos de este dispositivo ───────────────
+  /**
+   * 'five.owner' = id de la cuenta de la nube a la que pertenecen los datos locales (se fija al
+   * sincronizar). Si otra cuenta entra en el mismo dispositivo, los datos locales no se mezclan
+   * con los suyos: se apartan en 'five.v1.account.<id>' y vuelven cuando su cuenta entra otra vez.
+   */
+  var OWNER = 'five.owner', PARK = KEY + '.account.';
+  F.dataOwner = function () { try { return localStorage.getItem(OWNER) || ''; } catch (_) { return ''; } };
+  F.setDataOwner = function (uid) { try { localStorage.setItem(OWNER, uid); } catch (_) {} };
+  /** Aparta los datos de una cuenta. Devuelve false si no se pudieron guardar (entonces no se cambia nada). */
+  F.parkState = function (uid, state) {
+    try {
+      var text = JSON.stringify(state);
+      localStorage.setItem(PARK + uid, text);
+      return localStorage.getItem(PARK + uid) === text;
+    } catch (_) { return false; }
+  };
+  /** Datos apartados de una cuenta (o null). */
+  F.parkedState = function (uid) {
+    try { var raw = JSON.parse(localStorage.getItem(PARK + uid) || 'null'); return raw ? normalize(raw) : null; } catch (_) { return null; }
+  };
+  F.dropParked = function (uid) { try { localStorage.removeItem(PARK + uid); } catch (_) {} };
 })(window.FIVE);

@@ -243,6 +243,8 @@
   }
   /** Días con sello de un estado: nunca bajan (la fusión los une), salvo si los datos se reinician. */
   function sizeOf(st) { return st && st.stamps ? Object.keys(st.stamps).length : 0; }
+  /** La app lo sustituye: prepara los datos locales para la cuenta `uid` (lanza un error si no puede). */
+  cloud.onAccount = function () {};
   /** La app lo sustituye por el tamaño de su estado actual. */
   cloud.localSize = function () { return Infinity; };
   function sameTime(a, b) { return !!a && !!b && Date.parse(a) === Date.parse(b); }
@@ -309,6 +311,7 @@
     set('busy');
     running = withSession(function (s) {
       cloud.email = s.email || cloud.email;
+      cloud.onAccount(s.user_id); // separa los datos de otra cuenta antes de fusionar nada
       return syncOnce(s, readSeen(s.user_id), 1).then(writeSeen);
     }).then(function () {
       cloud.lastSync = Date.now();

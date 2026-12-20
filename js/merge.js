@@ -7,7 +7,9 @@
  * - Los nombres se combinan por fecha de vigencia; si chocan, gana el más reciente.
  * - Los hitos se unen (son permanentes).
  * - Los colores: gana el cambiado más tarde (`colorAt`); sin fecha, el local.
- * - El perfil: gana el editado más tarde; las compras se unen (ver shop.js).
+ * - El perfil: gana el editado más tarde; las compras se unen (ver shop.js). Si dos dispositivos
+ *   gastaron el mismo saldo sin conexión, se devuelven las compras más recientes que sobran
+ *   (F.settleSpending): el saldo nunca queda en negativo por la fusión.
  * - Las veces (`counts`), los minutos dedicados (`minutes`) y la marca de versión mínima (`minimal`) de cada día siguen al día ganador. Si la otra copia viene de una
  *   versión antigua de la app (sin `counts`), se conservan las de esta.
  * - Metas, recordatorios, textos de versión mínima (`minis`) y enlaces «Acompañar» (`companions`): gana el cambiado más tarde (`at`).
@@ -31,7 +33,7 @@
     return Object.keys(byFrom).sort().map(function (k) { return byFrom[k]; });
   }
 
-  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions', 'marks', 'late', 'earned', 'records', 'challenges', 'sleep', 'pages', 'missions'];
+  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions', 'marks', 'late', 'earned', 'records', 'challenges', 'sleep', 'pages', 'missions', 'refunds'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -201,6 +203,7 @@
       });
     }
     F.mergeProfile(out, local, remote);
+    if (F.settleSpending && F.computeXp) F.settleSpending(out, local, remote);
     return out;
   };
 })(window.FIVE);
