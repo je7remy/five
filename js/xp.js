@@ -35,6 +35,12 @@
       var ch = state.challenges[c];
       if (ch && ch.done && F.challengeXp) add(ch.done, F.challengeXp(c));
     }
+    // Misiones dinámicas cumplidas: su XP en la fecha en que se cumplieron (ver missions.js).
+    // Viene del estado, no de un contador: cumplirla, deshacerla y volver a cumplirla no la repite.
+    if (F.missionXp) for (var mi in state.missions || {}) {
+      var ms = state.missions[mi];
+      if (ms && ms.done) add(ms.done, F.missionXp(ms));
+    }
     return out;
   };
 

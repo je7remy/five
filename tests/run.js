@@ -13,7 +13,7 @@ const ctx = {
 };
 ctx.window = ctx;
 vm.createContext(ctx);
-['definitions', 'dates', 'storage', 'record', 'sleep', 'streaks', 'levels', 'xp', 'shop', 'ranks', 'achievements', 'challenges', 'stats', 'links', 'stickers', 'merge', 'backup']
+['definitions', 'dates', 'storage', 'record', 'sleep', 'streaks', 'levels', 'xp', 'shop', 'ranks', 'achievements', 'challenges', 'missions', 'stats', 'links', 'stickers', 'merge', 'backup']
   .forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), ctx, { filename: f + '.js' }));
 const F = ctx.FIVE;
 
@@ -994,6 +994,248 @@ test('datos sin sueño (versión anterior) se normalizan sin perder nada', () =>
   eq(n.sleep.nights, {});
   const m = F.mergeStates(old, fresh());
   eq(m.sleep.open.bed, 0);
+});
+
+
+console.log('Misiones dinámicas');
+
+const named = (s, id, n, cat) => { s.actions.find(a => a.id === id).names = [{ from: '', name: n, at: 1, ...(cat ? { cat } : {}) }]; return s; };
+const doneDays = (s, id, from, to) => { for (let i = from; i >= to; i--) { at(clock + 1); F.setDone(s, id, ago(i), true); delete s.late[ago(i)]; } };
+const missionOf = (s, id) => Object.keys(s.missions).filter(k => k.startsWith(id + '@')).sort().pop();
+
+test('solo hay misiones para los hábitos activos (con nombre)', () => {
+  const s = fresh(); named(s, 'ejercicio', ''); // orar, agua, hobby con nombre; ejercicio y quinta vacíos
+  F.ensureMissions(s);
+  eq(Object.keys(s.missions).map(k => k.split('@')[0]).sort(), ['agua', 'hobby', 'orar']);
+});
+
+test('todas las sugerencias tienen categoría conocida y misiones en las cuatro etapas', () => {
+  F.SUGGESTIONS.forEach(sg => {
+    ok(F.CATEGORIES[sg.cat], 'categoría de ' + sg.name);
+    eq(F.categoryFor(sg.name), sg.cat, sg.name);
+    [0, 10, 30, 80].forEach((n, i) => {
+      const s = fresh(); named(s, 'orar', sg.name, sg.cat);
+      if (sg.goal) s.goals.orar = { n: sg.goal, at: 1 };
+      if (n) doneDays(s, 'orar', n, 1);
+      const c = F.habitContext(s, 'orar', today);
+      eq(c.stage, i + 1, sg.name + ' etapa con ' + n + ' días');
+      const m = F.planMission(s, 'orar', today);
+      ok(m && F.missionTemplate(m.t), sg.name + ': sin misión en etapa ' + (i + 1));
+      ok(F.missionText(Object.assign(s, { missions: { ['orar@' + today]: m } }), 'orar@' + today).text, 'texto de ' + m.t);
+    });
+  });
+});
+
+test('hábitos escritos a mano: palabra clave o genérica; el objetivo actual, productividad', () => {
+  eq(F.categoryFor('Correr 5 km'), 'ejercicio');
+  eq(F.categoryFor('Repasar inglés'), 'idiomas');
+  eq(F.categoryFor('Llamar a mi madre'), 'general');
+  eq(F.categoryFor('Aprender guitarra', true), 'estudio');
+  eq(F.categoryFor('Mi gran plan xyz', true), 'productividad');
+  const s = named(fresh(), 'orar', 'Llamar a mi madre');
+  F.ensureMissions(s);
+  const m = s.missions[missionOf(s, 'orar')];
+  ok(m && !m.u, 'misión genérica de constancia, sin unidad');
+});
+
+test('la categoría no depende del nombre actual: renombrar la conserva, cambiar de hábito no', () => {
+  const s = fresh(); named(s, 'orar', 'Leer 10 páginas', 'lectura');
+  F.rename(s, 'orar', 'Algo que no dice nada');
+  eq(F.categoryOf(s, 'orar'), 'lectura');
+  eq(F.habitUnit(s, 'orar'), 'pag');
+  const old = named(fresh(), 'agua', 'Meditar'); // datos sin `cat`: se deduce del primer nombre de la actividad
+  old.actions.find(a => a.id === 'agua').names.push({ from: today, name: 'Ratito de paz', at: 2 });
+  eq(F.categoryOf(old, 'agua'), 'meditacion');
+  F.replaceHabit(s, 'orar', 'Hacer ejercicio');
+  eq(F.categoryOf(s, 'orar'), 'ejercicio');
+  eq(F.habitUnit(s, 'orar'), 'min');
+});
+
+test('cada hábito progresa por su cuenta (etapas independientes del nivel global)', () => {
+  const s = fresh();
+  doneDays(s, 'orar', 70, 1);
+  doneDays(s, 'agua', 2, 1);
+  eq(F.habitContext(s, 'orar', today).stage, 4);
+  eq(F.habitContext(s, 'agua', today).stage, 1);
+  const s2 = fresh(); doneDays(s2, 'orar', 10, 1);
+  eq(F.habitContext(s2, 'orar', today).stage, 2);
+  const s3 = fresh(); doneDays(s3, 'orar', 25, 1);
+  eq(F.habitContext(s3, 'orar', today).stage, 3);
+});
+
+test('la dificultad sube poco a poco y respeta la meta de agua', () => {
+  const s = fresh(); named(s, 'ejercicio', 'Hacer ejercicio', 'ejercicio');
+  doneDays(s, 'ejercicio', 30, 1);
+  for (let i = 1; i <= 30; i++) s.minutes[ago(i)] = { ejercicio: 30 };
+  const c = F.habitContext(s, 'ejercicio', today);
+  eq([c.day30, c.week], [30, 210]);
+  const ses = F.MISSION_TEMPLATES.find(t => t.id === 'u-sesion').plan(Object.assign({}, c, { stage: 3 }));
+  ok(ses.w > 30 && ses.w <= 37.5, 'sesión: un poco más que tu mejor (' + ses.w + ')');
+  const wk = F.MISSION_TEMPLATES.find(t => t.id === 'u-semana').plan(c);
+  ok(wk.w > 210 && wk.w <= 235, 'semana: ~10 % más (' + wk.w + ')');
+  const w = fresh(); w.goals.agua = { n: 8, at: 1 };
+  const hc = F.habitContext(w, 'agua', today); hc.stage = 3;
+  const ex = F.MISSION_TEMPLATES.find(t => t.id === 'h-extra').plan(hc);
+  eq(ex.q, 9, 'como mucho un vaso más que la meta');
+  ok(!F.MISSION_TEMPLATES.find(t => t.id === 'u-primera').plan(c), 'no pide la primera sesión a quien ya anota');
+});
+
+test('la misión del día es estable: recargar o marcar no la cambia', () => {
+  const s = fresh(); doneDays(s, 'orar', 9, 1);
+  at(5000); F.ensureMissions(s);
+  const before = JSON.stringify(s.missions);
+  F.save(s); const back = F.load();
+  eq(JSON.stringify(back.missions), before, 'se conserva al recargar');
+  ok(!F.ensureMissions(back), 'no se generan otras');
+  F.setDone(back, 'orar', today, true); F.checkMissions(back); F.ensureMissions(back);
+  const id = missionOf(s, 'orar');
+  eq([back.missions[id].t, back.missions[id].w, back.missions[id].to], [s.missions[id].t, s.missions[id].w, s.missions[id].to]);
+  const again = fresh(); doneDays(again, 'orar', 9, 1); F.ensureMissions(again);
+  eq(again.missions[id].t, s.missions[id].t, 'mismo historial, misma misión (también en otro dispositivo)');
+});
+
+test('cumplir una misión da su XP una sola vez; desmarcar y volver a marcar no la repite', () => {
+  const s = fresh();
+  s.missions['orar@' + ago(2)] = { t: 'g-arranque', e: '', to: F.addDays(today, 1), w: 3, s: 1, r: 1, at: 1 };
+  doneDays(s, 'orar', 2, 1);
+  const base = F.computeXp(s);
+  eq(F.checkMissions(s), []);
+  at(clock + 10); F.setDone(s, 'orar', today, true);
+  eq(F.checkMissions(s), ['orar@' + ago(2)]);
+  eq(F.missionStatus(s, 'orar@' + ago(2)), 'cumplida');
+  const withM = F.computeXp(s);
+  eq(withM - base, F.XP_PER_COMPLETION + F.MISSION_XP[1]);
+  F.setDone(s, 'orar', today, false); F.checkMissions(s);
+  eq(F.computeXp(s), base, 'al corregir, la misión deja de estar cumplida');
+  F.setDone(s, 'orar', today, true); F.checkMissions(s); F.checkMissions(s);
+  eq(F.computeXp(s), withM, 'sin XP duplicada');
+  eq(F.missionTotals(s), { done: 1, xp: F.MISSION_XP[1] });
+});
+
+test('una misión con la ventana cerrada no cambia; caduca sin penalizar ni completarse sola', () => {
+  const s = fresh();
+  s.missions['orar@' + ago(5)] = { t: 'g-arranque', e: '', to: ago(2), w: 3, s: 1, r: 1, at: 1 };
+  s.missions['agua@' + ago(5)] = { t: 'g-arranque', e: '', to: ago(2), w: 1, s: 1, r: 1, at: 1, done: ago(4), ch: 1 };
+  const xp0 = F.computeXp(s);
+  doneDays(s, 'orar', 5, 3); // tarde: ya no cuenta
+  F.checkMissions(s);
+  eq(F.missionStatus(s, 'orar@' + ago(5)), 'caducada');
+  ok(F.computeXp(s) >= xp0, 'nunca resta XP');
+  eq(F.missionStatus(s, 'agua@' + ago(5)), 'cumplida', 'la cumplida se queda cumplida');
+  F.ensureMissions(s);
+  ok(missionOf(s, 'orar').endsWith(today), 'llega una misión nueva');
+});
+
+test('lo marcado con retraso no cuenta para la misión', () => {
+  const s = fresh();
+  s.missions['orar@' + ago(4)] = { t: 'g-arranque', e: '', to: today, w: 2, s: 1, r: 1, at: 1 };
+  F.setDone(s, 'orar', ago(4), true); F.setDone(s, 'orar', ago(3), true); // más de 2 días tarde
+  F.checkMissions(s);
+  eq(F.missionProgress(s, 'orar@' + ago(4)).have, 0);
+});
+
+test('cambiar de hábito empieza su propia progresión sin heredar misiones', () => {
+  const s = fresh(); doneDays(s, 'orar', 70, 1);
+  F.ensureMissions(s);
+  const old = missionOf(s, 'orar');
+  eq(s.missions[old].s, 4);
+  F.replaceHabit(s, 'orar', 'Meditar');
+  eq(F.missionStatus(s, old), 'abandonada');
+  F.ensureMissions(s);
+  const ids = Object.keys(s.missions).filter(k => k.startsWith('orar@'));
+  eq(ids.length, 2);
+  const neu = s.missions[F.missionId('orar', today, today)];
+  ok(neu, 'misión del hábito nuevo');
+  eq([neu.s, neu.e], [1, today]);
+  eq(F.missionsToday(s).filter(id => id.startsWith('orar@')), [F.missionId('orar', today, today)]);
+});
+
+test('fusión: misma misión en dos dispositivos, sin duplicados ni XP repetida', () => {
+  const a = fresh(); doneDays(a, 'orar', 3, 1);
+  const b = copy(a);
+  at(1000); F.ensureMissions(a);
+  at(2000); F.ensureMissions(b);
+  const id = missionOf(a, 'orar');
+  b.missions[id].w = 99; // otra copia con otro objetivo, creada después
+  const m = F.mergeStates(a, b), n = F.mergeStates(b, a);
+  eq(m.missions[id].w, a.missions[id].w, 'gana el objetivo original');
+  eq(JSON.stringify(m.missions), JSON.stringify(n.missions), 'mismo resultado en los dos sentidos');
+  eq(Object.keys(m.missions).length, Object.keys(a.missions).length);
+  // Cumplida en un dispositivo, sin cumplir en el otro: se conserva cumplida una sola vez.
+  const c = copy(m); c.missions[id].done = today; c.missions[id].ch = 5000;
+  const d = F.mergeStates(m, c);
+  eq(d.missions[id].done, today);
+  eq(F.computeXp(F.mergeStates(d, c)), F.computeXp(d), 'fusionar de nuevo no suma otra vez');
+  // Deshecha más tarde (corrección) en el otro: gana el cambio más reciente.
+  const e = copy(d); delete e.missions[id].done; e.missions[id].ch = 9000;
+  ok(!F.mergeStates(d, e).missions[id].done);
+  // Una copia antigua sin misiones no borra nada.
+  const oldCopy = copy(a); delete oldCopy.missions;
+  eq(Object.keys(F.mergeStates(d, oldCopy).missions).sort(), Object.keys(d.missions).sort());
+});
+
+test('importar y exportar conserva misiones y páginas, y descarta las inventadas', () => {
+  const a = fresh();
+  a.missions['orar@' + ago(2)] = { t: 'g-arranque', e: '', to: today, w: 3, s: 1, r: 1, at: 1, done: ago(1), ch: 2 };
+  a.missions['agua@' + ago(2)] = { t: 'g-arranque', e: '', to: today, w: 3, s: 1, r: 9, at: 1, done: ago(1) };
+  a.missions['orar@' + ago(9)] = { t: 'g-arranque', e: '', to: ago(8), w: 3, s: 1, r: 4, at: 1, done: today };
+  a.pages[ago(1)] = { orar: 12 };
+  const back = F.parseImport(JSON.stringify({ formato: 'constante.datos', version: 1, datos: copy(a) }));
+  eq(Object.keys(back.missions), ['orar@' + ago(2)]);
+  eq(back.pages[ago(1)].orar, 12);
+  const m = F.mergeStates(fresh(), back);
+  eq(F.missionTotals(m).done, 1);
+});
+
+test('las páginas y los minutos de un hábito se anotan por día y marcan el día', () => {
+  const s = fresh(); named(s, 'orar', 'Leer 10 páginas', 'lectura');
+  F.addPages(s, 'orar', today, 10);
+  ok(F.isDone(s, 'orar', today));
+  eq(F.pagesOf(s, 'orar', today), 10);
+  F.addMinutes(s, 'ejercicio', today, 20);
+  ok(F.isDone(s, 'ejercicio', today));
+  const b = copy(s); at(clock + 50); F.addPages(b, 'orar', today, 5);
+  eq(F.pagesOf(F.mergeStates(s, b), 'orar', today), 15, 'las páginas siguen a quien las cambió más tarde');
+});
+
+test('desafíos de foco y logros de tiempo solo cuentan el objetivo actual', () => {
+  const s = fresh(); // objetivo actual: quinta
+  s.minutes[today] = { quinta: 30, ejercicio: 120 };
+  s.days[today] = { quinta: true, ejercicio: true };
+  eq(F.focusMinutesOn(s, today), 30);
+  const offer = F.CHALLENGES.find(c => c.id === 'w-focus3h');
+  ok(offer, 'el desafío sigue existiendo');
+  F.acceptChallenge(s, 'w-focus3h@' + F.addDays(today, -((F.parseKey(today).getDay() + 6) % 7)));
+  const st = F.challengeOffers(s).find(c => c.tpl.id === 'w-focus3h');
+  eq(st.have, 30);
+  eq(F.progressStats(s).minutes, 30);
+});
+
+test('misiones y desafíos conviven; nivel, rango, saldo y tienda siguen cuadrando', () => {
+  const s = fresh(); doneDays(s, 'orar', 10, 1);
+  s.missions['orar@' + ago(1)] = { t: 'g-arranque', e: '', to: today, w: 1, s: 1, r: 4, at: 1 };
+  F.checkMissions(s);
+  F.acceptChallenge(s, 'w-present@' + F.addDays(today, -((F.parseKey(today).getDay() + 6) % 7)));
+  F.checkChallenges(s);
+  s.xp = F.computeXp(s);
+  const by = F.xpByDay(s); let sum = 0; for (const k in by) sum += by[k];
+  eq(s.xp, sum, 'F.xpByDay sigue siendo la única fuente');
+  ok(s.xp >= 10 * F.XP_PER_COMPLETION + F.MISSION_XP[4]);
+  const lv = F.levelInfo(s.xp);
+  ok(lv.level >= 1 && F.rankOf(lv.level));
+  eq(F.balance(s), s.xp);
+  ok(F.challengeOffers(s).length > 0 && F.CHALLENGES.length === 15);
+});
+
+test('rendimiento: generar y comprobar con años de historial es rápido', () => {
+  const s = fresh();
+  for (let i = 1; i <= 1000; i++) s.days[ago(i)] = { orar: true, agua: true, ejercicio: true, hobby: true };
+  for (let i = 1; i <= 1000; i++) s.minutes[ago(i)] = { hobby: 20 };
+  const t0 = process.hrtime.bigint();
+  F.ensureMissions(s); F.checkMissions(s); F.computeXp(s);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  ok(ms < 400, 'tardó ' + ms.toFixed(0) + ' ms');
+  eq(F.activeHabits(s).length, Object.keys(s.missions).length);
 });
 
 (async () => {

@@ -106,9 +106,14 @@
     '</div>';
   }
 
-  // ── Tiempo dedicado al objetivo actual ────────────────────
-  function timeButton(state, id, key, ui) {
-    var m = F.minutesOf(state, id, key), total = F.totalMinutes(state, id, key);
+  // ── Tiempo dedicado (objetivo actual y hábitos con minutos) o páginas leídas ──
+  function timeButton(state, id, key, ui, isFocus) {
+    if (F.habitUnit(state, id, key) === 'pag') {
+      var p = F.pagesOf(state, id, key);
+      var ptext = p ? '📖 ' + p + (p === 1 ? ' página' : ' páginas') + (key === F.todayKey() ? ' hoy' : ' ese día') : '📖 Anotar páginas';
+      return '<button type="button" class="time-btn" data-time="open" aria-expanded="' + (ui.timing === id) + '">' + ptext + '</button>';
+    }
+    var m = F.minutesOf(state, id, key), total = isFocus ? F.totalMinutes(state, id, key) : 0;
     var isToday = key === F.todayKey();
     var text = m ? '⏱ ' + F.formatMinutes(m, true) + (isToday ? ' hoy' : ' ese día') : '⏱ Anotar tiempo';
     if (total) text += ' · total ' + F.formatMinutes(total, true);
@@ -116,15 +121,28 @@
   }
 
   function timePanel(state, id, key) {
+    if (F.habitUnit(state, id, key) === 'pag') {
+      var p = F.pagesOf(state, id, key);
+      return '<div class="time-panel" role="group" aria-label="Páginas leídas">' +
+        '<button type="button" data-time="-5" aria-label="Quitar 5 páginas"' + (p ? '' : ' disabled') + '>−5</button>' +
+        '<b aria-live="polite">' + p + ' pág.</b>' +
+        '<button type="button" data-time="5">+5</button>' +
+        '<button type="button" data-time="10">+10</button>' +
+        '<button type="button" data-time="20">+20</button>' +
+      '</div>';
+    }
     var m = F.minutesOf(state, id, key);
     return '<div class="time-panel" role="group" aria-label="Tiempo dedicado">' +
       '<button type="button" data-time="-15" aria-label="Quitar 15 minutos"' + (m ? '' : ' disabled') + '>−15</button>' +
       '<b aria-live="polite">' + (m ? F.formatMinutes(m) : '0 min') + '</b>' +
+      (id !== F.focusId(state) ? '<button type="button" data-time="5">+5</button>' : '') +
       '<button type="button" data-time="15">+15</button>' +
       '<button type="button" data-time="30">+30</button>' +
       '<button type="button" data-time="60">+1 h</button>' +
     '</div>';
   }
+  /** ¿Se anota tiempo o páginas en este hábito? (objetivo actual, ejercicio, estudio, lectura…). */
+  function measured(state, id, key) { var u = F.habitUnit(state, id, key); return u === 'min' || u === 'pag'; }
 
   /** Solo en el objetivo actual: darlo por conseguido. */
   function achieveButton(isFocus, name) {
@@ -229,12 +247,12 @@
             '<span class="track"><span class="fill" style="width:' + progress + '%"></span></span>' +
             (!done && !multi && key <= F.todayKey() && F.canMinimal(state, def.id)
               ? '<button type="button" class="mini-btn" data-mini="' + def.id + '">o lo mínimo: ' + esc(F.miniOf(state, def.id)) + '</button>' : '') +
-            (isFocus && name ? timeButton(state, def.id, key, ui) : '') +
+            (name && measured(state, def.id, key) ? timeButton(state, def.id, key, ui, isFocus) : '') +
           '</span>' +
           count + minus +
           (comp ? '<a class="comp" href="' + esc(comp) + '" target="_blank" rel="noopener noreferrer" aria-label="Abrir ' + esc(F.companionLabel(comp)) + ' para acompañar «' + esc(name || 'este hábito') + '»" title="' + esc(F.companionLabel(comp)) + '">♪</a>' : '') +
           '<button class="edit" data-edit="' + def.id + '" aria-label="Editar nombre y color">✎</button>' +
-          (isFocus && ui.timing === def.id ? timePanel(state, def.id, key) : '') +
+          (ui.timing === def.id && name && measured(state, def.id, key) ? timePanel(state, def.id, key) : '') +
         '</div>';
     }).join('');
     $('actions').innerHTML = html;

@@ -51,7 +51,7 @@
     },
     minutes: function (state, from, to) {
       var n = 0;
-      for (var k in state.minutes) if (k >= from && k <= to) for (var id in state.minutes[k]) n += state.minutes[k][id];
+      for (var k in state.minutes) if (k >= from && k <= to) n += F.focusMinutesOn(state, k); // solo el objetivo actual
       return n;
     },
     xp: function (state, from, to, cut) {

@@ -1149,3 +1149,36 @@ body.share-open { overflow: hidden; }
 .ch .it-btn { flex: none; margin: 0; padding: 0 12px; min-height: 36px; font-size: .7rem; }
 .ch-num { flex: none; font-family: var(--mono); font-size: .74rem; color: var(--muted); }
 .ch-done { flex: none; font-family: var(--mono); font-size: .72rem; color: #58cf98; }
+
+/* ── Misiones de hoy (misiones dinámicas por hábito) ───── */
+.missions { margin-top: 14px; }
+.ms-head {
+  width: 100%; display: flex; align-items: baseline; gap: 8px; min-height: 36px; padding: 4px 2px;
+  font-size: .78rem; font-weight: 650; letter-spacing: .04em; text-align: left;
+}
+.ms-head small { font-family: var(--mono); font-size: .62rem; font-weight: 400; color: var(--muted2); }
+.ms-chev { margin-left: auto; font-style: normal; color: var(--muted2); font-size: .7rem; }
+.ms-list { list-style: none; display: grid; gap: 4px; }
+.ms { position: relative; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); overflow: hidden; }
+.ms-row { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 12px; text-align: left; }
+.ms-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px rgba(255, 255, 255, .03); }
+.ms-name { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.ms-name b { font-size: .8rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-name small { font-size: .68rem; color: var(--muted2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ms-num { font-family: var(--mono); font-size: .66rem; color: var(--muted); white-space: nowrap; }
+.ms-xp { font-family: var(--mono); font-size: .62rem; color: var(--c); white-space: nowrap; min-width: 46px; text-align: right; }
+.ms-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255, 255, 255, .03); }
+.ms-bar span { display: block; height: 100%; background: var(--c); opacity: .7; transition: width .35s ease; }
+.ms-more { padding: 0 12px 10px 30px; display: grid; gap: 4px; font-size: .74rem; line-height: 1.45; color: var(--text); }
+.ms-meta { font-family: var(--mono); font-size: .62rem; color: var(--muted2); }
+.ms.done { opacity: .62; }
+.ms.done .ms-num { color: var(--c); }
+.ms.just { animation: msDone 1.2s ease both; }
+@keyframes msDone {
+  0% { box-shadow: 0 0 0 0 var(--c); opacity: 1; }
+  35% { box-shadow: 0 0 0 4px rgba(255, 255, 255, .06), 0 0 18px var(--c); opacity: 1; }
+  100% { box-shadow: none; opacity: .62; }
+}
+.ms-foot { margin-top: 6px; padding: 0 2px; font-family: var(--mono); font-size: .6rem; color: var(--muted2); }
+@media (max-width: 380px) { .ms-name small { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ms.just { animation: none; } .ms-bar span { transition: none; } }

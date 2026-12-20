@@ -74,7 +74,7 @@
   F.progressStats = function (state) {
     var s = baseStats(state), today = F.todayKey();
     var minutes = 0;
-    for (var m in state.minutes) for (var id in state.minutes[m]) minutes += state.minutes[m][id];
+    for (var m in state.minutes) minutes += F.focusMinutesOn(state, m); // «dedicadas a tus objetivos»
     s.minutes = minutes;
     s.bought = Object.keys(state.purchases).filter(function (id) { var it = F.item(id); return it && it.price > 0; }).length;
     s.set = {};

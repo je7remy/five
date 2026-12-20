@@ -80,6 +80,7 @@
     out.late = perDay(d.late, function (v) { return v === true; });
     out.counts = perDay(d.counts, function (v) { return num(v); }, function (v) { return Math.min(Math.round(v), F.MAX_GOAL + 30); });
     out.minutes = perDay(d.minutes, function (v) { return num(v); }, function (v) { return Math.min(Math.round(v), F.MAX_MINUTES); });
+    out.pages = perDay(d.pages, function (v) { return num(v); }, function (v) { return Math.min(Math.round(v), F.MAX_PAGES); });
     out.marks = perDay(d.marks, num, stamp);
     out.stamps = {};
     if (isObj(d.stamps)) for (var s in d.stamps) if (DATE.test(s) && num(d.stamps[s])) out.stamps[s] = stamp(d.stamps[s]);
@@ -115,6 +116,19 @@
     if (isObj(d.challenges)) for (var c in d.challenges) {
       var ch = d.challenges[c];
       if (isObj(ch) && num(ch.at) && DATE.test(ch.from || '') && (!ch.done || DATE.test(ch.done))) out.challenges[c] = ch;
+    }
+    // Misiones: solo con la forma que escribe la app (la XP sale de las cumplidas, así que nada inventado).
+    out.missions = {};
+    if (isObj(d.missions)) for (var mi in d.missions) {
+      var ms = d.missions[mi], mp = mi.split('@');
+      var okId = (mp.length === 2 || (mp.length === 3 && DATE.test(mp[2]))) && known(mp[0]) && DATE.test(mp[1] || '');
+      if (!okId || !isObj(ms) || typeof ms.t !== 'string' || !DATE.test(ms.to || '') || ms.to < mp[1]) continue;
+      if ((ms.e || '') !== (mp[2] || '')) continue;
+      if (!num(ms.w) || ms.w < 1 || ms.w > 100000 || [1, 2, 3, 4].indexOf(ms.r) === -1 || [1, 2, 3, 4].indexOf(ms.s) === -1) continue;
+      if (ms.done && (!DATE.test(ms.done) || ms.done < mp[1] || ms.done > ms.to)) continue;
+      ms.at = stamp(ms.at);
+      if ('ch' in ms) ms.ch = stamp(ms.ch);
+      out.missions[mi] = ms;
     }
     if (isObj(d.profile)) out.profile = d.profile; else delete out.profile; // normalizeProfile ya lo valida
     if (out.profile && 'at' in out.profile) out.profile.at = stamp(out.profile.at);

@@ -26,22 +26,87 @@ FIVE.ACTIONS_DEF = [
  * `remind`: horas de aviso con que empieza (se pueden cambiar o quitar en «Avisos»).
  */
 FIVE.SUGGESTIONS = [
-  { name: 'Orar a Dios',                  remind: ['07:00', '21:00'] },
-  { name: 'Beber agua', goal: 8,          remind: ['09:00', '12:00', '15:00', '18:00'] },
-  { name: 'Hacer ejercicio',              remind: ['18:00'] },
-  { name: 'Leer 10 páginas',              remind: ['21:30'] },
-  { name: 'Meditar',                      remind: ['07:30'] },
-  { name: 'Caminar 30 minutos',           remind: ['17:00'] },
-  { name: 'Estudiar',                     remind: ['19:00'] },
-  { name: 'Escribir un diario',           remind: ['22:00'] },
-  { name: 'Dormir antes de las 23:00',    remind: ['22:30'] },
-  { name: 'Sin redes antes de las 10:00', remind: ['08:00'] },
-  { name: 'Comer fruta o verdura',        remind: ['13:00'] },
-  { name: 'Estirar',                      remind: ['08:00'] },
-  { name: 'Practicar un idioma',          remind: ['20:00'] },
-  { name: 'Trabajar en mi proyecto',      remind: ['19:00'] },
-  { name: 'Ordenar 10 minutos',           remind: ['19:30'] },
-  { name: 'Agradecer tres cosas',         remind: ['21:30'] }
+  { name: 'Orar a Dios',                  cat: 'espiritualidad', remind: ['07:00', '21:00'] },
+  { name: 'Beber agua', goal: 8,          cat: 'hidratacion',    remind: ['09:00', '12:00', '15:00', '18:00'] },
+  { name: 'Hacer ejercicio',              cat: 'ejercicio',      remind: ['18:00'] },
+  { name: 'Leer 10 páginas',              cat: 'lectura',        remind: ['21:30'] },
+  { name: 'Meditar',                      cat: 'meditacion',     remind: ['07:30'] },
+  { name: 'Caminar 30 minutos',           cat: 'caminata',       remind: ['17:00'] },
+  { name: 'Estudiar',                     cat: 'estudio',        remind: ['19:00'] },
+  { name: 'Escribir un diario',           cat: 'escritura',      remind: ['22:00'] },
+  { name: 'Dormir antes de las 23:00',    cat: 'descanso',       remind: ['22:30'] },
+  { name: 'Sin redes antes de las 10:00', cat: 'productividad',  remind: ['08:00'] },
+  { name: 'Comer fruta o verdura',        cat: 'alimentacion',   remind: ['13:00'] },
+  { name: 'Estirar',                      cat: 'movilidad',      remind: ['08:00'] },
+  { name: 'Practicar un idioma',          cat: 'idiomas',        remind: ['20:00'] },
+  { name: 'Trabajar en mi proyecto',      cat: 'productividad',  remind: ['19:00'] },
+  { name: 'Ordenar 10 minutos',           cat: 'organizacion',   remind: ['19:30'] },
+  { name: 'Agradecer tres cosas',         cat: 'escritura',      remind: ['21:30'] }
+];
+
+/**
+ * Categorías de hábito (misiones dinámicas, ver missions.js). La categoría se decide una vez, cuando
+ * empieza la actividad del hueco (bienvenida o «Cambiar por otro hábito»), y se guarda en esa
+ * entrada de `names` (`cat`): renombrar no la cambia; cambiar de hábito empieza otra.
+ * `unit`: qué se puede anotar cada día además de marcarlo ('min' = minutos, 'pag' = páginas,
+ * 'veces' = la meta de varias veces al día, 'noche' = el registro de sueño; sin unidad = solo marcar).
+ * `base`: cantidad de partida para la primera misión con unidad (gradual, nunca excesiva).
+ * `flavor`: nombre propio de la misión semanal de esa categoría.
+ */
+FIVE.CATEGORIES = {
+  hidratacion:    { name: 'Hidratación',                 unit: 'veces', flavor: 'Semana hidratada' },
+  ejercicio:      { name: 'Ejercicio físico',            unit: 'min', base: 20, flavor: 'Semana activa' },
+  lectura:        { name: 'Lectura',                     unit: 'pag', base: 10, flavor: 'Semana lectora' },
+  meditacion:     { name: 'Meditación',                  unit: 'min', base: 5,  flavor: 'Semana en calma' },
+  espiritualidad: { name: 'Espiritualidad',              flavor: 'Semana de fe' },
+  caminata:       { name: 'Caminata y actividad física', unit: 'min', base: 20, flavor: 'Semana en marcha' },
+  estudio:        { name: 'Estudio y aprendizaje',       unit: 'min', base: 25, flavor: 'Semana de estudio' },
+  escritura:      { name: 'Escritura y reflexión',       flavor: 'Semana escrita' },
+  descanso:       { name: 'Descanso y sueño',            unit: 'noche', flavor: 'Semana descansada' },
+  alimentacion:   { name: 'Alimentación',                flavor: 'Semana nutritiva' },
+  movilidad:      { name: 'Movilidad y estiramientos',   unit: 'min', base: 5,  flavor: 'Semana flexible' },
+  idiomas:        { name: 'Idiomas',                     unit: 'min', base: 10, flavor: 'Semana de práctica' },
+  productividad:  { name: 'Productividad y proyectos',   unit: 'min', base: 30, flavor: 'Semana productiva' },
+  organizacion:   { name: 'Organización',                flavor: 'Semana en orden' },
+  general:        { name: 'Hábito general',              flavor: 'Semana constante' }
+};
+/**
+ * Excepción: «Sin redes antes de las 10:00» es de productividad, pero no tiene tiempo que anotar.
+ * Las sugerencias con `unit` propia la usan en lugar de la de su categoría (null = solo marcar).
+ */
+FIVE.SUGGESTIONS.forEach(function (sg) { if (sg.name === 'Sin redes antes de las 10:00') sg.unit = null; });
+
+/** Palabras clave para hábitos escritos a mano (se mira la primera que coincida; si ninguna, `general`). */
+FIVE.CATEGORY_KEYWORDS = [
+  [/agua|hidrat|vasos?\b/i, 'hidratacion'],
+  [/orar|oraci|rezar|biblia|dios|misa|devocional|salmo|rosario|fe\b/i, 'espiritualidad'],
+  [/medit|respir|mindful|silencio/i, 'meditacion'],
+  [/camin|pasos|pasear|senderis/i, 'caminata'],
+  [/estir|yoga|movilidad|flexib|pilates/i, 'movilidad'],
+  [/ejercicio|gimnasio|gym|entren|correr|deporte|pesas|nadar|bici|cardio|flexiones|fútbol|futbol|crossfit|calistenia/i, 'ejercicio'],
+  [/leer|lectura|libro|páginas|paginas/i, 'lectura'],
+  [/idioma|inglés|ingles|francés|frances|alemán|aleman|italiano|portugués|portugues|japonés|japones|chino|duolingo/i, 'idiomas'],
+  [/estudi|curso|aprender|repasar|clase|examen/i, 'estudio'],
+  [/diario|escrib|agradec|gratitud|reflexi|journal/i, 'escritura'],
+  [/dormir|sueño|sueno|descans|acostar/i, 'descanso'],
+  [/fruta|verdura|comer|comida|dieta|azúcar|azucar|desayun|cocinar|proteína|proteina/i, 'alimentacion'],
+  [/ordenar|limpi|organiz|recoger/i, 'organizacion'],
+  [/proyecto|trabajar|hobby|program|app\b|guitarra|piano|dibuj|pintar|negocio|redes|enfoque|foco/i, 'productividad']
+];
+
+// ── Misiones dinámicas (ajustables, ver missions.js) ─────────
+/** XP de cada misión según su dificultad: 1 sencilla, 2 intermedia, 3 avanzada, 4 excepcional. */
+FIVE.MISSION_XP = { 1: 10, 2: 20, 3: 30, 4: 50 };
+FIVE.MISSION_TIER = { 1: 'Sencilla', 2: 'Intermedia', 3: 'Avanzada', 4: 'Excepcional' };
+/**
+ * Etapas de cada hábito, calculadas solo con su propio historial (desde que empezó en su hueco):
+ * se llega a una etapa con al menos `total` días hechos y una mejor racha de `best` días.
+ */
+FIVE.MISSION_STAGES = [
+  { n: 1, name: 'Inicio',     total: 0,  best: 0 },
+  { n: 2, name: 'Constancia', total: 7,  best: 3 },
+  { n: 3, name: 'Superación', total: 21, best: 7 },
+  { n: 4, name: 'Dominio',    total: 60, best: 21 }
 ];
 
 /**
