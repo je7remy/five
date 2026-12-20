@@ -168,6 +168,9 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
     const page = await open({ state: seeded(2) });
     const nameless = await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => !b.closest('[hidden]') && b.offsetParent && !(b.getAttribute('aria-label') || b.textContent.trim() || b.title)).map(b => b.outerHTML.slice(0, 80)));
     ok(!nameless.length, nameless.join(' | '));
+    // Los cinco ✎ dicen qué hábito editan (antes los cinco se llamaban igual).
+    const pens = await page.$$eval('[data-edit]', bs => bs.map(b => b.getAttribute('aria-label')));
+    ok(new Set(pens).size === pens.length, 'nombres repetidos: ' + pens.join(' | '));
     await page.context().close();
   });
 
@@ -413,6 +416,82 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
     ok(JSON.stringify(st.p) === '["b-calma"]', 'compras: ' + st.p);
     ok(st.bal === st.xp - 100, 'saldo: ' + st.bal);
     ok(uploads.length && uploads[uploads.length - 1].data.refunds['f-brote'] === 2000, 'la devolución no se subió');
+    ok(!page.errors.length, page.errors.join(' | '));
+    await page.context().close();
+  });
+
+  /** Contraste de texto (WCAG): color de un elemento sobre su fondo, mezclando los fondos semitransparentes. */
+  async function contrastOf(page, selector) {
+    return page.$$eval(selector, els => els.map(el => {
+      const rgb = c => (c.match(/[\d.]+/g) || []).map(Number);
+      const mix = (top, under) => { const a = top[3] === undefined ? 1 : top[3]; return [0, 1, 2].map(i => top[i] * a + under[i] * (1 - a)); };
+      const layers = []; let n = el;
+      while (n && n.nodeType === 1) { const c = rgb(getComputedStyle(n).backgroundColor); if (c.length && (c[3] === undefined || c[3] > 0)) layers.push(c); n = n.parentElement; }
+      let bg = rgb(getComputedStyle(document.body).backgroundColor).slice(0, 3);
+      for (let i = layers.length - 1; i >= 0; i--) bg = mix(layers[i], bg);
+      const fg = mix(rgb(getComputedStyle(el).color), bg);
+      const lum = c => { const v = c.map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+      const a = lum(fg), b = lum(bg);
+      return { t: el.getAttribute('aria-label') || el.textContent.trim(), r: (Math.max(a, b) + .05) / (Math.min(a, b) + .05) };
+    }));
+  }
+
+  await test('contraste AA en los días del calendario y en los rangos del panel de nivel', async () => {
+    const page = await open({ state: seeded(40) });
+    const days = (await contrastOf(page, '#calGrid .day:not(:disabled)')).filter(x => x.r < 4.5);
+    ok(!days.length, days.map(x => x.t + ' ' + x.r.toFixed(2)).join(' | '));
+    await page.click('#xpToggle');
+    const ranks = (await contrastOf(page, '.rk-step > span')).filter(x => x.r < 4.5);
+    ok(!ranks.length, ranks.map(x => x.t + ' ' + x.r.toFixed(2)).join(' | '));
+    ok(await page.getAttribute('#calGrid [aria-current="date"]', 'aria-pressed') === 'true', 'hoy sin aria-current o sin aria-pressed');
+    // Hoy, la racha en juego («días» legible) y, en un día pasado, el texto de las tarjetas hechas.
+    const pending = (await contrastOf(page, '.action.pending .streak small')).filter(x => x.r < 4.5);
+    ok(!pending.length, 'racha en juego: ' + pending.map(x => x.r.toFixed(2)).join(' | '));
+    await page.keyboard.press('Escape');
+    await page.locator('#calGrid .day.hi').first().click();
+    const done = (await contrastOf(page, '.action.done .meta, .action.done .streak small')).filter(x => x.r < 4.5);
+    ok(done.length === 0 && await page.locator('.action.done').count(), 'tarjetas hechas: ' + done.map(x => x.t + ' ' + x.r.toFixed(2)).join(' | '));
+    await page.context().close();
+  });
+
+  await test('editando una tarjeta, un cambio desde otra pestaña no borra lo escrito ni quita el foco', async () => {
+    const page = await open({ state: seeded(5) });
+    await page.locator('[data-edit]').first().click();
+    await page.fill('#nameInput', 'Orar al amanecer');
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('five.v1'));
+      s.days[FIVE.todayKey()] = { agua: true };
+      const v = JSON.stringify(s);
+      localStorage.setItem('five.v1', v);
+      window.dispatchEvent(new StorageEvent('storage', { key: 'five.v1', newValue: v }));
+    });
+    ok(await page.inputValue('#nameInput') === 'Orar al amanecer', 'se perdió lo escrito');
+    ok(await page.evaluate(() => document.activeElement.id) === 'nameInput', 'se perdió el foco');
+    await page.keyboard.press('Enter');
+    ok(await page.locator('.action', { hasText: 'Orar al amanecer' }).count(), 'no se guardó el nombre');
+    ok(!page.errors.length, page.errors.join(' | '));
+    await page.context().close();
+  });
+
+  await test('mensajes: oculto no deja su botón al teclado; con el foco encima no se cierra', async () => {
+    const page = await open({ state: seeded(2) });
+    await page.evaluate(() => FIVE.notify('Prueba', { label: 'Compartir', run() {} }));
+    await page.focus('.notice-btn');
+    await page.waitForTimeout(9600);
+    ok(await page.evaluate(() => document.getElementById('notice').classList.contains('show')), 'se cerró con el foco encima');
+    await page.evaluate(() => document.activeElement.blur());
+    await page.waitForTimeout(9300);
+    ok(!(await page.evaluate(() => document.getElementById('notice').classList.contains('show'))), 'no se cerró después');
+    ok(await page.evaluate(() => getComputedStyle(document.querySelector('.notice-btn')).visibility) === 'hidden', 'el botón oculto sigue accesible');
+    await page.context().close();
+  });
+
+  await test('si el navegador no deja guardar, se avisa en vez de fallar en silencio', async () => {
+    const page = await open({ state: seeded(2) });
+    await page.evaluate(() => { Storage.prototype.setItem = function () { throw new DOMException('lleno', 'QuotaExceededError'); }; });
+    await page.locator('.action').first().locator('.check').click();
+    await page.waitForFunction(() => /No se pudo guardar/.test(document.getElementById('notice').textContent), null, { timeout: 3000 });
+    ok(await page.locator('.action.done').count() === 1, 'la marca no se ve en pantalla');
     ok(!page.errors.length, page.errors.join(' | '));
     await page.context().close();
   });

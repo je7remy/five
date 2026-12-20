@@ -25,6 +25,18 @@
     missionJust: null
   };
 
+  // Si el navegador no deja guardar (almacenamiento lleno o bloqueado), se avisa una vez:
+  // antes fallaba en silencio y lo marcado se perdía al cerrar.
+  var saveWarned = false;
+  F.onSaveError = function () {
+    if (saveWarned) return;
+    saveWarned = true;
+    setTimeout(function () {
+      F.notify('No se pudo guardar en este dispositivo: el almacenamiento está lleno o bloqueado. ' +
+        (F.cloud.hasSession() ? 'Tu copia en la nube sigue guardándose.' : 'Lo que marques podría perderse al cerrar la app.'));
+    }, 0);
+  };
+
   function commit() {
     var done = F.checkChallenges(state);
     F.ensureMissions(state);
@@ -168,21 +180,26 @@
   }
 
   /** Redibuja la tarjeta en edición sin perder lo escrito en el nombre. */
-  function rerenderEditing() {
-    var input = document.getElementById('nameInput');
-    var value = input ? input.value : null;
-    var mini = document.getElementById('miniInput');
-    var miniValue = mini ? mini.value : null;
-    var comp = document.getElementById('compInput');
-    var compValue = comp ? comp.value : null;
-    F.renderActions(state, ui);
-    var compAgain = document.getElementById('compInput');
-    if (compAgain && compValue !== null) compAgain.value = compValue;
-    var again = document.getElementById('nameInput');
-    if (again && value !== null) again.value = value;
-    var miniAgain = document.getElementById('miniInput');
-    if (miniAgain && miniValue !== null) miniAgain.value = miniValue;
+  /**
+   * Redibuja sin perder lo que se está escribiendo en la tarjeta en edición (nombre, versión
+   * mínima, enlace o nuevo hábito), ni el foco ni la posición del cursor.
+   */
+  var TYPING = ['nameInput', 'miniInput', 'compInput', 'replaceInput'];
+  function keepTyping(draw) {
+    var vals = {}, act = document.activeElement;
+    var focused = act && TYPING.indexOf(act.id) !== -1 ? act.id : null, sel = null;
+    if (focused) { try { sel = [act.selectionStart, act.selectionEnd]; } catch (_) {} }
+    TYPING.forEach(function (id) { var el = document.getElementById(id); if (el) vals[id] = el.value; });
+    draw();
+    TYPING.forEach(function (id) { var el = document.getElementById(id); if (el && vals[id] !== undefined) el.value = vals[id]; });
+    var again = focused && document.getElementById(focused);
+    if (again && document.activeElement !== again) {
+      again.focus({ preventScroll: true });
+      // Los campos de tipo url no admiten selección: se ignora.
+      try { if (sel && sel[0] !== null) again.setSelectionRange(sel[0], sel[1]); } catch (_) {}
+    }
   }
+  function rerenderEditing() { keepTyping(function () { F.renderActions(state, ui); }); }
 
   /** Reconocimiento al marcar: +XP, día completo, metas de racha y subida de nivel. */
   function celebrate(id, key, added, levelBefore, gained, earnedBefore, how) {
@@ -1003,6 +1020,8 @@
   function checkDayChange() {
     var t = F.todayKey();
     if (t === lastToday) return;
+    // Editando una tarjeta o el perfil: se espera a que termine (se vuelve a mirar cada 30 s).
+    if (ui.editing || ui.profileEdit) return;
     var wasOnToday = ui.selected === lastToday;
     lastToday = t;
     commit(); // misiones del día nuevo (las de ayer sin cumplir caducan sin más)
@@ -1013,7 +1032,11 @@
 
   // ── Otras pestañas: mantener los datos sincronizados ──────
   window.addEventListener('storage', function (e) {
-    if (e.key === 'five.v1') { state = F.load(); if (!ui.profileEdit) render(); }
+    if (e.key !== 'five.v1') return;
+    state = F.load();
+    if (ui.profileEdit) return;
+    // Con una tarjeta en edición, lo que se está escribiendo no se pierde.
+    if (ui.editing) keepTyping(render); else render();
   });
 
   // Pide al navegador que no borre estos datos por falta de espacio.
