@@ -1310,6 +1310,19 @@ test('rendimiento: generar y comprobar con años de historial es rápido', () =>
   eq(F.activeHabits(s).length, Object.keys(s.missions).length);
 });
 
+console.log('Guardado local');
+
+test('si el navegador no deja guardar, F.save devuelve false y avisa (antes fallaba en silencio)', () => {
+  const real = ctx.localStorage.setItem, seen = [];
+  ctx.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  F.onSaveError = e => seen.push(e.message);
+  try {
+    eq(F.save(fresh()), false);
+    eq(seen, ['QuotaExceededError']);
+  } finally { ctx.localStorage.setItem = real; delete F.onSaveError; }
+  eq(F.save(fresh()), true);
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); passed++; console.log('  ✓ ' + name); }

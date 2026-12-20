@@ -251,7 +251,7 @@
           '</span>' +
           count + minus +
           (comp ? '<a class="comp" href="' + esc(comp) + '" target="_blank" rel="noopener noreferrer" aria-label="Abrir ' + esc(F.companionLabel(comp)) + ' para acompañar «' + esc(name || 'este hábito') + '»" title="' + esc(F.companionLabel(comp)) + '">♪</a>' : '') +
-          '<button class="edit" data-edit="' + def.id + '" aria-label="Editar nombre y color">✎</button>' +
+          '<button class="edit" data-edit="' + def.id + '" aria-label="Editar ' + (name ? '«' + esc(name) + '»' : 'este hábito') + ': nombre, color y avisos">✎</button>' +
           (ui.timing === def.id && name && measured(state, def.id, key) ? timePanel(state, def.id, key) : '') +
         '</div>';
     }).join('');
@@ -291,8 +291,9 @@
       var n = F.countDone(state, key);
       var future = key > today;
       var cls = 'day' + (key === today ? ' today' : '') + (key === ui.selected ? ' sel' : '') +
-        (n === 5 ? ' full' : '');
+        (n === 5 ? ' full' : n >= 2 ? ' hi' : ''); // `hi`: fondo más claro, el número pasa a texto claro (contraste AA)
       cells.push('<button class="' + cls + '" data-date="' + key + '"' + (future ? ' disabled' : '') +
+        (key === today ? ' aria-current="date"' : '') + (future ? '' : ' aria-pressed="' + (key === ui.selected) + '"') +
         ' style="--lvl:' + (n / 5) + '" aria-label="' + F.longDate(key) + ', ' + n + ' de 5">' + d + '</button>');
     }
     $('calGrid').innerHTML = cells.join('');
@@ -530,7 +531,31 @@
       t.appendChild(b);
     }
     t.classList.add('show');
+    // Tiempo para leerlo: más largo si el mensaje es largo (las celebraciones juntan varias frases).
+    t._left = Math.max(action ? 9000 : 5200, String(text).length * 70);
+    t._from = Date.now();
     clearTimeout(t._timer);
-    t._timer = setTimeout(function () { t.classList.remove('show'); }, action ? 9000 : 5200);
+    if (!t._paused) t._timer = setTimeout(hideNotice, t._left);
+    if (!t._bound) {
+      t._bound = true;
+      // Con el puntero o el foco encima, el mensaje espera (WCAG 2.2.1: tiempo ajustable).
+      var pause = function () {
+        if (t._paused) return;
+        t._paused = true;
+        clearTimeout(t._timer);
+        t._left = Math.max(1500, t._left - (Date.now() - t._from));
+      };
+      var resume = function () {
+        if (!t._paused || t.matches(':hover') || t.contains(document.activeElement)) return;
+        t._paused = false;
+        t._from = Date.now();
+        if (t.classList.contains('show')) t._timer = setTimeout(hideNotice, t._left);
+      };
+      t.addEventListener('mouseenter', pause);
+      t.addEventListener('focusin', pause);
+      t.addEventListener('mouseleave', resume);
+      t.addEventListener('focusout', function () { setTimeout(resume, 0); });
+    }
   };
+  function hideNotice() { $('notice').classList.remove('show'); }
 })(window.FIVE);

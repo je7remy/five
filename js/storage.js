@@ -119,8 +119,15 @@
     return normalize(raw);
   };
 
+  /**
+   * Guarda en este dispositivo. Devuelve false si el navegador no lo permitió (almacenamiento lleno
+   * o bloqueado): los datos siguen en memoria y `F.onSaveError` (app.js) avisa a la persona.
+   */
   F.save = function (state) {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) { /* sin almacenamiento: queda en memoria */ }
+    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) {
+      if (F.onSaveError) F.onSaveError(e);
+      return false;
+    }
   };
 
   // ── Dueño de los datos de este dispositivo ───────────────

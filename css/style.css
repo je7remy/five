@@ -66,6 +66,7 @@ button:focus-visible, .action:focus-visible { outline: 2px solid var(--muted); o
   background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
   font-size: .78rem; animation: fade .18s ease;
 }
+.xp-panel:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
 .xp-line { color: var(--muted); font-family: var(--mono); font-size: .68rem; margin-bottom: 8px; }
 .ml { list-style: none; display: grid; gap: 8px; }
 .ml li { display: grid; gap: 2px; }
@@ -120,6 +121,7 @@ button:focus-visible, .action:focus-visible { outline: 2px solid var(--muted); o
   color: var(--muted);
   background: rgba(232, 235, 241, calc(.03 + var(--lvl) * .26));
 }
+.cal-grid .day.hi { color: var(--text); }
 .cal-grid .day.full { color: var(--ink); background: rgba(232, 235, 241, .82); }
 .cal-grid .day.today { box-shadow: inset 0 0 0 1px var(--muted); }
 .cal-grid .day.sel { box-shadow: inset 0 0 0 1.5px var(--text); color: var(--text); }
@@ -209,7 +211,8 @@ button.sl-sum:hover { color: var(--text); }
 .streak { flex: none; display: grid; justify-items: center; line-height: 1; min-width: 34px; }
 .streak b { font-family: var(--mono); font-size: 1.35rem; font-weight: 700; color: var(--c); }
 .streak small { font-family: var(--mono); font-size: .54rem; letter-spacing: .06em; color: var(--muted); margin-top: 3px; }
-.action.pending .streak { opacity: .55; }
+/* Racha en juego (hoy sin marcar): el número se atenúa; «días» sigue legible (contraste AA). */
+.action.pending .streak b { opacity: .7; }
 .name.empty { color: var(--muted); font-weight: 500; font-style: italic; }
 .meta { font-family: var(--mono); font-size: .66rem; letter-spacing: .04em; color: var(--muted); }
 .mark { color: var(--c); }
@@ -255,10 +258,10 @@ button.sl-sum:hover { color: var(--text); }
   content: ""; width: 6px; height: 11px; margin-top: -2px;
   border: solid var(--c); border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
-.action.done .meta, .action.done .name.empty, .action.done .edit, .action.done .hint { color: rgba(11, 12, 16, .62); }
+.action.done .meta, .action.done .name.empty, .action.done .edit, .action.done .hint { color: rgba(11, 12, 16, .8); } /* .8: ≥ 4,5:1 sobre los diez colores de la paleta (WCAG AA) */
 .action.done .badge { color: var(--ink); border-color: rgba(11, 12, 16, .35); }
 .action.done .streak b { color: var(--ink); }
-.action.done .streak small { color: rgba(11, 12, 16, .62); }
+.action.done .streak small { color: rgba(11, 12, 16, .8); }
 .action.done .track { background: rgba(11, 12, 16, .16); }
 .action.done .fill { background: var(--ink); }
 .action.done .name-input { color: var(--ink); background: rgba(255, 255, 255, .35); border-color: rgba(11, 12, 16, .3); }
@@ -313,6 +316,8 @@ button.sl-sum:hover { color: var(--text); }
   transition: opacity .3s ease, transform .3s ease;
 }
 .notice.show { opacity: 1; transform: translate(-50%, 0); }
+/* Oculto, su botón no recibe el foco del teclado ni lo lee el lector de pantalla. */
+.notice:not(.show) .notice-btn { visibility: hidden; }
 
 /* Móviles estrechos (360 px): un poco más compacto para que quepan las cinco sin apretar */
 @media (max-width: 380px) {
@@ -355,7 +360,7 @@ button.sl-sum:hover { color: var(--text); }
   flex: none; width: 36px; height: 36px; margin: -4px -10px -4px -4px; border-radius: 12px;
   color: var(--muted); font-size: 1.15rem; line-height: 1; opacity: .8;
 }
-.action.done .minus { color: rgba(11, 12, 16, .62); }
+.action.done .minus { color: rgba(11, 12, 16, .8); }
 .minus:active { transform: scale(.9); }
 
 /* Editor: veces al día y avisos */
@@ -379,6 +384,7 @@ button.sl-sum:hover { color: var(--text); }
 .chip button { width: 30px; height: 30px; border-radius: 50%; color: var(--muted); font-size: 1rem; }
 .chip.add { padding: 0 14px; color: var(--c); cursor: pointer; overflow: hidden; }
 .chip.add input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; font-size: 16px; }
+.chip.add:focus-within { outline: 2px solid var(--muted); outline-offset: 2px; } /* el campo de hora es invisible: el foco se ve en la pastilla */
 .push-on {
   min-height: 40px; padding: 0 14px; border-radius: 10px; font-weight: 600; font-size: .86rem;
   border: 1px solid var(--c); color: var(--c); justify-self: start; align-self: flex-start;
@@ -698,7 +704,7 @@ body.setup-open { overflow: hidden; }
   display: block; margin-bottom: 3px; font-family: var(--mono); font-size: .6rem; font-weight: 700;
   letter-spacing: .18em; text-transform: uppercase; color: var(--c);
 }
-.action.done .focus-tag { color: rgba(11, 12, 16, .7); }
+.action.done .focus-tag { color: rgba(11, 12, 16, .8); }
 .achieve-sec { gap: 6px; }
 .achieve-btn {
   min-height: 46px; border-radius: 12px; font-weight: 750; font-size: .98rem; color: var(--ink);
@@ -983,9 +989,11 @@ body.share-open { overflow: hidden; }
   background: color-mix(in srgb, var(--rk) 12%, transparent); border: 1px solid color-mix(in srgb, var(--rk) 35%, transparent); }
 .rk-path { list-style: none; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 12px 0 8px; }
 .rk-step { display: grid; justify-items: center; gap: 3px; font-family: var(--mono); font-size: .52rem; letter-spacing: .04em;
-  color: var(--muted2); opacity: .45; padding: 6px 0; border-radius: 8px; }
+  color: var(--muted2); padding: 6px 0; border-radius: 8px; }
 .rk-step .rk-glyph { font-size: 1.05rem; }
-.rk-step.on { opacity: 1; color: var(--muted); }
+/* Rangos aún no alcanzados: el símbolo se atenúa; el nombre se mantiene legible (contraste AA). */
+.rk-step:not(.on) .rk-glyph { opacity: .45; }
+.rk-step.on { color: var(--muted); }
 .rk-step.cur { color: var(--text); background: color-mix(in srgb, var(--rk) 10%, transparent); }
 .nu { list-style: none; display: grid; gap: 5px; }
 .nu li { display: flex; gap: 10px; font-size: .78rem; }
