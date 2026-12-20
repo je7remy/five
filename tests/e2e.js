@@ -303,6 +303,8 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
       ok(JSON.stringify(again) === JSON.stringify(ids), 'cambiaron al recargar');
       await page.locator('#missions .ms-row').first().click();
       ok(await page.locator('#missions .ms-more').count() === 1, 'no se ve el detalle');
+      ok(/Se (comprueba|basa)/.test(await page.locator('#missions .ms-src').innerText()), 'el detalle no dice con qué se comprueba');
+      ok(!(await overflow(page)), 'el detalle desborda a ' + vp.width + ' px');
       await page.click('#missions .ms-head');
       ok(!(await page.locator('#missions .ms').count()), 'no se pliega');
       await page.reload(); await page.waitForSelector('#missions .ms-head');
