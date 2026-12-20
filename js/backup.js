@@ -112,6 +112,8 @@
     if (isObj(d.earned)) for (var e in d.earned) if (typeof d.earned[e] === 'string' && DATE.test(d.earned[e])) out.earned[e] = d.earned[e];
     out.purchases = {};
     if (isObj(d.purchases)) for (var p in d.purchases) if (num(d.purchases[p])) out.purchases[p] = stamp(d.purchases[p]);
+    out.refunds = {};
+    if (isObj(d.refunds)) for (var rf in d.refunds) if (num(d.refunds[rf])) out.refunds[rf] = stamp(d.refunds[rf]);
     out.challenges = {};
     if (isObj(d.challenges)) for (var c in d.challenges) {
       var ch = d.challenges[c];

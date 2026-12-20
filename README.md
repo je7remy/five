@@ -281,6 +281,9 @@ Bajo la fecha hay una línea de sueño. Por la noche tocas **☾ Me acuesto** y 
   el aviso no se da por enviado: se reintenta en las siguientes ejecuciones, hasta 3 intentos (`push_subs.fails`).
   Un reintento lleva la misma etiqueta y el mismo `Topic`, así que no aparece como dos notificaciones. Las reglas
   están en `supabase/functions/recordatorios/logic.ts` y tienen pruebas en `tests/run.js`.
+- Si el navegador renueva o caduca la suscripción (`pushsubscriptionchange`), el Service Worker se vuelve a suscribir
+  solo. La nueva se guarda en la nube en cuanto se abre la app (y se borra la antigua); si el navegador la perdió sin
+  renovarla, la app la recrea al abrirse, sin volver a pedir permiso.
 - Configuración en Supabase (una vez):
   1. Crea en Vault los secretos `vapid_public`, `vapid_private` y `recordatorios_secret` (instrucciones al principio
      de `supabase/push.sql`). Las claves VAPID y el secreto del cron viven en Vault, nunca en el repositorio.
@@ -317,6 +320,9 @@ reduce a 192×192 antes de guardarse, para que sincronice rápido.
 - **Gastar no baja tu nivel ni tu XP total.** Lo que baja es el **saldo para gastar**: XP total menos el precio de lo comprado.
   Cada acción que marcas suma al saldo.
 - Si al desmarcar días la XP queda por debajo de lo gastado, el saldo se queda en 0 y **lo comprado se conserva**.
+- **Doble gasto sin conexión**: si dos dispositivos gastan el mismo saldo en cosas distintas antes de sincronizar, al
+  fusionar se devuelve la compra más reciente que sobra (la app avisa) y el saldo vuelve a cuadrar. La XP y el historial
+  no cambian, y la decoración devuelta se puede volver a comprar.
 - Para comprar hay que tocar dos veces: la primera vez el botón cambia a «Confirmar». Lo comprado se pone al momento.
 - Toca **Usar** o **En uso** para poner o quitar una decoración.
 - Arriba se ven por separado la **XP acumulada**, la **disponible** y la **gastada**. Los filtros separan por tipo y
@@ -435,8 +441,10 @@ Es opcional: sin configurar, la app funciona igual, pero solo en ese dispositivo
 - Si los datos del dispositivo se pierden o se reinician, la app descarga la nube antes de subir nada: nunca sube un
   estado vacío encima de tu historial. Cada petición tiene un tiempo límite de 20 s y, si el servidor rechaza la sesión,
   se renueva una vez y se repite.
-- Cerrar sesión no borra nada del dispositivo. Si después entras con **otra** cuenta en ese mismo dispositivo, el historial
-  que haya en él se combina con esa cuenta.
+- Cerrar sesión no borra nada del dispositivo. Si después entras con **otra** cuenta en ese mismo dispositivo, su historial
+  **no** se mezcla con el de la cuenta anterior: los datos de la anterior se apartan en el dispositivo
+  (`five.v1.account.<id>`) y vuelven en cuanto esa cuenta entra de nuevo. Los datos creados antes de entrar por primera
+  vez pasan a la primera cuenta con la que entras.
 - **Tus datos**: en el mismo panel, «Descargar mis datos» guarda todo el historial en un archivo `.json` que es tuyo
   (puedes guardarlo en Drive, en el correo o donde quieras). «Importar» lo combina con lo que ya hay, con la misma
   fusión sin pérdidas; no hace falta sesión. Antes de combinar, la copia se revisa: fechas, hábitos, metas y horas que

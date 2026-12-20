@@ -187,6 +187,78 @@ test('importar un archivo exportado lo combina sin borrar', () => {
   ok(F.isDone(m, 'orar', ago(1)) && F.isDone(m, 'agua', ago(50)));
 });
 
+console.log('Tienda: doble gasto sin conexión');
+
+/** Estado con al menos `min` XP de historial real (días marcados). */
+function withXp(min) {
+  const s = fresh();
+  for (let i = 1; F.computeXp(s) < min; i++) s.days[ago(i)] = { orar: true, agua: true };
+  s.xp = F.computeXp(s);
+  return s;
+}
+
+test('dos dispositivos gastan el mismo saldo: se devuelve la compra más reciente y el saldo no queda en 0', () => {
+  const base = withXp(150); ok(base.xp < 250, 'XP de partida: ' + base.xp);
+  const phone = copy(base), laptop = copy(base);
+  phone.purchases['b-calma'] = 1000;   // 100 XP
+  laptop.purchases['f-brote'] = 2000;  // 150 XP, más reciente
+  [F.mergeStates(phone, laptop), F.mergeStates(laptop, phone)].forEach(m => {
+    eq(Object.keys(m.purchases), ['b-calma']);
+    eq(m.refunds, { 'f-brote': 2000 });
+    eq(F.balance(Object.assign(m, { xp: F.computeXp(m) })), base.xp - 100);
+    eq(Object.keys(m.days).length, Object.keys(base.days).length, 'historial intacto');
+  });
+});
+
+test('la devolución viaja: una copia vieja con la compra no la recupera, volver a comprarla sí vale', () => {
+  const base = withXp(150);
+  const phone = copy(base), laptop = copy(base);
+  phone.purchases['b-calma'] = 1000; laptop.purchases['f-brote'] = 2000;
+  const merged = F.mergeStates(phone, laptop);
+  const again = F.mergeStates(laptop, merged);
+  ok(!again.purchases['f-brote'], 'la copia vieja revivió la compra devuelta');
+  const rebuy = copy(again); rebuy.purchases['f-brote'] = 5000;
+  rebuy.days[ago(40)] = { orar: true, agua: true, ejercicio: true, hobby: true, quinta: true };
+  for (let i = 41; F.computeXp(rebuy) < 260; i++) rebuy.days[ago(i)] = { orar: true, agua: true, ejercicio: true };
+  const after = F.mergeStates(again, rebuy);
+  eq(after.purchases['f-brote'], 5000, 'la compra nueva se conserva');
+  eq(Object.keys(F.mergeStates(after, laptop).purchases).sort(), ['b-calma', 'f-brote']);
+});
+
+test('sin doble gasto no se devuelve nada; si la XP bajó al desmarcar, lo comprado se conserva', () => {
+  const base = withXp(300);
+  const a = copy(base), b = copy(base);
+  a.purchases['b-calma'] = 1000; b.purchases['f-brote'] = 2000;
+  const m = F.mergeStates(a, b);
+  eq(Object.keys(m.purchases).sort(), ['b-calma', 'f-brote']); eq(m.refunds, {});
+  const c = copy(m); for (const k in c.days) delete c.days[k]; // XP 0, compras ya hechas
+  eq(Object.keys(F.mergeStates(c, m).purchases).sort(), ['b-calma', 'f-brote']);
+});
+
+test('importar una copia conserva las devoluciones', () => {
+  const d = F.normalize(null); d.refunds = { 'f-brote': 2000, raro: 'x' };
+  eq(F.cleanImport(d).refunds, { 'f-brote': 2000 });
+});
+
+console.log('Cuentas en el mismo dispositivo');
+
+test('apartar y recuperar los datos de una cuenta', () => {
+  const s = withXp(50);
+  eq(F.dataOwner(), '');
+  F.setDataOwner('cuenta-a'); eq(F.dataOwner(), 'cuenta-a');
+  ok(F.parkState('cuenta-a', s));
+  eq(Object.keys(F.parkedState('cuenta-a').days).length, Object.keys(s.days).length);
+  eq(F.parkedState('cuenta-b'), null);
+  F.dropParked('cuenta-a'); eq(F.parkedState('cuenta-a'), null);
+});
+
+test('volver a la cuenta apartada fusiona sus datos con un estado vacío sin perder nada', () => {
+  const mine = withXp(80), empty = F.normalize(null);
+  const m = F.mergeStates(empty, mine);
+  eq(Object.keys(m.days).sort(), Object.keys(mine.days).sort());
+  eq(m.actions, mine.actions);
+});
+
 console.log('Rangos y niveles');
 
 test('rangos por nivel: Semilla 1, Brote 5, Raíz 10, Roble 20, Cumbre 30, Faro 50', () => {

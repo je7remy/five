@@ -38,9 +38,20 @@
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (_) { return 'UTC'; }
   }
 
+  /**
+   * Última suscripción guardada en la nube desde este dispositivo ('five.pushEndpoint'). Si el
+   * navegador la renovó (pushsubscriptionchange en sw.js), la antigua se borra al guardar la nueva.
+   */
+  var LAST = 'five.pushEndpoint';
+  function lastEndpoint() { try { return localStorage.getItem(LAST) || ''; } catch (_) { return ''; } }
+  function setLast(e) { try { if (e) localStorage.setItem(LAST, e); else localStorage.removeItem(LAST); } catch (_) {} }
+  function forget(endpoint) {
+    return F.cloud.api('/rest/v1/push_subs?endpoint=eq.' + encodeURIComponent(endpoint), { method: 'DELETE' });
+  }
+
   /** Guarda (o actualiza) la suscripción de este dispositivo en la nube. */
   function save(sub) {
-    var j = sub.toJSON();
+    var j = sub.toJSON(), prev = lastEndpoint();
     return F.cloud.api('/rest/v1/push_subs', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -48,15 +59,27 @@
         endpoint: j.endpoint, user_id: F.cloud.userId(), p256dh: j.keys.p256dh, auth: j.keys.auth,
         tz: timeZone(), updated_at: new Date().toISOString()
       })
+    }).then(function (r) {
+      setLast(j.endpoint);
+      if (prev && prev !== j.endpoint) return forget(prev).catch(function () {}).then(function () { return r; });
+      return r;
     });
   }
+  push.lastEndpoint = lastEndpoint;
 
   /** Mira el estado real (permiso + suscripción) sin pedir nada. */
   push.refresh = function () {
     if (!push.supported()) return Promise.resolve(set('unsupported'));
     if (!F.cloud.hasSession()) return Promise.resolve(set('needs-login'));
     if (Notification.permission === 'denied') return Promise.resolve(set('denied'));
-    return registration().then(function (reg) { return reg.pushManager.getSubscription(); })
+    return registration().then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (sub) {
+        // Los avisos estaban activos aquí y el navegador perdió la suscripción sin que el SW pudiera
+        // renovarla: con el permiso ya concedido se vuelve a suscribir sin preguntar nada.
+        if (sub || Notification.permission !== 'granted' || !lastEndpoint()) return sub;
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(F.CLOUD.vapid) }).catch(function () { return null; });
+      });
+    })
       .then(function (sub) {
         if (!sub || Notification.permission !== 'granted') return set('off');
         set('on');
@@ -86,8 +109,8 @@
     return registration().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
       if (!sub) return;
       var endpoint = sub.endpoint;
-      return F.cloud.api('/rest/v1/push_subs?endpoint=eq.' + encodeURIComponent(endpoint), { method: 'DELETE' })
-        .catch(function () {})
+      return forget(endpoint)
+        .then(function () { setLast(''); }, function () {})
         .then(function () { return sub.unsubscribe(); });
     }).then(function () { set('off'); }, function () { set('off'); });
   };
@@ -104,6 +127,11 @@
       return 'Aviso enviado. Debería llegarte en unos segundos.';
     }, function (err) { return 'No se pudo pedir la prueba: ' + (err && err.message || err); });
   };
+
+  // El SW renovó la suscripción mientras la app estaba abierta: se guarda ya la nueva.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {
+    if (e.data && e.data.type === 'push-renewed') push.refresh();
+  });
 
   F.cloud.beforeLogout = function () { return push.status === 'on' ? push.disable() : Promise.resolve(); };
 })(window.FIVE);
