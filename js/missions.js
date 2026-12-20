@@ -74,7 +74,7 @@
     var first = list.filter(function (n) { return (n.name || '').trim(); })[0];
     var sg = first && suggestion(first.name);
     if (sg && 'unit' in sg) return sg.unit || '';
-    var u = F.CATEGORIES[cat].unit || '';
+    var u = F.CATEGORIES[cat].unit || F.CATEGORIES[cat].opt || '';
     if (u === 'veces' && F.goalOf(state, id) < 2) return '';
     return u;
   };
@@ -153,7 +153,7 @@
   function up(n, s) { return Math.ceil(n / s) * s; }
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
   /** Racha: cuántos días hacen falta y ventana con un día de margen (la racha que perdona también vale). */
-  function streakPlan(c, w) { var need = w - c.cur; return need >= 1 && need <= 7 ? { w: w, len: need + 1 } : null; }
+  function streakPlan(c, w) { var need = w - c.cur; return need >= 2 && need <= 7 ? { w: w, len: need + 1 } : null; }
   /** Tope de una sesión en esa categoría (minutos o páginas). */
   function cap(c) { return (F.CATEGORIES[c.cat] && F.CATEGORIES[c.cat].max) || (c.unit === 'pag' ? 100 : 120); }
   /** Un poco más que `n`: un paso o un 10 %, lo que sea mayor, sin pasar del tope. */
@@ -177,33 +177,35 @@
       plan: function (c) { return { w: c.adj < 0 ? 3 : 4, len: 5 }; } },
     { id: 'c-racha', kind: 'c', req: 'mark', type: 'streak', stages: [1, 4], measure: 'streak', tier: 2,
       plan: function (c) {
-        var need = clamp({ 1: 2, 2: 3, 3: 4, 4: 5 }[c.stage] + c.adj, 2, 6);
+        // Si una meta de racha (7, 14, 21…) está a 3 días o menos, el reto es llegar a ella.
+        var mark = F.nextMark ? F.nextMark(c.cur) : 0;
+        var need = mark && c.cur >= 2 && mark - c.cur >= 2 && mark - c.cur <= 3 ? mark - c.cur : clamp({ 1: 2, 2: 3, 3: 4, 4: 5 }[c.stage] + c.adj, 2, 6);
         var p = streakPlan(c, c.cur + need);
-        if (p) p.r = need >= 5 ? 3 : 2;
+        if (p) { p.r = need >= 5 ? 3 : 2; p.b = c.cur; if (mark === c.cur + need) p.y = 'mark'; }
         return p;
       } },
     { id: 'c-semana', kind: 'c', req: 'mark', type: 'days', stages: [2, 4], measure: 'days', tier: 2,
       plan: function (c) {
         // Un día más de lo que sueles (últimos 30 días), entre 3 y 7: progresión gradual con techo.
         var w = clamp(Math.round(c.freq30 * 7) + 1 + c.adj, 3, 7);
-        return { w: w, len: 7, b: Math.round(c.freq30 * 7), r: w >= 6 ? 3 : 2 };
+        return { w: w, len: 7, b: Math.round(c.freq30 * 7), r: w >= 6 ? 3 : 2, y: 'freq' };
       } },
     { id: 'c-record', kind: 'c', req: 'mark', type: 'record', stages: [3, 4], measure: 'streak', tier: 4,
-      plan: function (c) { return c.best >= 7 && c.adj >= 0 ? streakPlan(c, c.best + 1) : null; } },
+      plan: function (c) { var p = c.best >= 7 && c.adj >= 0 ? streakPlan(c, Math.max(c.best + 1, c.cur + 2)) : null; if (p) p.b = c.best; return p; } },
     // Con minutos o páginas (ejercicio, lectura, meditación, caminata, estudio, idiomas, movilidad, proyectos, orden).
     { id: 'c-sesiones', kind: 'c', req: 'amount', type: 'sessions', units: ['min', 'pag'], stages: [1, 3], measure: 'qdays', tier: 2,
       plan: function (c) {
         if (!c.day30) return null; // primero se aprende a anotar con la diaria «Sesión de hoy»
-        var q = Math.min(cap(c), c.usual);
-        var w = clamp(c.sessions7 + 1 + c.adj, 2, 6);
-        return { w: w, len: 7, q: q, r: w >= 5 ? 3 : 2 };
+        var q = c.adj < 0 ? Math.max(step(c.unit), up(c.usual * 0.75, step(c.unit))) : Math.min(cap(c), c.usual);
+        var w = clamp(c.sessions7 + 1 + Math.min(0, c.adj), 2, 5);
+        return { w: w, len: 7, q: q, b: c.usual, r: w >= 5 ? 3 : 2 };
       } },
     { id: 'c-tiempo', kind: 'c', req: 'amount', type: 'total', units: ['min', 'pag'], stages: [2, 4], measure: 'qsum', tier: 3,
       plan: function (c) {
         if (!c.day30) return null;
         var s = step(c.unit), wk = c.week || c.base * 3;
-        var w = Math.min(cap(c) * 5, up(wk * (1 + 0.1 * (1 + c.adj)), s));
-        return w > (c.week || 0) ? { w: w, len: 7, b: c.week || 0 } : null;
+        var w = Math.max(s * 2, Math.min(cap(c) * 5, up(wk * (c.adj < 0 ? 1 + 0.1 * c.adj : 1 + 0.1 * (1 + c.adj)), s)));
+        return { w: w, len: 7, b: c.week || 0 };
       } },
     { id: 'c-mejor', kind: 'c', req: 'amount', type: 'best', units: ['min', 'pag'], stages: [3, 4], measure: 'qmax', tier: 4,
       plan: function (c) {
@@ -230,7 +232,11 @@
     { id: 'd-vuelta', kind: 'd', req: 'mark', type: 'comeback', stages: [1, 4], measure: 'days', tier: 1,
       plan: function (c) { return c.total && !c.cur ? { w: 1, len: 1 } : null; } },
     { id: 'd-sesion', kind: 'd', req: 'amount', type: 'session', units: ['min', 'pag'], stages: [1, 4], measure: 'qmax', tier: 1,
-      plan: function (c) { return { w: Math.min(cap(c), c.usual || c.base), len: 1, b: c.usual || 0 }; } },
+      plan: function (c) {
+        var w = c.usual || c.base, s = step(c.unit);
+        if (c.adj < 0) w = Math.max(s, up(w * (c.adj < -1 ? 0.5 : 0.75), s)); // más asequible, sin bajar de un paso
+        return { w: Math.min(cap(c), w), len: 1, b: c.usual || 0 };
+      } },
     { id: 'd-mas', kind: 'd', req: 'amount', type: 'more', units: ['min', 'pag'], stages: [2, 4], measure: 'qmax', tier: 2,
       plan: function (c) {
         if (!c.usual || c.usual >= cap(c) || c.adj < 0) return null;
@@ -238,6 +244,17 @@
       } },
     { id: 'd-noche', kind: 'd', req: 'log', type: 'night', units: ['noche'], stages: [1, 4], measure: 'qdays', tier: 1,
       plan: function () { return { w: 1, len: 1, q: 1 }; } },
+
+    // Variación de la misma exigencia: dos sesiones de tu duración habitual en tres días.
+    { id: 'c-dos', kind: 'c', req: 'amount', type: 'pair', units: ['min', 'pag'], stages: [1, 4], measure: 'qdays', tier: 2,
+      plan: function (c) {
+        if (!c.day30) return null;
+        var s = step(c.unit), q = c.adj < 0 ? Math.max(s, up(c.usual * 0.75, s)) : c.adj > 0 ? Math.min(cap(c), nudge(c.usual, c)) : c.usual;
+        return { w: 2, len: 3, q: q, b: c.usual };
+      } },
+    // Descanso: esta noche, a tu hora (se comprueba mañana con la hora de «Me acuesto»).
+    { id: 'd-esta-noche', kind: 'd', req: 'bed', type: 'tonight', units: ['noche'], stages: [1, 4], measure: 'bedBy', tier: 1, needsBed: true,
+      plan: function (c) { return { w: 1, len: 2, q: c.bed }; } },
 
     // ── Primera versión (retiradas: solo para medir y mostrar las que ya estaban guardadas) ──
     { id: 'g-arranque', retired: true, measure: 'days', tier: 1, plan: function () { return null; } },
@@ -333,24 +350,40 @@
     var freq30 = span ? Math.min(1, recent30 / span) : 0;
     var cat = F.categoryOf(state, a, d), stage = 1;
     F.MISSION_STAGES.forEach(function (st) { if (total >= st.total && best >= st.best) stage = st.n; });
-    // Resultados de sus misiones anteriores (las resueltas: cumplidas o caducadas).
+    // Resultados de sus misiones anteriores (las resueltas: cumplidas o caducadas; las de un hábito
+    // anterior del hueco son de otra época y no cuentan).
     var prev = missionsOf(state, a, e).filter(function (m) { return m.d < d; });
-    var resolved = prev.filter(function (m) { return m.done || m.to < d; }).slice(-6);
-    var won = resolved.filter(function (m) { return m.done; }).length;
+    var resolved = prev.filter(function (m) { return m.done || m.to < d; });
+    var won = resolved.slice(-6).filter(function (m) { return m.done; }).length;
     var lastC = prev.filter(function (m) { return m.k === 'c'; }).pop();
     var failedC = !!(lastC && !lastC.done && lastC.to < d);
-    var rate = resolved.length ? won / resolved.length : 0;
-    var adj = 0;
-    if (resolved.length >= 3 && rate >= 0.8 && freq30 >= 0.6) adj = 1;
-    if ((resolved.length >= 2 && rate <= 0.4) || failedC) adj = -1;
+    var rate = resolved.length ? won / Math.min(6, resolved.length) : 0;
+    /*
+     * Nivel de exigencia, paso a paso con sus últimos resultados (de −2 a +1):
+     * - una misión caducada baja un paso (nunca más de dos: no se castiga, se facilita);
+     * - hacen falta dos cumplidas seguidas para subir uno, y el techo es +1: al ir bien se busca
+     *   variedad, no números cada vez más grandes.
+     */
+    var adj = 0, wins = 0;
+    resolved.slice(-8).forEach(function (m) {
+      if (m.done) { wins++; if (wins >= 2) { adj = Math.min(1, adj + 1); wins = 0; } }
+      else { wins = 0; adj = Math.max(-2, adj - 1); }
+    });
+    var streakWins = 0;
+    for (var r = resolved.length - 1; r >= 0 && resolved[r].done; r--) streakWins++;
+    // Tras un fallo, la siguiente nunca es más difícil que la que no salió (sin cadenas de retos crecientes).
+    var lastRes = resolved[resolved.length - 1];
+    var tierCap = lastRes && !lastRes.done ? (lastRes.r || 4) : 4;
+    var optional = !!F.CATEGORIES[cat].opt && !F.CATEGORIES[cat].unit;
     var sl = unit === 'noche' ? F.sleepTargetOf(state, a, d) : null;
     var meas = unit !== 'veces' && unit !== 'noche';
     return {
       e: e, cat: cat, unit: unit, goal: F.goalOf(state, a), total: total, best: best, cur: cur,
       recent7: recent7, freq30: freq30, week: meas ? week : 0, day30: meas ? day30 : 0, bestWeek: meas ? bestWeek : 0,
       usual: meas ? median(amounts) : 0, sessions7: sessions7,
-      base: F.CATEGORIES[cat].base || (unit === 'pag' ? 10 : 15), stage: failedC ? Math.max(1, stage - 1) : stage, histStage: stage,
+      base: F.CATEGORIES[cat].base || (unit === 'pag' ? 10 : 15), stage: stage, histStage: stage,
       adj: adj, rate: rate, resolved: resolved.length, failed: failedC, lastC: lastC || null, prev: prev,
+      streakWins: streakWins, tierCap: tierCap, optional: optional,
       bed: sl ? sl.bed : null, dur: sl ? sl.dur : F.SLEEP_GOOD
     };
   };
@@ -369,8 +402,11 @@
     var mine = c.prev.filter(function (m) { return m.k === kind; }), last = mine[mine.length - 1];
     var last3 = mine.slice(-3).map(function (m) { return m.t; });
     var lastT = last && tpl(last.t), lastName = last ? F.missionName(last.t, c.cat, last.u || c.unit, last) : '';
+    // Racha de retos cumplidos: se prefiere algo que no haya hecho en sus cinco últimas (variedad en vez de más números).
+    var last5 = c.streakWins >= 3 ? mine.slice(-5).map(function (m) { return m.t; }) : [];
     var scored = list.map(function (x) {
       var pen = 0;
+      if (last5.indexOf(x.t.id) !== -1) pen += 1;
       if (last && x.t.id === last.t) pen += 4;
       if (last3.indexOf(x.t.id) !== -1) pen += 1;
       if (lastName && nameFor(x.t, c, x.p) === lastName) pen += 2;
@@ -380,7 +416,7 @@
     });
     var min = Math.min.apply(null, scored.map(function (s) { return s.pen; }));
     var pool = scored.filter(function (s) { return s.pen === min; }).map(function (s) { return s.x; });
-    var sum = pool.reduce(function (n, x) { return n + x.w; }, 0), r = hash(seed) % sum;
+    var sum = pool.reduce(function (n, x) { return n + x.w; }, 0), r = (hash(seed) % 10000) / 10000 * sum;
     for (var i = 0; i < pool.length; i++) { r -= pool[i].w; if (r < 0) return pool[i]; }
     return pool[0];
   }
@@ -392,11 +428,29 @@
       if (c.stage < t.stages[0] || c.stage > t.stages[1]) return;
       if (t.units && t.units.indexOf(c.unit) === -1) return;
       if (t.needsBed && c.bed === null) return;
+      if (t.units && c.optional && !c.day30) return; // tiempo opcional: solo si ya lo anota
       if (extra && !extra(t)) return;
       var p = t.plan(c);
-      if (p) out.push({ t: t, p: p, w: t.units ? 2 : 1 });
+      if (p) out.push({ t: t, p: p, w: weight(t, p, c) });
     });
-    return out;
+    // Tras un fallo, nada más difícil que lo que no salió (si queda alguna opción así).
+    var capped = out.filter(function (x) { return (x.p.r || x.t.tier) <= c.tierCap; });
+    return capped.length ? capped : out;
+  }
+
+  /**
+   * Preferencias (pesos) para elegir: lo propio de la actividad, lo que tiene que ver con su
+   * progreso actual (una meta de racha o su récord a un paso) y, en hábitos que ya anotan minutos
+   * o páginas, retos medidos antes que simples días marcados.
+   */
+  function weight(t, p, c) {
+    var w = t.units ? 2 : 1;
+    if (p.y === 'mark') w *= 3;
+    if (t.id === 'c-record' && c.best - c.cur <= 3) w *= 3;
+    var measured = (c.unit === 'min' || c.unit === 'pag') && c.day30;
+    if (measured && !t.units) w *= t.type === 'streak' && p.y !== 'mark' ? 0.25 : 0.5;
+    if (measured && t.units && c.sessions7) w *= 1.5;
+    return w;
   }
 
   function build(pick, c, d) {
@@ -405,6 +459,7 @@
     if (pick.t.units) m.u = c.unit;
     if (pick.p.b) m.b = pick.p.b;
     if (c.adj) m.j = c.adj; // ajuste aplicado (para mostrar «más accesible» o «un poco más»)
+    if (pick.p.y) m.y = pick.p.y; // motivo especial: 'mark' (una meta de racha cerca), 'freq'…
     return m;
   }
 
@@ -536,7 +591,7 @@
       var m = state.missions[id], p = parts(id);
       if (!tpl(m.t) || m.to < today || p.d > today) return;
       if (F.epochOf(state, p.a, today) !== (m.e || '')) return;
-      if (latest[p.a + '|' + (m.e || '') + '|' + kindOf(id, m)] > p.d) return;
+      if (kindOf(id, m) === 'c' && latest[p.a + '|' + (m.e || '') + '|c'] > p.d) return;
       var have = F.missionProgress(state, id).have;
       if (have >= m.w && !m.done) { m.done = today; m.ch = now; fresh.push(id); }
       else if (have < m.w && m.done) { delete m.done; m.ch = now; }
@@ -606,13 +661,18 @@
     'c-sesiones': { ejercicio: 'Varias sesiones', lectura: 'Lecturas de la semana', meditacion: 'Sesiones de calma', caminata: 'Salidas de la semana',
       estudio: 'Sesiones de estudio', idiomas: 'Práctica constante', movilidad: 'Estiramientos de la semana', productividad: 'Bloques de trabajo',
       organizacion: 'Orden constante', general: 'Varias sesiones' },
-    'c-meta': { hidratacion: 'Días hidratado', alimentacion: 'Días con tu meta', general: 'Días con tu meta' }
+    'c-meta': { hidratacion: 'Días hidratado', alimentacion: 'Días con tu meta', general: 'Días con tu meta' },
+    'c-dos': { ejercicio: 'Dos entrenos', lectura: 'Dos lecturas', meditacion: 'Dos pausas', caminata: 'Dos salidas', estudio: 'Dos repasos',
+      idiomas: 'Dos prácticas', movilidad: 'Dos estiramientos', productividad: 'Dos bloques', organizacion: 'Dos ratos de orden',
+      espiritualidad: 'Dos momentos', escritura: 'Dos ratos de escritura', general: 'Dos sesiones' },
+    'c-semana': { escritura: 'Entradas de la semana' }
   };
   var BASE = {
     'c-arranque': 'Primeros días', 'c-tres-cinco': 'Cogiendo ritmo', 'c-racha': 'Racha de {w}', 'c-semana': 'flavor',
     'c-record': 'Nuevo récord', 'c-sesiones': 'Varias sesiones', 'c-tiempo': '{total} de la semana', 'c-mejor': '{best}',
     'c-meta': 'Días con tu meta', 'c-acostarse': 'A tu hora', 'c-noches': 'Registra tu descanso', 'c-duermes': 'Noches completas',
     'd-hoy': 'Hoy cuenta', 'd-vuelta': 'Vuelve hoy', 'd-sesion': '{session} de hoy', 'd-mas': 'Un poco más', 'd-noche': 'Anota tu noche',
+    'c-dos': 'Dos sesiones', 'd-esta-noche': 'Esta noche, a tu hora',
     'g-arranque': 'Primeros pasos', 'g-dos': 'Dos seguidos', 'g-tres': 'Tres de tres', 'g-cinco': 'flavor', 'g-racha': 'Racha de {w}',
     'g-frecuencia': 'Un día más', 'g-seis': 'Seis de siete', 'g-record': 'Nuevo récord', 'g-impecable': 'Semana impecable',
     'u-primera': 'Anota tu sesión', 'u-sesion': 'Sesión más larga', 'u-semana': 'Tu semana', 'u-record': 'Semana récord',
@@ -655,7 +715,7 @@
       'c-racha': 'Llega a ' + m.w + ' días seguidos con ' + q + '.',
       'c-semana': m.b >= m.w ? 'Mantén tu ritmo: ' + q + ' ' + m.w + ' de ' + len + ' días.'
         : 'Haz ' + q + ' ' + m.w + ' de ' + len + ' días' + (m.b ? ' (sueles hacerlo ' + days(m.b) + ' por semana)' : '') + '.',
-      'c-record': 'Supera tu mejor racha (' + days(m.w - 1) + '): llega a ' + m.w + ' seguidos.',
+      'c-record': 'Supera tu mejor racha (' + days(m.b || m.w - 1) + '): llega a ' + m.w + ' seguidos.',
       'c-sesiones': m.w + ' días con al menos ' + fmt(m.q, unit) + ' en ' + len + ' días.',
       'c-tiempo': 'Suma ' + fmt(m.w, unit) + ' en ' + len + ' días' + (m.b ? ' (los últimos 7: ' + fmt(m.b, unit) + ')' : '') + '.',
       'c-mejor': 'Un día con ' + fmt(m.w, unit) + ' (tu mejor reciente: ' + fmt(m.b || 0, unit) + ').',
@@ -669,6 +729,8 @@
         : 'Dedica ' + fmt(m.w, unit) + ' hoy a ' + q + ' y anótalo en su tarjeta (⏱).',
       'd-mas': 'Hoy, ' + fmt(m.w, unit) + ' en ' + q + ' (lo habitual: ' + fmt(m.b || 0, unit) + ').',
       'd-noche': 'Anota cómo dormiste anoche (arriba, en «Descanso»).',
+      'c-dos': '2 días con al menos ' + fmt(m.q, unit) + ' en ' + len + ' días.',
+      'd-esta-noche': 'Acuéstate esta noche antes de las ' + fmtBed(m.q || 0) + '. Se comprueba mañana con la hora de «Me acuesto».',
       // Primera versión
       'g-arranque': 'Haz ' + q + ' ' + m.w + ' de ' + len + ' días.', 'g-dos': 'Llega a 2 días seguidos con ' + q + '.',
       'g-tres': 'Haz ' + q + ' los ' + len + ' días seguidos.', 'g-cinco': 'Haz ' + q + ' ' + m.w + ' de ' + len + ' días.',
@@ -680,10 +742,38 @@
       'h-extra': 'Llega a ' + m.q + ' en ' + q + ' ' + m.w + ' de ' + len + ' días.', 'n-registro': 'Anota tus noches: ' + m.w + ' de ' + len + '.',
       'n-completo': 'Duerme 7 h o más ' + m.w + ' de ' + len + ' noches.'
     }[m.t] || '';
-    if (m.j < 0) text += ' Más accesible: vas a tu ritmo.';
-    else if (m.j > 0) text += ' Un poco más: lo estás haciendo bien.';
-    return { name: name, text: text, habit: h, kind: m.k };
+    return { name: name, text: text, habit: h, kind: m.k, why: why(m, unit, goal), src: source(m, unit, goal) };
   };
+
+  /** Por qué esta misión encaja con el hábito, con los datos que la generaron (b, y, j). */
+  function why(m, unit, goal) {
+    var out = [], t = tpl(m.t) || {};
+    if (m.y === 'mark') out.push('Te deja en tu próxima meta de racha (' + days(m.w) + ').');
+    else if (t.type === 'record') out.push('Tu mejor racha es de ' + days(m.b || m.w - 1) + '.');
+    else if (m.y === 'freq' && m.b) out.push('Los últimos 30 días lo hiciste unos ' + days(m.b) + ' por semana.');
+    else if ((t.type === 'sessions' || t.type === 'pair' || t.type === 'session' || t.type === 'more') && m.b) out.push('Tu sesión habitual: ' + fmt(m.b, unit) + '.');
+    else if (t.type === 'best' && m.b) out.push('Tu mejor día reciente: ' + fmt(m.b, unit) + '.');
+    else if (t.type === 'total' && m.b) out.push('Los últimos 7 días sumaste ' + fmt(m.b, unit) + '.');
+    else if (t.type === 'session') out.push('Aún no hay tiempo anotado: con lo que anotes, las próximas se ajustan a ti.');
+    else if (t.type === 'comeback') out.push('Retomar cuenta más que la cantidad.');
+    else if (t.req === 'bed') out.push('Es la hora que dice tu hábito.');
+    else if (t.type === 'goal' || (t.type === 'today' && goal > 1)) out.push('Es la meta diaria que pusiste (' + goal + ').');
+    if (m.j < 0) out.push('Más accesible porque el último reto no salió.');
+    else if (m.j > 0) out.push('Un poco más porque vienes cumpliendo.');
+    return out.join(' ');
+  }
+
+  /** Con qué dato se comprueba. Las de marca lo dicen: no miden cuánto hiciste. */
+  function source(m, unit, goal) {
+    var t = tpl(m.t) || {};
+    if (t.measure === 'bedBy') return 'Se comprueba con la hora de «Me acuesto».';
+    if (t.req === 'log' || /^n-/.test(m.t)) return 'Se comprueba con tu registro de sueño.';
+    if (t.req === 'dur') return 'Se comprueba con las horas de tu registro de sueño.';
+    if (unit === 'min' && t.measure !== 'days' && t.measure !== 'streak') return 'Se comprueba con los minutos que anotas (⏱).';
+    if (unit === 'pag' && t.measure !== 'days' && t.measure !== 'streak') return 'Se comprueba con las páginas que anotas (📖).';
+    if (goal > 1) return 'Se comprueba con tu contador: el día cuenta al llegar a ' + goal + '.';
+    return 'Se basa en tus marcas: no mide cuánto hiciste.';
+  }
 
   /** «hoy», «mañana» o «quedan N días». */
   function left(to, today) {
@@ -696,7 +786,7 @@
     var today = F.todayKey(), daily = [], cont = [], done = [];
     F.activeHabits(state, today).forEach(function (a) {
       var e = F.epochOf(state, a, today), list = missionsOf(state, a, e);
-      list.forEach(function (m) { if (m.k === 'd' && m.d === today) daily.push(m.id); });
+      list.forEach(function (m) { if (m.k === 'd' && (m.d === today || (!m.done && m.d < today && m.to >= today))) daily.push(m.id); });
       var pend = list.filter(function (m) { return m.k === 'c' && !m.done && m.d <= today && m.to >= today; }).pop();
       if (pend) cont.push(pend.id);
       list.forEach(function (m) { if (m.k === 'c' && m.done === today) done.push(m.id); });
@@ -704,10 +794,18 @@
     return daily.concat(cont, done.filter(function (id) { return cont.indexOf(id) === -1; }));
   };
 
+  /** Tiempo que queda, corto, junto al nombre del hábito. */
+  function short(m, today) {
+    if (m.k === 'd') return m.to > m.d ? (m.d === today ? ' · esta noche' : ' · anota «Me levanto»') : '';
+    var n = F.daysBetween(today, m.to);
+    return n <= 0 ? ' · último día' : ' · ' + (n + 1) + ' días';
+  }
+
   function row(state, id, ui, today) {
     var m = full(id, state.missions[id]), a = F.getAction(state, m.a), tx = F.missionText(state, id), pr = F.missionProgress(state, id);
     var have = Math.min(pr.have, m.w), unit = m.u;
-    var num = m.done ? '✓' : unit === 'min' ? (m.w < 60 ? have + '/' + m.w + ' min' : F.formatMinutes(have, true) + '/' + F.formatMinutes(m.w, true))
+    var byDays = (tpl(m.t) || {}).measure === 'qdays' && (unit === 'min' || unit === 'pag'); // cuenta días, no minutos ni páginas
+    var num = m.done ? '✓' : byDays ? have + '/' + m.w + ' días' : unit === 'min' ? (m.w < 60 ? have + '/' + m.w + ' min' : F.formatMinutes(have, true) + '/' + F.formatMinutes(m.w, true))
       : have + '/' + m.w + (unit === 'pag' ? ' pág' : '');
     var exp = ui.missionOpen === id, stage = F.MISSION_STAGES[(m.s || 1) - 1];
     // Continuidad: una marca por día de la ventana (las hechas, rellenas) en lugar de la barra.
@@ -718,12 +816,13 @@
     return '<li class="ms ms-' + m.k + (m.done ? ' done' : '') + (ui.missionJust === id ? ' just' : '') + '" data-mid="' + esc(id) + '" style="--c:' + a.color + '">' +
       '<button type="button" class="ms-row" data-mission="' + esc(id) + '" aria-expanded="' + exp + '">' +
         '<i class="ms-dot" aria-hidden="true"></i>' +
-        '<span class="ms-name"><b>' + esc(tx.name) + '</b><small>' + esc(tx.habit) + '</small></span>' +
+        '<span class="ms-name"><b>' + esc(tx.name) + '</b><small>' + esc(tx.habit) + (m.done ? '' : short(m, today)) + '</small></span>' +
         '<span class="ms-num">' + num + '</span>' +
         '<span class="ms-xp">+' + F.missionXp(m) + ' XP</span>' +
       '</button>' + bar +
       (exp ? '<div class="ms-more"><p>' + esc(tx.text) + '</p><p class="ms-meta">' +
-        (m.done ? 'Cumplida' : m.k === 'd' ? 'Solo hoy' : left(m.to, today) + ' · ' + days(len)) + ' · ' + esc(F.MISSION_TIER[m.r] || '') + ' · etapa ' + esc(stage ? stage.name : '') + '</p></div>' : '') +
+        (m.done ? 'Cumplida' : m.k === 'd' ? (m.to > m.d ? (m.d === today ? 'Esta noche' : 'Se comprueba hoy') : 'Solo hoy') : left(m.to, today) + ' · ' + days(len)) + ' · ' + esc(F.MISSION_TIER[m.r] || '') + ' · etapa ' + esc(stage ? stage.name : '') + '</p>' +
+        (tx.why ? '<p class="ms-why">' + esc(tx.why) + '</p>' : '') + '<p class="ms-src">' + esc(tx.src) + '</p></div>' : '') +
     '</li>';
   }
 

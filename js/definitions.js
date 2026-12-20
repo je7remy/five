@@ -52,6 +52,8 @@ FIVE.SUGGESTIONS = [
  * 'veces' = la meta de varias veces al día, 'noche' = el registro de sueño; sin unidad = solo marcar).
  * `base`: cantidad de partida para la primera misión con unidad (gradual, nunca excesiva).
  * `max`: tope de una sesión (minutos o páginas): las misiones nunca piden más, por mucho que se progrese.
+ * `opt`: medición opcional (espiritualidad y escritura pueden anotar tiempo con ⏱, sin obligación):
+ *   sus misiones de tiempo solo aparecen si la persona ya anotó minutos en los últimos 30 días.
  * 'veces' solo vale si la meta diaria es de 2 o más (agua, raciones de fruta…); con 1 se queda en marcar.
  * `flavor`: nombre propio de la misión semanal de esa categoría.
  */
@@ -60,10 +62,10 @@ FIVE.CATEGORIES = {
   ejercicio:      { name: 'Ejercicio físico',            unit: 'min', base: 20, max: 90,  flavor: 'Semana activa' },
   lectura:        { name: 'Lectura',                     unit: 'pag', base: 10, max: 100, flavor: 'Semana lectora' },
   meditacion:     { name: 'Meditación',                  unit: 'min', base: 5,  max: 45,  flavor: 'Semana en calma' },
-  espiritualidad: { name: 'Espiritualidad',              flavor: 'Semana de fe' },
+  espiritualidad: { name: 'Espiritualidad',              opt: 'min', base: 10, max: 60, flavor: 'Semana de fe' },
   caminata:       { name: 'Caminata y actividad física', unit: 'min', base: 20, max: 120, flavor: 'Semana en marcha' },
   estudio:        { name: 'Estudio y aprendizaje',       unit: 'min', base: 25, max: 180, flavor: 'Semana de estudio' },
-  escritura:      { name: 'Escritura y reflexión',       flavor: 'Semana escrita' },
+  escritura:      { name: 'Escritura y reflexión',       opt: 'min', base: 10, max: 60, flavor: 'Semana escrita' },
   descanso:       { name: 'Descanso y sueño',            unit: 'noche', flavor: 'Semana descansada' },
   alimentacion:   { name: 'Alimentación',                unit: 'veces', flavor: 'Semana nutritiva' },
   movilidad:      { name: 'Movilidad y estiramientos',   unit: 'min', base: 5,  max: 30,  flavor: 'Semana flexible' },

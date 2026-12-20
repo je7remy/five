@@ -1179,6 +1179,8 @@ body.share-open { overflow: hidden; }
 .ms-bar span { display: block; height: 100%; background: var(--c); opacity: .7; transition: width .35s ease; }
 .ms-more { padding: 0 12px 10px 30px; display: grid; gap: 4px; font-size: .74rem; line-height: 1.45; color: var(--text); }
 .ms-meta { font-family: var(--mono); font-size: .62rem; color: var(--muted2); }
+.ms-why, .ms-src { font-size: .68rem; color: var(--muted); }
+.ms-src { font-style: italic; }
 .ms.done { opacity: .62; }
 .ms.done .ms-num { color: var(--c); }
 .ms.just { animation: msDone 1.2s ease both; }

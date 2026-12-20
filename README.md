@@ -178,21 +178,33 @@ Cómo se adapta:
   Se guarda al empezar la actividad: renombrar no la cambia; «Cambiar por otro hábito» empieza otra.
 - **Etapas por hábito**: Inicio, Constancia (7 días y racha de 3), Superación (21 y 7) y Dominio (60 y 21).
 - **Tu ritmo**: mira tus últimos 7 y 30 días, tu sesión habitual y la mejor, tu racha y cómo te fue en tus
-  misiones. Si cumples casi todas, pide un poco más; si fallas, una más accesible (y tras un desafío
-  caducado hay un día de respiro con una diaria para retomar). Nunca pasa de un tope por categoría
-  (p. ej. 90 min de ejercicio, 45 de meditación) ni pide más agua que tu meta.
-- **Sin repetirse**: no encadena la misma misión, el mismo nombre ni el mismo tipo de objetivo.
+  misiones. Un nivel por hábito (−2 a +1) baja un paso con cada reto fallado y sube uno solo tras dos cumplidos
+  seguidos. Tras un fallo, el siguiente reto nunca es de un grado más alto que el fallado (sin cadenas de retos
+  cada vez más duros), y tras un desafío caducado hay un día de respiro con una diaria para retomar.
+  Nunca pasa de un tope por categoría (p. ej. 90 min de ejercicio, 45 de meditación, 7 de 7 días) ni pide más
+  agua que tu meta.
+- **Variedad en vez de números cada vez mayores**: con una racha de cumplidos cambia de tipo de misión
+  (dos sesiones en tres días, tiempo de la semana, tu mejor sesión, la próxima meta de racha…). No encadena la
+  misma misión, el mismo nombre ni el mismo tipo de objetivo, y prefiere lo que está cerca: si te faltan 2 o 3
+  días para 7, 14 o 21 seguidos, el desafío es llegar a esa meta.
+- **Por qué y con qué se comprueba**: al abrir una misión se ve por qué encaja con tus datos («tu sesión habitual:
+  20 min», «tu mejor racha es de 25 días», «más accesible porque el último reto no salió») y con qué se comprueba:
+  minutos anotados (⏱), páginas (📖), el contador de tu meta, la hora de «Me acuesto», o «se basa en tus marcas:
+  no mide cuánto hiciste». Junto al hábito se ve el tiempo que queda (`· 3 días`, `· esta noche`).
 - **Sin cobrar dos veces**: la diaria de un hábito nunca pide lo mismo que su desafío en curso (si el
   desafío cuenta días marcados, la diaria pide minutos, páginas o anotar la noche).
 - **Descanso de verdad**: «Dormir antes de las 23:00» se comprueba con la hora de «Me acuesto» del registro
-  de sueño, no con la marca del hábito; «Dormir 8 horas», con las horas dormidas.
+  de sueño (pasada la medianoche cuenta como más tarde), no con la marca del hábito; «Dormir 8 horas», con
+  las horas dormidas. La diaria «Esta noche, a tu hora» se comprueba a la mañana siguiente.
+- **Medición opcional**: espiritualidad y escritura tienen ⏱ para anotar tiempo si quieres; sus misiones de
+  tiempo solo aparecen cuando ya anotaste minutos en los últimos 30 días.
 - **Estables**: se generan con tu historial hasta ayer; no cambian al recargar y salen iguales en tus dispositivos.
 - **XP** (`F.MISSION_XP`: 10 / 20 / 30 / 50) dentro de `F.xpByDay`: corregir un día con la misión abierta la
   deshace y volver a marcar no la repite. Las caducadas no restan nada.
 
-Limitaciones de medición: no se registran palabras escritas ni la hora a la que haces cada hábito, así que
-escritura, espiritualidad, alimentación (con meta de 1) y los hábitos generales solo tienen desafíos de
-días y rachas, y sus diarias son «hoy» o «retomar» cuando no hay un desafío en curso que pida lo mismo.
+Limitaciones de medición: no se registran palabras escritas, distancia, tareas ni la hora a la que haces cada
+hábito. Escritura y espiritualidad sin tiempo anotado, alimentación (con meta de 1) y los hábitos generales solo
+tienen misiones de días y rachas, y lo dicen («se basa en tus marcas»). No hay misiones de palabras ni de kilómetros.
 
 | Misiones de hoy |
 |---|
