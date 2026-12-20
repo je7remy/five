@@ -16,6 +16,9 @@
  *   sobrescribe sus hábitos de verdad con los de una bienvenida vacía.
  * - Los objetivos conseguidos se unen (nunca se pierde uno). Los logros (`earned`) también, con la fecha más antigua.
  * - El sueño (`sleep`): cada noche por separado, gana la anotada o borrada más tarde (`at`); igual el «Me acuesto» pendiente.
+ * - Las páginas leídas (`pages`) siguen al día ganador, como los minutos.
+ * - Misiones dinámicas (`missions`): una por id; gana la creada primero (su objetivo original) y su
+ *   estado de cumplida lo decide el cambio más reciente. Ver F.mergeMissions.
  * - Campos que esta versión no conoce (de versiones futuras) se conservan, no se borran.
  */
 (function (F) {
@@ -28,14 +31,14 @@
     return Object.keys(byFrom).sort().map(function (k) { return byFrom[k]; });
   }
 
-  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions', 'marks', 'late', 'earned', 'records', 'challenges', 'sleep'];
+  var KNOWN = ['v', 'actions', 'days', 'stamps', 'milestones', 'xp', 'profile', 'purchases', 'counts', 'minutes', 'goals', 'reminders', 'setup', 'objectives', 'minimal', 'minis', 'companions', 'marks', 'late', 'earned', 'records', 'challenges', 'sleep', 'pages', 'missions'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   F.mergeStates = function (local, remote) {
     // Datos por día que acompañan a `days` (veces de agua, minutos dedicados). Una copia de una
     // versión que aún no conocía el campo no lo trae: entonces se conserva el de la otra copia.
-    var PER_DAY = ['counts', 'minutes', 'minimal', 'late'];
+    var PER_DAY = ['counts', 'minutes', 'pages', 'minimal', 'late'];
     var has = { local: {}, remote: {} };
     PER_DAY.forEach(function (f) { has.local[f] = !!(local && local[f]); has.remote[f] = !!(remote && remote[f]); });
     var extra = {};
@@ -44,7 +47,7 @@
     });
     local = F.normalize(clone(local));
     remote = F.normalize(clone(remote));
-    var out = { v: 1, objectives: [], actions: [], days: {}, stamps: {}, marks: {}, late: {}, milestones: [], xp: 0, counts: {}, minutes: {}, minimal: {}, minis: {}, companions: {}, goals: {}, reminders: null };
+    var out = { v: 1, objectives: [], actions: [], days: {}, stamps: {}, marks: {}, late: {}, milestones: [], xp: 0, counts: {}, minutes: {}, pages: {}, minimal: {}, minis: {}, companions: {}, goals: {}, reminders: null };
     for (var x in extra) out[x] = extra[x];
 
     var dates = {};
@@ -179,6 +182,8 @@
         if (x.done && (!cur.done || x.done < cur.done)) cur.done = x.done;
       }
     });
+    // Misiones dinámicas: por id, se conserva el objetivo original y el estado más reciente (missions.js).
+    out.missions = F.mergeMissions ? F.mergeMissions(local.missions, remote.missions) : clone(local.missions);
     // Logros: se unen; si los dos lo tienen, vale la fecha más antigua.
     out.earned = {};
     [local.earned, remote.earned].forEach(function (e) {

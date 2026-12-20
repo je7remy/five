@@ -19,28 +19,51 @@
     confirmBuy: null,
     timing: null,
     replacing: false,
-    setup: false
+    setup: false,
+    missionsOpen: (function () { try { return localStorage.getItem('five.missions') !== '0'; } catch (_) { return true; } })(),
+    missionOpen: null,
+    missionJust: null
   };
 
   function commit() {
     var done = F.checkChallenges(state);
+    F.ensureMissions(state);
+    var missions = F.checkMissions(state);
     state.xp = F.computeXp(state);
     F.recordEarned(state);
+    if (missions.length) celebrateMissions(missions);
     if (done.length) {
       // Después de la celebración del toque, para no taparla.
       setTimeout(function () {
         F.notify('Desafío cumplido: ' + done.map(function (c) { return c.tpl.name; }).join(', ') + ' · +' +
           done.reduce(function (n, c) { return n + F.challengeXp(c.id); }, 0) + ' XP');
         F.buzz([15, 50, 30]);
-      }, 2600);
+      }, missions.length ? 5200 : 2600);
     }
     F.save(state);
     F.cloud.schedule();
   }
 
+  /**
+   * Misión cumplida: la fila brilla un momento y, tras la celebración del toque, un aviso con su
+   * nombre y la XP. La XP ya está en el total (sale del estado, nunca se suma dos veces).
+   */
+  function celebrateMissions(ids) {
+    ui.missionJust = ids[ids.length - 1];
+    setTimeout(function () { ui.missionJust = null; }, 1500);
+    setTimeout(function () {
+      var row = document.querySelector('#missions [data-mid="' + ids[ids.length - 1] + '"]');
+      if (row) F.burst(row, ids.map(function (id) { return F.getAction(state, id.split('@')[0]).color; }).concat(['#ffffff']), 18);
+      F.notify('Misión cumplida: ' + ids.map(function (id) { return '«' + F.missionText(state, id).name + '»'; }).join(', ') + ' · +' +
+        ids.reduce(function (n, id) { return n + F.missionXp(state.missions[id]); }, 0) + ' XP');
+      F.buzz([12, 40, 24]);
+    }, 2600);
+  }
+
   function render() {
     F.applyTheme(state);
     F.renderActions(state, ui);
+    F.renderMissions(state, ui);
     F.renderSleep(state, ui);
     F.renderCalendar(state, ui);
     F.renderXp(state, ui);
@@ -120,15 +143,19 @@
     }
   }
 
-  /** Tiempo dedicado al objetivo actual: abrir/cerrar el panel o sumar/restar minutos. */
-  function timeAction(what) {
-    var id = F.focusId(state), key = ui.selected;
+  /**
+   * Tiempo o páginas de un hábito (el objetivo actual y los hábitos que se miden así):
+   * abrir/cerrar el panel o sumar/restar.
+   */
+  function timeAction(id, what) {
+    var key = ui.selected;
     if (what === 'open') { ui.timing = ui.timing === id ? null : id; return F.renderActions(state, ui); }
     if (what === 'close') { ui.timing = null; return F.renderActions(state, ui); }
     if (key > F.todayKey()) return;
     var delta = +what, wasDone = F.isDone(state, id, key);
     var levelBefore = F.levelInfo(state.xp).level, xpBefore = state.xp, earnedBefore = earnedIds();
-    F.addMinutes(state, id, key, delta);
+    if (F.habitUnit(state, id, key) === 'pag') F.addPages(state, id, key, delta);
+    else F.addMinutes(state, id, key, delta);
     var added = F.detectMilestones(state);
     commit();
     render();
@@ -384,12 +411,29 @@
     var mb = e.target.closest('[data-mini]');
     if (mb) { e.stopPropagation(); toggle(mb.getAttribute('data-mini'), true); return; }
     var tb = e.target.closest('[data-time]');
-    if (tb) { e.stopPropagation(); timeAction(tb.getAttribute('data-time')); return; }
+    if (tb) { e.stopPropagation(); timeAction(tb.closest('.action').getAttribute('data-id'), tb.getAttribute('data-time')); return; }
     if (e.target.closest('.time-panel')) return;
     var minus = e.target.closest('[data-minus]');
     if (minus) { e.stopPropagation(); addOne(minus.getAttribute('data-minus'), -1); return; }
     var card = e.target.closest('.action');
     if (card) tap(card.getAttribute('data-id'));
+  });
+
+  // ── Misiones de hoy: plegar la sección o ver el detalle de una ──
+  document.getElementById('missions').addEventListener('click', function (e) {
+    if (e.target.closest('[data-missions]')) {
+      ui.missionsOpen = ui.missionsOpen === false;
+      try { localStorage.setItem('five.missions', ui.missionsOpen ? '1' : '0'); } catch (_) {}
+      return F.renderMissions(state, ui);
+    }
+    var row = e.target.closest('[data-mission]');
+    if (row) {
+      var id = row.getAttribute('data-mission');
+      ui.missionOpen = ui.missionOpen === id ? null : id;
+      F.renderMissions(state, ui);
+      var again = document.querySelector('#missions [data-mission="' + id + '"]');
+      if (again) again.focus({ preventScroll: true });
+    }
   });
 
   // Nueva hora de aviso (el selector de hora del teléfono dispara «change»).
@@ -881,6 +925,8 @@
     // así nunca pisan las que la persona eligió en otro dispositivo.
     if (!F.needsSetup(state)) F.seedReminders(state);
     F.checkChallenges(state);
+    F.ensureMissions(state);
+    F.checkMissions(state);
     state.xp = F.computeXp(state);
     F.recordEarned(state);
     F.save(state);
@@ -926,6 +972,7 @@
     if (t === lastToday) return;
     var wasOnToday = ui.selected === lastToday;
     lastToday = t;
+    commit(); // misiones del día nuevo (las de ayer sin cumplir caducan sin más)
     if (wasOnToday) selectDate(t); else render();
   }
   setInterval(checkDayChange, 30000);

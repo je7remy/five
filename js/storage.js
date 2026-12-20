@@ -17,7 +17,9 @@
  *   profile: { name, motto, photo, frame, banner, badges: [], at },   // ver shop.js
  *   purchases: { <idDecoración>: ms },                                 // compras con XP
  *   counts: { 'YYYY-MM-DD': { <actionId>: n } },   // veces hechas ese día (acciones con meta > 1)
- *   minutes: { 'YYYY-MM-DD': { <actionId>: n } },  // tiempo dedicado ese día (objetivo actual)
+ *   minutes: { 'YYYY-MM-DD': { <actionId>: n } },  // tiempo dedicado ese día (objetivo actual y hábitos con minutos)
+ *   pages: { 'YYYY-MM-DD': { <actionId>: n } },    // páginas leídas ese día (hábitos de lectura)
+ *   missions: { '<acción>@<fecha>[@<inicio del hábito>]': { t, e, to, w, q?, u?, b?, s, r, at, done?, ch? } }, // misiones dinámicas (missions.js)
  *   goals: { <actionId>: { n, at } },               // meta diaria (veces) de cada acción
  *   reminders: { at, items: { <actionId>: ['HH:MM', …] } },  // horas de aviso
  *   objectives: [{ action, name, from, to, days, minutes, at }],      // objetivos conseguidos (hueco de foco)
@@ -55,6 +57,8 @@
       xp: 0,
       counts: {},
       minutes: {},
+      pages: {},
+      missions: {},
       goals: {},
       objectives: [],
       minimal: {},
@@ -89,6 +93,8 @@
     if (typeof s.xp !== 'number') s.xp = 0;
     if (!isObj(s.counts)) s.counts = {};
     if (!isObj(s.minutes)) s.minutes = {};
+    if (!isObj(s.pages)) s.pages = {};
+    if (!isObj(s.missions)) s.missions = {};
     if (!isObj(s.goals)) s.goals = {};
     if (!Array.isArray(s.objectives)) s.objectives = [];
     if (!isObj(s.minimal)) s.minimal = {};

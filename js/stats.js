@@ -66,7 +66,7 @@
     var from = F.addDays(today, -(p.days - 1));
     var done = 0;
     for (var k in state.days) if (k >= from && k <= today) { var c = F.countDone(state, k); done += c; if (c) active++; if (F.isPerfect(state, k)) perfect++; }
-    for (var m in state.minutes) if (m >= from && m <= today) for (var id in state.minutes[m]) minutes += state.minutes[m][id];
+    for (var m in state.minutes) if (m >= from && m <= today) minutes += F.focusMinutesOn(state, m); // «en tu objetivo»
     for (var x in xpBy) if (x >= from && x <= today) xp += xpBy[x];
     var levels = F.levelHistory(state).filter(function (h) { return h.date >= from; }).length;
     return {
@@ -93,7 +93,7 @@
     }
     function top(o) { var b = null; for (var key in o) if (!b || o[key] > b.n) b = { key: key, n: o[key] }; return b; }
     var minutes = 0;
-    for (var m in state.minutes) for (var id in state.minutes[m]) minutes += state.minutes[m][id];
+    for (var m in state.minutes) minutes += F.focusMinutesOn(state, m);
     return {
       done: F.totalCompletions(state), active: F.activeDays(state), perfect: F.perfectDays(state),
       bestRun: bestRun, currentRun: cur, bestWeek: top(weeks), bestMonth: top(months),

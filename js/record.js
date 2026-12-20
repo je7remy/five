@@ -206,8 +206,11 @@
     var today = F.todayKey();
     var last = names[names.length - 1];
     if (last.name === newName) return false;
-    if (last.from === today) { last.name = newName; last.at = Date.now(); }
-    else names.push({ from: today, name: newName, at: Date.now() });
+    if (last.from === today) {
+      last.name = newName; last.at = Date.now();
+      // Corregir el nombre el mismo día en que empezó la actividad: aún se está eligiendo qué es.
+      if (last.fresh && F.categoryFor) last.cat = F.categoryFor(newName, actionId === F.focusId(state));
+    } else names.push({ from: today, name: newName, at: Date.now() });
     return true;
   };
 
@@ -243,17 +246,21 @@
     var names = a.names, last = names[names.length - 1];
     if (last.from === today) { last.name = newName; last.fresh = true; last.at = now; }
     else names.push({ from: today, name: newName, fresh: true, at: now });
+    // La categoría (misiones dinámicas) se decide al empezar la actividad y no cambia al renombrar.
+    if (F.categoryFor) names[names.length - 1].cat = F.categoryFor(newName, actionId === F.focusId(state));
     if (F.isDone(state, actionId, today)) F.setDone(state, actionId, today, false);
     if (state.counts[today] && state.counts[today][actionId]) {
       delete state.counts[today][actionId];
       if (!Object.keys(state.counts[today]).length) delete state.counts[today];
       F.touch(state, today, actionId, now);
     }
-    if (state.minutes[today] && state.minutes[today][actionId]) {
-      delete state.minutes[today][actionId];
-      if (!Object.keys(state.minutes[today]).length) delete state.minutes[today];
-      F.touch(state, today, actionId, now);
-    }
+    ['minutes', 'pages'].forEach(function (f) {
+      if (state[f][today] && state[f][today][actionId]) {
+        delete state[f][today][actionId];
+        if (!Object.keys(state[f][today]).length) delete state[f][today];
+        F.touch(state, today, actionId, now);
+      }
+    });
     state.goals[actionId] = { n: 1, at: now };
     if (F.miniOf(state, actionId)) state.minis[actionId] = { text: '', at: now }; // la versión mínima era del hábito anterior
     // El objetivo actual conserva sus horas de aviso: el siguiente objetivo también se trabaja a diario.
@@ -280,6 +287,34 @@
     if (n && delta > 0 && !F.isDone(state, actionId, key)) F.setDone(state, actionId, key, true);
     F.touch(state, key, actionId);
     return n;
+  };
+
+  // ── Páginas leídas (hábitos de lectura) ──────────────────
+  F.MAX_PAGES = 2000;
+
+  F.pagesOf = function (state, actionId, key) {
+    return (state.pages[key] && state.pages[key][actionId]) || 0;
+  };
+
+  /** Suma (o resta) páginas a un día. Como con los minutos: anotar marca el día; quitar no lo desmarca. */
+  F.addPages = function (state, actionId, key, delta) {
+    var n = Math.max(0, Math.min(F.MAX_PAGES, F.pagesOf(state, actionId, key) + delta));
+    var day = state.pages[key] || {};
+    if (n) day[actionId] = n; else delete day[actionId];
+    if (Object.keys(day).length) state.pages[key] = day; else delete state.pages[key];
+    if (n && delta > 0 && !F.isDone(state, actionId, key)) F.setDone(state, actionId, key, true);
+    F.touch(state, key, actionId);
+    return n;
+  };
+
+  /**
+   * Minutos del objetivo actual en un día. Los minutos de otros hábitos (ejercicio, estudio…) se
+   * anotan en la misma estructura, pero los totales «en tu objetivo» (estadísticas, logros y
+   * desafíos de foco) solo cuentan los del hueco de foco, como siempre.
+   */
+  F.focusMinutesOn = function (state, key) {
+    var day = state.minutes[key], id = F.focusId(state);
+    return (day && day[id]) || 0;
   };
 
   /** Minutos dedicados al hábito u objetivo que ocupa el hueco en esa fecha (desde que empezó). */

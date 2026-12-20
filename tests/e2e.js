@@ -284,6 +284,63 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
     await page.context().close();
   });
 
+  await test('misiones de hoy: una por hábito activo, estables al recargar, compactas y plegables', async () => {
+    for (const vp of [{ width: 360, height: 740 }, { width: 1280, height: 800 }]) {
+      const page = await open({ viewport: vp, state: seeded(30) });
+      const ids = await page.locator('#missions .ms').evaluateAll(els => els.map(e => e.getAttribute('data-mid')));
+      const active = await page.evaluate(() => FIVE.activeHabits(JSON.parse(localStorage.getItem('five.v1'))).length);
+      ok(ids.length === active, ids.length + ' misiones para ' + active + ' hábitos activos');
+      ok(!(await overflow(page)), 'desborda a ' + vp.width + ' px');
+      await page.reload(); await page.waitForSelector('#missions .ms');
+      const again = await page.locator('#missions .ms').evaluateAll(els => els.map(e => e.getAttribute('data-mid')));
+      ok(JSON.stringify(again) === JSON.stringify(ids), 'cambiaron al recargar');
+      await page.locator('#missions .ms-row').first().click();
+      ok(await page.locator('#missions .ms-more').count() === 1, 'no se ve el detalle');
+      await page.click('#missions .ms-head');
+      ok(!(await page.locator('#missions .ms').count()), 'no se pliega');
+      await page.reload(); await page.waitForSelector('#missions .ms-head');
+      ok(!(await page.locator('#missions .ms').count()), 'no recuerda que está plegada');
+      ok(!page.errors.length, page.errors.join(' | '));
+      await page.context().close();
+    }
+  });
+
+  await test('cumplir una misión al marcar: aviso con su nombre y XP, sin repetir al desmarcar y marcar', async () => {
+    const s = seeded(2);
+    const d = new Date(), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    s.actions[0].names[0].name = 'Orar a Dios';
+    s.missions = { ['orar@' + k]: { t: 'g-arranque', e: '', to: k, w: 1, s: 1, r: 2, at: 1 } };
+    const page = await open({ state: s });
+    const xp = () => page.evaluate(() => JSON.parse(localStorage.getItem('five.v1')).xp);
+    const card = page.locator('.action[data-id="orar"]');
+    if (await card.evaluate(c => c.classList.contains('done'))) await card.locator('.check').click();
+    const x0 = await xp();
+    await card.locator('.check').click();
+    const x1 = await xp();
+    ok(x1 - x0 === 10 + 20, 'XP: ' + (x1 - x0));
+    await page.waitForFunction(() => /Misión cumplida/.test(document.getElementById('notice').textContent), null, { timeout: 5000 });
+    ok(await page.locator('#missions .ms.done[data-mid^="orar@"]').count() === 1, 'no se ve cumplida');
+    await card.locator('.check').click(); await card.locator('.check').click();
+    ok(await xp() === x1, 'XP repetida');
+    ok(!page.errors.length, page.errors.join(' | '));
+    await page.context().close();
+  });
+
+  await test('anotar tiempo en un hábito de ejercicio y páginas en uno de lectura', async () => {
+    const s = seeded(2);
+    s.actions[2].names = [{ from: '', name: 'Hacer ejercicio', cat: 'ejercicio' }];
+    s.actions[1].names = [{ from: '', name: 'Leer 10 páginas', cat: 'lectura' }];
+    const page = await open({ state: s });
+    await page.locator('.action[data-id="ejercicio"] [data-time="open"]').click();
+    await page.locator('.action[data-id="ejercicio"] [data-time="15"]').click();
+    await page.locator('.action[data-id="agua"] [data-time="open"]').click();
+    await page.locator('.action[data-id="agua"] [data-time="10"]').click();
+    const st = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('five.v1')); const t = FIVE.todayKey(); return [s.minutes[t] && s.minutes[t].ejercicio, s.pages[t] && s.pages[t].agua, !!s.days[t].agua]; });
+    ok(JSON.stringify(st) === '[15,10,true]', JSON.stringify(st));
+    ok(!page.errors.length, page.errors.join(' | '));
+    await page.context().close();
+  });
+
   await browser.close();
   srv.close();
   console.log('\n' + passed + ' pruebas de navegador correctas' + (failed ? ', ' + failed + ' fallidas' : ''));

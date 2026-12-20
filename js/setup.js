@@ -35,6 +35,7 @@
       var a = F.getAction(state, def.id);
       var name = (names[i] || '').trim().replace(/\s+/g, ' ').slice(0, 40);
       a.names = [{ from: '', name: name, at: now }];
+      if (name && F.categoryFor) a.names[0].cat = F.categoryFor(name, def.id === 'quinta'); // quinta = objetivo actual tras la bienvenida
       var sg = name && suggestion(name);
       state.goals[def.id] = { n: (sg && sg.goal) || 1, at: now };
     });
