@@ -321,7 +321,16 @@ test('récords: mejor racha y totales', () => {
 test('los gráficos se generan sin errores con historial vacío y lleno', () => {
   const s = fresh(); ok(F.heatmapSvg(s).indexOf('<svg') === 0); eq(F.xpLineSvg(s), '');
   for (let i = 100; i >= 0; i--) s.days[ago(i)] = { agua: true, orar: true };
-  ok(F.xpLineSvg(s).indexOf('<svg') === 0); eq(F.weeklySeries(s, 12).length, 12);
+  ok(F.xpLineSvg(s).indexOf('<svg') === 0);
+});
+
+test('semanas del gráfico: el lunes, la que empieza aún no sale (hoy no cuenta)', () => {
+  const real = F.todayKey, s = fresh(), monday = '2026-12-21', tuesday = '2026-12-22';
+  s.setup = F.parseKey('2026-08-01').getTime();
+  try {
+    F.todayKey = () => monday; eq(F.weeklySeries(s, 12).length, 11, 'lunes');
+    F.todayKey = () => tuesday; eq(F.weeklySeries(s, 12).length, 12, 'martes');
+  } finally { F.todayKey = real; }
 });
 
 console.log('Logros');
