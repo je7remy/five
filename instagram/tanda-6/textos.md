@@ -1,80 +1,86 @@
-# Tanda 6 de Instagram (@je7remy)
+# Constante: tanda 6 de Instagram
 
 Formato 1080×1350 (4:5), JPEG. Son 3 carruseles de 4 imágenes, en el orden del número final.
+Las capturas son de la app real con datos de ejemplo (el perfil de «Alex»).
 
-**Orden de publicación: primero la 18, luego la 17 y al final la 16.** Así quedan de izquierda a derecha azul, cian y verde, y la cinta de luz cruza las tres portadas.
+**Orden de publicación: primero la 18, luego la 17 y al final la 16.** Así quedan de izquierda a derecha violeta, azul y cian, y la cinta de luz cruza las tres portadas.
 
 ---
 
-## Publicación 18 · Mi tesis, el SGCM (se publica primero)
-Imágenes: `post18-sgcm-18-1.jpg` a `-18-4.jpg`
+## Publicación 18 · Tu perfil (se publica primero)
+Imágenes: `post18-tu-perfil-18-1.jpg` a `-18-4.jpg`
 
 **Texto:**
 
-Mi tesis no se quedó en papel 🏥
+Que se note tu constancia 🏅
 
-El SGCM es un sistema web de gestión de citas médicas que desarrollé para el Hospital Regional Traumatológico y Quirúrgico Prof. Juan Bosch, en La Vega. Está en producción y lo defendí con A+.
+En Constante, tu perfil crece con lo que cumples: tu nivel, tu mejor racha y las insignias que vas ganando.
 
-Lo que más cuidé fue lo que no se ve:
+● Primer paso: tu primera acción
+7️⃣ Siete días: una semana de racha
+✦ Hábito formado: 21 días seguidos
+♾️ Un año: 365 días de racha
 
-🔐 Permisos por rol, controlados en dos capas.
-👁️ Auditoría de cada cambio crítico.
-💾 Respaldos verificados con SHA-256.
-✅ 212 pruebas automáticas.
+La primera está a un toque. Las demás, un día a la vez.
 
-Con datos de salud no se improvisa.
+Empieza gratis, sin crear cuenta:
+👉 je7remy.github.io/five (también en la bio)
 
-¿Qué parte quieres que explique por dentro? Te leo 👇
+¿Qué insignia quieres conseguir primero? 👇
 
-#Python #FastAPI #PostgreSQL #DesarrolloBackend #Tesis #Informatica #LaVega #RepublicaDominicana
+#hábitos #constancia #disciplina #racha #motivación #rutinadiaria #crecimientopersonal #buenoshábitos #autodisciplina #appweb
+
+**Comentario:**
+Consigue tu primera insignia 👉 https://je7remy.github.io/five
 
 ---
 
-## Publicación 17 · chmod 777
-Imágenes: `post17-chmod-17-1.jpg` a `-17-4.jpg`
+## Publicación 17 · Tu mes
+Imágenes: `post17-tu-mes-17-1.jpg` a `-17-4.jpg`
 
 **Texto:**
 
-¿Te salió «Permission denied» y pusiste chmod 777? 🐧
+Tu mes, de un vistazo 🗓️
 
-Funciona, sí. Pero deja que cualquier usuario del sistema lea, cambie y ejecute ese archivo.
+Cada día que cumples deja su marca en el calendario de Constante. Cuanto más claro, más hábitos completaste. ¿Blanco? Cumpliste los cinco.
 
-Casi siempre basta con esto:
-644 → archivos normales
-755 → carpetas y scripts
-600 → archivos privados, como tu clave SSH
+Y si quieres recordar cómo te fue un día, tócalo: ahí sigue todo lo que hiciste.
 
-Y antes de cambiar nada, mira de quién es el archivo con ls -l. Muchas veces el problema es el dueño, no los permisos.
+Sin gráficas complicadas. Abres, miras y sigues con tu día.
 
-Guárdalo para la próxima vez que te salga 📌
+Pruébala gratis:
+👉 je7remy.github.io/five (también en la bio)
 
-¿Cuál fue tu primer error en Linux? 👇
+¿De qué tono va a quedar tu día de hoy? 👇
 
-#Linux #Terminal #Bash #SysAdmin #Ciberseguridad #SoftwareLibre #Programacion #AprendeLinux
+#hábitos #constancia #calendario #disciplina #minimalismo #rutinadiaria #organización #crecimientopersonal #buenoshábitos #appweb
+
+**Comentario:**
+Marca tu día de hoy 👉 https://je7remy.github.io/five
 
 ---
 
-## Publicación 16 · ¿Enlace real o anzuelo? (se publica la última)
-Imágenes: `post16-enlaces-16-1.jpg` a `-16-4.jpg`
+## Publicación 16 · Tú eliges tus cinco (se publica la última)
+Imágenes: `post16-tus-cinco-16-1.jpg` a `-16-4.jpg`
 
 **Texto:**
 
-¿Enlace real o anzuelo? 🎣
+Tus hábitos no tienen que ser los de otra persona ✋
 
-Antes de abrir ese mensaje «de tu banco», mira tres cosas:
+En Constante eliges tus cinco: cuatro hábitos diarios y un objetivo en el que enfocarte ahora.
 
-1️⃣ El dominio. El dueño de la página está justo antes de la primera «/» después de https://.
-2️⃣ La ortografía. tubanc0 no es tubanco.
-3️⃣ El candado. Indica que la conexión va cifrada, no que la página sea la auténtica.
+🎨 Ponles tu nombre y tu color.
+✏️ Si cambias el nombre, conservas la racha.
+🔄 Si cambias de hábito, el nuevo empieza de cero y el anterior se queda en tu historial.
 
-¿Dudas? No lo abras. Escribe tú la dirección o entra por la app oficial.
+Leer, caminar, orar, meditar, aprender guitarra… tú decides.
 
-Envíaselo a esa persona que abre todo lo que le llega 😅
+Elige los tuyos gratis, sin crear cuenta:
+👉 je7remy.github.io/five (también en la bio)
 
-¿Qué mensaje falso te ha llegado últimamente? 👇
+¿Cuáles serían tus cinco? Te leo 👇
 
-#Ciberseguridad #Phishing #SeguridadDigital #EstafasOnline #Tecnologia #RepublicaDominicana #LaVega
+#hábitos #constancia #rutinadiaria #disciplina #metas #crecimientopersonal #buenoshábitos #autodisciplina #motivación #appweb
 
----
-
-Fuentes: INCIBE, «Cómo comprobar si un enlace es malicioso»; manual de chmod (man7.org); datos del SGCM de tu web y tu CV.
+**Comentario:**
+Elige tus cinco aquí 👉 https://je7remy.github.io/five
