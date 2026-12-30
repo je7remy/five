@@ -51,14 +51,46 @@
     unsupported: 'Este navegador no admite avisos. En Android, instala la app desde Chrome.'
   };
 
-  function reminderEditor(state, id) {
+  /**
+   * Selector de hora de 12 horas (1–12, minutos y a. m./p. m.). No se usa <input type="time"> porque
+   * su formato (12 o 24 h) lo decide el dispositivo. El valor se lee con F.readTime, en 'HH:MM'.
+   */
+  function timePicker(name, value, label) {
+    var p = F.timeParts(value), hours = '', mins = '';
+    function opt(v, on) { return '<option' + (on ? ' selected' : '') + '>' + v + '</option>'; }
+    for (var h = 1; h <= 12; h++) hours += opt(h, h === p.h);
+    for (var m = 0; m < 60; m++) { var mm = (m < 10 ? '0' : '') + m; mins += opt(mm, mm === p.m); }
+    return '<span class="tp" role="group" data-tp="' + name + '" aria-label="' + esc(label) + '">' +
+      '<select data-part="h" aria-label="Hora">' + hours + '</select><i aria-hidden="true">:</i>' +
+      '<select data-part="m" aria-label="Minutos">' + mins + '</select>' +
+      '<select data-part="p" aria-label="Mañana o tarde"><option value="am"' + (p.pm ? '' : ' selected') + '>a. m.</option>' +
+        '<option value="pm"' + (p.pm ? ' selected' : '') + '>p. m.</option></select></span>';
+  }
+  F.readTime = function (box) {
+    function v(part) { return box.querySelector('[data-part="' + part + '"]').value; }
+    return F.timeFrom(v('h'), v('m'), v('p') === 'pm');
+  };
+
+  /**
+   * Horas de aviso de un hábito y «+ Hora». `adding`: { id, where, value } del selector abierto, o null
+   * (`where`: 'edit' en la tarjeta con ✎, 'panel' en el panel de avisos).
+   */
+  function reminderChips(state, id, name, adding, where) {
+    var times = F.reminderTimes(state, id), rid = ' data-rid="' + id + '"';
+    var open = adding && adding.id === id && adding.where === where && times.length < 8;
+    return '<div class="chips">' + times.map(function (t) {
+      return '<span class="chip">' + F.formatTime(t) + '<button type="button" data-deltime="' + t + '"' + rid +
+        ' aria-label="Quitar aviso de ' + F.formatTimeThe(t) + '">×</button></span>';
+    }).join('') +
+      (times.length < 8 && !open ? '<button type="button" class="chip add" data-addtime="open"' + rid + ' aria-label="Añadir hora de aviso para ' + esc(name) + '">+ Hora</button>' : '') +
+      '</div>' +
+      (open ? '<div class="tp-row">' + timePicker('remind', adding.value, 'Nueva hora de aviso para ' + name) +
+        '<span class="tp-btns"><button type="button" class="tp-ok" data-addtime="save"' + rid + '>Añadir</button>' +
+        '<button type="button" class="tp-no" data-addtime="cancel"' + rid + '>Cancelar</button></span></div>' : '');
+  }
+
+  function reminderEditor(state, id, name, adding) {
     var times = F.reminderTimes(state, id);
-    var chips = times.map(function (t) {
-      return '<span class="chip">' + t + '<button type="button" data-deltime="' + t + '" aria-label="Quitar aviso de las ' + t + '">×</button></span>';
-    }).join('');
-    var add = times.length < 8
-      ? '<label class="chip add">+ Hora<input type="time" data-addtime="1" aria-label="Añadir hora de aviso"></label>'
-      : '';
     var st = F.push.status, note = '';
     if (times.length || F.hasReminders(state)) {
       if (st === 'off') note = '<button type="button" class="push-on" data-push="on">Activar avisos en este dispositivo</button>';
@@ -68,7 +100,7 @@
       if (F.push.error) note += '<span class="ed-note err">' + esc(F.push.error) + '</span>';
     }
     return '<div class="ed-sec col"><span class="ed-label">Avisos <small>si aún no está hecha</small></span>' +
-      '<div class="chips">' + chips + add + '</div>' + note + '</div>';
+      reminderChips(state, id, name || 'este hábito', adding, 'edit') + note + '</div>';
   }
 
   /** Sugerencias de hábitos (para la bienvenida y para cambiar un hábito). Todas editables. */
@@ -194,7 +226,7 @@
             goalEditor(state, def.id) +
             miniEditor(state, def.id) +
             companionEditor(state, def.id) +
-            reminderEditor(state, def.id) +
+            reminderEditor(state, def.id, name, ui.addTime) +
             '<div class="editor-row"><span class="hint">Renombrar conserva la racha</span>' +
               '<button type="button" class="done-btn" data-finish="1">Listo</button></div>' +
             achieveButton(isFocus, name) +
@@ -414,13 +446,8 @@
     var rows = F.slotOrder(state).map(function (id) {
       var a = F.getAction(state, id), name = F.nameOn(state, id, F.todayKey());
       if (!name) return '';
-      var times = F.reminderTimes(state, id);
       return '<li style="--c:' + a.color + ';--c-line:' + rgba(a.color, .38) + '"><span class="rm-name">' + esc(name) + '</span>' +
-        '<div class="chips">' + times.map(function (t) {
-          return '<span class="chip">' + t + '<button type="button" data-deltime="' + t + '" data-rid="' + id + '" aria-label="Quitar aviso de las ' + t + '">×</button></span>';
-        }).join('') +
-        (times.length < 8 ? '<label class="chip add">+ Hora<input type="time" data-addtime="1" data-rid="' + id + '" aria-label="Añadir hora de aviso para ' + esc(name) + '"></label>' : '') +
-        '</div></li>';
+        reminderChips(state, id, name, ui.addTime, 'panel') + '</li>';
     }).join('');
     panel.innerHTML = head + '<p class="sec">Horas de aviso</p><ul class="rm-list">' + rows + '</ul>';
   };
@@ -480,11 +507,11 @@
     var html = '';
     if (ui.sleepEdit === key) {
       var o = F.sleepOpen(state);
-      var bed = night ? night.bed : o ? new Date(o).toTimeString().slice(0, 5) : '23:00';
+      var bed = night ? night.bed : o ? F.timeOf(o) : '23:00';
       var wake = night ? night.wake : '07:00';
       html = '<form class="sl-form" id="sleepForm">' +
-        '<label>Me acosté <input type="time" name="bed" value="' + bed + '" required></label>' +
-        '<label>Me levanté <input type="time" name="wake" value="' + wake + '" required></label>' +
+        '<div class="sl-time">Me acosté ' + timePicker('bed', bed, 'Me acosté') + '</div>' +
+        '<div class="sl-time">Me levanté ' + timePicker('wake', wake, 'Me levanté') + '</div>' +
         '<div class="sl-btns"><button type="submit" class="sl-go">Guardar</button>' +
         (night ? '<button type="button" data-sleep="clear">Borrar</button>' : '') +
         '<button type="button" data-sleep="close">Cancelar</button></div>' +
@@ -493,11 +520,11 @@
     } else {
       var main;
       if (open) {
-        main = '<span class="sl-sum sl-open">☾ En la cama desde las ' + new Date(open).toTimeString().slice(0, 5) + '</span>';
+        main = '<span class="sl-sum sl-open">☾ En la cama desde ' + F.formatTimeThe(F.timeOf(open)) + '</span>';
       } else if (night) {
         var lvl = F.sleepLevel(m);
         main = '<button type="button" class="sl-sum lv-' + lvl + '" data-sleep="edit" aria-label="Sueño: ' + F.formatSleep(m) + ', ' + F.SLEEP_WORDS[lvl] + '. Cambiar las horas">' +
-          '☾ Dormiste <b>' + F.formatSleep(m) + '</b> · ' + F.SLEEP_WORDS[lvl] + ' <span>' + night.bed + '–' + night.wake + '</span></button>';
+          '☾ Dormiste <b>' + F.formatSleep(m) + '</b> · ' + F.SLEEP_WORDS[lvl] + ' <span>' + F.formatTime(night.bed) + ' – ' + F.formatTime(night.wake) + '</span></button>';
       } else {
         main = '<button type="button" class="sl-sum sl-empty" data-sleep="edit">☾ ' + (key === today ? 'Anotar cómo dormiste' : 'Anotar el sueño de esa noche') + '</button>';
       }

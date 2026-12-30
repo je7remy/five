@@ -5,6 +5,25 @@
 (function (F) {
   function pad(n) { return (n < 10 ? '0' : '') + n; }
 
+  // ── Horas: se guardan como 'HH:MM' (24 h) y se muestran siempre en formato de 12 horas ──
+  /** 'HH:MM' → { h: 1–12, m: 'MM', pm }. */
+  F.timeParts = function (t) {
+    var h = +t.slice(0, 2);
+    return { h: h % 12 || 12, m: t.slice(3, 5), pm: h >= 12 };
+  };
+  /** Hora de 1 a 12, minutos y tarde/mañana → 'HH:MM'. */
+  F.timeFrom = function (h, m, pm) { return pad(+h % 12 + (pm ? 12 : 0)) + ':' + pad(+m); };
+  /** '15:05' → «3:05 p. m.» (con espacios duros, para que no se parta). */
+  F.formatTime = function (t) {
+    if (!/^\d\d:\d\d/.test(t || '')) return '';
+    var p = F.timeParts(t);
+    return p.h + ':' + p.m + '\u00a0' + (p.pm ? 'p.' : 'a.') + '\u00a0m.';
+  };
+  /** Con artículo: «las 3:05 p. m.», «la 1:00 a. m.». */
+  F.formatTimeThe = function (t) { return (F.timeParts(t).h === 1 ? 'la ' : 'las ') + F.formatTime(t); };
+  /** 'HH:MM' local de un instante (ms). */
+  F.timeOf = function (ms) { var d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+
   F.dateKey = function (d) {
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   };
