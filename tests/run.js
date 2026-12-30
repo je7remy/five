@@ -378,11 +378,19 @@ test('fusión de logros: unión con la fecha más antigua', () => {
 });
 
 test('rendimiento: logros con dos años de datos en menos de 100 ms', () => {
-  const s = fresh();
-  for (let i = 730; i >= 0; i--) { const d = {}; F.ACTIONS_DEF.forEach((x, j) => { if ((i + j) % 9) d[x.id] = true; }); s.days[ago(i)] = d; }
-  const t = Date.now ? process.hrtime.bigint() : 0;
-  F.recordEarned(s); F.progressStats(s);
-  const ms = Number(process.hrtime.bigint() - t) / 1e6;
+  // La mejor de tres, cada una con su propio historial: una sola medida de reloj fallaba si la
+  // máquina compartida de CI estaba ocupada justo en ese momento. El límite no cambia.
+  let ms = Infinity;
+  for (let n = 0; n < 3; n++) {
+    const s = fresh();
+    for (let i = 730; i >= 1; i--) { const d = {}; F.ACTIONS_DEF.forEach((x, j) => { if ((i + j) % 9) d[x.id] = true; }); s.days[ago(i)] = d; }
+    s.xp = F.computeXp(s);
+    const t = process.hrtime.bigint();
+    // Lo que hace la app en cada toque: marcar, hitos y maestrías, desafíos, XP y logros.
+    F.setDone(s, 'orar', today, true); F.detectMilestones(s); F.checkChallenges(s); s.xp = F.computeXp(s); F.recordEarned(s);
+    F.progressStats(s);
+    ms = Math.min(ms, Number(process.hrtime.bigint() - t) / 1e6);
+  }
   console.log('      (' + ms.toFixed(0) + ' ms)'); ok(ms < 100, ms.toFixed(0) + ' ms');
 });
 
