@@ -193,7 +193,7 @@ Cómo se adapta:
   no mide cuánto hiciste». Junto al hábito se ve el tiempo que queda (`· 3 días`, `· esta noche`).
 - **Sin cobrar dos veces**: la diaria de un hábito nunca pide lo mismo que su desafío en curso (si el
   desafío cuenta días marcados, la diaria pide minutos, páginas o anotar la noche).
-- **Descanso de verdad**: «Dormir antes de las 23:00» se comprueba con la hora de «Me acuesto» del registro
+- **Descanso de verdad**: «Dormir antes de las 11 p. m.» se comprueba con la hora de «Me acuesto» del registro
   de sueño (pasada la medianoche cuenta como más tarde), no con la marca del hábito; «Dormir 8 horas», con
   las horas dormidas. La diaria «Esta noche, a tu hora» se comprueba a la mañana siguiente.
 - **Medición opcional**: espiritualidad y escritura tienen ⏱ para anotar tiempo si quieres; sus misiones de
@@ -291,11 +291,13 @@ Bajo la fecha hay una línea de sueño. Por la noche tocas **☾ Me acuesto** y 
 
 - Arriba, bajo «Guardado en la nube», está **«Activar avisos»**: abre un panel con todas las horas de aviso de los cinco,
   el botón para activarlos en ese dispositivo y **«Enviarme un aviso de prueba»** para comprobar que llegan.
-- **Horas por defecto**: cada hábito empieza con horas según su tipo (orar 07:00 y 21:00; agua 09:00, 12:00, 15:00 y
-  18:00; ejercicio 18:00; meditar 07:30; leer 21:30; objetivo actual 19:00; cualquier otro 20:00…, ver `SUGGESTIONS`
+- **Horas por defecto**: cada hábito empieza con horas según su tipo (orar 7 a. m. y 9 p. m.; agua 9 a. m., 12, 3 y
+  6 p. m.; ejercicio 6 p. m.; meditar 7:30 a. m.; leer 9:30 p. m.; objetivo actual 7 p. m.; cualquier otro 8 p. m.…, ver `SUGGESTIONS`
   y `REMIND_KEYWORDS` en `js/definitions.js`). Se ponen una sola vez y nunca pisan horas ya elegidas; se cambian o quitan
   en el panel. Hasta que el móvil activa los avisos, el botón se ve resaltado: «Activa los avisos aquí».
-- También desde ✎ → «Avisos»: añade una o varias horas por acción (por ejemplo, agua a las 10:00, 13:00 y 16:00).
+- Todas las horas se eligen y se ven en formato de 12 horas (a. m. / p. m.), sea cual sea el ajuste del dispositivo;
+  por dentro se guardan como `HH:MM` de 24 h, que es lo que lee la Edge Function.
+- También desde ✎ → «Avisos»: añade una o varias horas por acción (por ejemplo, agua a las 10:00 a. m., 1:00 p. m. y 4:00 p. m.).
 - Solo avisa **si la acción aún no está hecha** ese día. Para el agua dice cuántos llevas.
 - Hace falta la copia en la nube con sesión iniciada. La primera vez, la app pide permiso de notificaciones en ese
   dispositivo («Activar avisos en este dispositivo»). Se pueden desactivar con «desactivar» o desde los ajustes del teléfono.

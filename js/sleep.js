@@ -22,7 +22,6 @@
   var EXERCISE = /ejercicio|gimnasio|gym|entren|correr|corr[eí]|deporte|camin|pesas|yoga|nadar|nataci|bici|ciclis|fútbol|futbol|crossfit|calistenia|cardio|flexiones|pasos/i;
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
-  function hm(ms) { var d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function valid(t) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(t || ''); }
   function mins(t) { return +t.slice(0, 2) * 60 + +t.slice(3, 5); }
 
@@ -79,7 +78,7 @@
     state.sleep.open = { bed: 0, at: now };
     if (!bed || now - bed < 60000) return null;
     var key = F.dateKey(new Date(now));
-    state.sleep.nights[key] = { bed: hm(bed), wake: hm(now), at: now };
+    state.sleep.nights[key] = { bed: F.timeOf(bed), wake: F.timeOf(now), at: now };
     return key;
   };
 

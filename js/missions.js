@@ -88,12 +88,17 @@
   /**
    * Descanso: lo que pide el propio hábito, leído del nombre con que empezó.
    * «Dormir antes de las 23:00» → bed: 23:00 (en minutos; después de medianoche cuenta como más tarde).
+   * También «las 11 p. m.» o «las 11 de la noche»; sin más datos, de 6 a 11 es de la noche y 12 es medianoche.
    * «Dormir 8 horas» → dur: 480. Sin hora ni duración: dur = F.SLEEP_GOOD (7 h) y sin hora.
    */
   F.sleepTargetOf = function (state, id, key) {
     var name = firstName(state, id, key || F.todayKey()), out = { bed: null, dur: F.SLEEP_GOOD };
-    var b = /antes de (?:las |la )?(\d{1,2})(?:[:.h](\d{2}))?/i.exec(name);
-    if (b && +b[1] <= 24 && +(b[2] || 0) < 60) out.bed = bedMinutes((+b[1] % 24) * 60 + +(b[2] || 0));
+    var b = /antes de (?:las |la )?(\d{1,2})(?:[:.h](\d{2}))?(?:\s*(?:([ap])\.?\s*m\b|de la (mañana|madrugada|tarde|noche)))?/i.exec(name);
+    if (b && +b[1] <= 24 && +(b[2] || 0) < 60) {
+      var h12 = +b[1], pm = b[3] ? /p/i.test(b[3]) : b[4] ? /tarde|noche/i.test(b[4]) && h12 !== 12 : h12 >= 6 && h12 < 12;
+      if (h12 <= 12 && h12) h12 = h12 % 12 + (pm ? 12 : 0);
+      out.bed = bedMinutes((h12 % 24) * 60 + +(b[2] || 0));
+    }
     var d = /(\d{1,2}(?:[.,]\d)?)\s*h(?:oras?)?\b/i.exec(name.replace(/antes de[^0-9]*\d{1,2}(?:[:.h]\d{2})?/i, ''));
     if (d) { var h = parseFloat(d[1].replace(',', '.')); if (h >= 4 && h <= 12) out.dur = Math.round(h * 60); }
     return out;
@@ -101,7 +106,7 @@
   /** Minutos de una hora de acostarse en una escala que sigue después de medianoche (00:30 → 24:30). */
   function bedMinutes(m) { return m < 12 * 60 ? m + 1440 : m; }
   function hmMinutes(t) { return +t.slice(0, 2) * 60 + +t.slice(3, 5); }
-  function fmtBed(m) { m = m % 1440; var h = Math.floor(m / 60), r = m % 60; return (h < 10 ? '0' : '') + h + ':' + (r < 10 ? '0' : '') + r; }
+  function fmtBed(m) { m = m % 1440; return F.formatTimeThe(F.timeFrom(Math.floor(m / 60) % 12, m % 60, m >= 720)); }
 
   // ── Medidas sobre el historial real ──────────────────────
   function onTime(state, id, k) { return F.isDone(state, id, k) && !F.isLate(state, id, k); }
@@ -720,7 +725,7 @@
       'c-tiempo': 'Suma ' + fmt(m.w, unit) + ' en ' + len + ' días' + (m.b ? ' (los últimos 7: ' + fmt(m.b, unit) + ')' : '') + '.',
       'c-mejor': 'Un día con ' + fmt(m.w, unit) + ' (tu mejor reciente: ' + fmt(m.b || 0, unit) + ').',
       'c-meta': 'Llega a tu meta (' + goal + ') ' + m.w + ' de estos ' + len + ' días.',
-      'c-acostarse': 'Acuéstate antes de las ' + fmtBed(m.q || 0) + ' ' + m.w + ' de ' + (len - 1) + ' noches. Cuenta la hora de «Me acuesto» (o la que anotes), no la marca del hábito.',
+      'c-acostarse': 'Acuéstate antes de ' + fmtBed(m.q || 0) + ' ' + m.w + ' de ' + (len - 1) + ' noches. Cuenta la hora de «Me acuesto» (o la que anotes), no la marca del hábito.',
       'c-noches': 'Anota «Me acuesto» y «Me levanto» ' + m.w + ' de ' + len + ' noches.',
       'c-duermes': 'Duerme ' + F.formatMinutes(m.q || F.SLEEP_GOOD) + ' o más ' + m.w + ' de ' + len + ' noches (según tu registro).',
       'd-hoy': cat === 'hidratacion' || goal > 1 ? 'Llega hoy a tu meta en ' + q + ' (' + goal + ').' : 'Haz ' + q + ' hoy.',
@@ -730,7 +735,7 @@
       'd-mas': 'Hoy, ' + fmt(m.w, unit) + ' en ' + q + ' (lo habitual: ' + fmt(m.b || 0, unit) + ').',
       'd-noche': 'Anota cómo dormiste anoche (arriba, en «Descanso»).',
       'c-dos': '2 días con al menos ' + fmt(m.q, unit) + ' en ' + len + ' días.',
-      'd-esta-noche': 'Acuéstate esta noche antes de las ' + fmtBed(m.q || 0) + '. Se comprueba mañana con la hora de «Me acuesto».',
+      'd-esta-noche': 'Acuéstate esta noche antes de ' + fmtBed(m.q || 0) + '. Se comprueba mañana con la hora de «Me acuesto».',
       // Primera versión
       'g-arranque': 'Haz ' + q + ' ' + m.w + ' de ' + len + ' días.', 'g-dos': 'Llega a 2 días seguidos con ' + q + '.',
       'g-tres': 'Haz ' + q + ' los ' + len + ' días seguidos.', 'g-cinco': 'Haz ' + q + ' ' + m.w + ' de ' + len + ' días.',

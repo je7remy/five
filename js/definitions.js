@@ -34,7 +34,7 @@ FIVE.SUGGESTIONS = [
   { name: 'Caminar 30 minutos',           cat: 'caminata',       remind: ['17:00'] },
   { name: 'Estudiar',                     cat: 'estudio',        remind: ['19:00'] },
   { name: 'Escribir un diario',           cat: 'escritura',      remind: ['22:00'] },
-  { name: 'Dormir antes de las 23:00',    cat: 'descanso',       remind: ['22:30'] },
+  { name: 'Dormir antes de las 11 p. m.', cat: 'descanso',       remind: ['22:30'] },
   { name: 'Sin redes antes de las 10:00', cat: 'productividad',  remind: ['08:00'] },
   { name: 'Comer fruta o verdura',        cat: 'alimentacion',   remind: ['13:00'] },
   { name: 'Estirar',                      cat: 'movilidad',      remind: ['08:00'] },

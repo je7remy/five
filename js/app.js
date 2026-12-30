@@ -18,6 +18,7 @@
     focusProfile: false,
     confirmBuy: null,
     timing: null,
+    addTime: null, // selector de hora de aviso abierto: { id, where: 'edit' | 'panel', value }
     replacing: false,
     setup: false,
     missionsOpen: (function () { try { return localStorage.getItem('five.missions') !== '0'; } catch (_) { return true; } })(),
@@ -385,11 +386,13 @@
       if (ui.selected !== F.todayKey()) selectDate(F.todayKey()); // el nombre cambia desde hoy
       ui.editing = edit.getAttribute('data-edit');
       ui.replacing = false;
+      ui.addTime = null;
       ui.focusName = true;
       render();
       return;
     }
     if (e.target.closest('.editing')) {
+      if (addTimeClick(e, 'edit')) return;
       var sw = e.target.closest('[data-color]');
       if (sw) pickColor(ui.editing, sw.getAttribute('data-color'));
       var g = e.target.closest('[data-goal]');
@@ -453,16 +456,37 @@
     }
   });
 
-  // Nueva hora de aviso (el selector de hora del teléfono dispara «change»).
-  list.addEventListener('change', function (e) {
-    if (!e.target.matches('[data-addtime]') || !ui.editing || !e.target.value) return;
-    var id = ui.editing;
-    var first = !F.hasReminders(state);
-    if (F.setReminderTimes(state, id, F.reminderTimes(state, id).concat([e.target.value.slice(0, 5)]))) commit();
-    rerenderEditing();
+  // ── Nueva hora de aviso: «+ Hora» abre el selector de 12 horas; «Añadir» la guarda ──
+  function drawTimes(where) { if (where === 'edit') rerenderEditing(); else F.renderRem(state, ui); }
+  function timesBox(where) { return where === 'edit' ? list : document.getElementById('remPanel'); }
+
+  function addTimeClick(e, where) {
+    var b = e.target.closest('[data-addtime]');
+    if (!b) return false;
+    var what = b.getAttribute('data-addtime'), id = b.getAttribute('data-rid');
+    var first = false;
+    if (what === 'open') ui.addTime = { id: id, where: where, value: '08:00' };
+    else {
+      if (what === 'save') {
+        first = !F.hasReminders(state);
+        var t = F.readTime(b.closest('.tp-row').querySelector('.tp'));
+        if (F.setReminderTimes(state, id, F.reminderTimes(state, id).concat([t]))) commit();
+      }
+      ui.addTime = null;
+    }
+    drawTimes(where);
+    var next = timesBox(where).querySelector(what === 'open' ? '.tp select' : '[data-addtime="open"][data-rid="' + id + '"]');
+    if (next) next.focus({ preventScroll: what !== 'open' });
     // Primera hora en este dispositivo: se piden los permisos de una vez.
-    if (first && F.push.status === 'off') F.push.enable().then(function () { if (ui.editing) rerenderEditing(); });
-  });
+    if (where === 'edit' && first && F.push.status === 'off') F.push.enable().then(function () { if (ui.editing) rerenderEditing(); });
+    return true;
+  }
+  /** Lo elegido se recuerda: si la pantalla se redibuja (p. ej. al sincronizar), no se pierde. */
+  function addTimeDraft(e) {
+    var box = e.target.closest('.tp');
+    if (box && ui.addTime) ui.addTime.value = F.readTime(box);
+  }
+  list.addEventListener('change', addTimeDraft);
 
   list.addEventListener('keydown', function (e) {
     if (e.target.id === 'replaceInput') {
@@ -519,7 +543,7 @@
         if (ui.selected !== key) return selectDate(key);
       } else ui.sleepEdit = ui.selected;
     }
-    else if (what === 'edit') { ui.sleepEdit = ui.selected; F.renderSleep(state, ui); var i = sleepBox.querySelector('input'); if (i) i.focus(); return; }
+    else if (what === 'edit') { ui.sleepEdit = ui.selected; F.renderSleep(state, ui); var i = sleepBox.querySelector('select'); if (i) i.focus(); return; }
     else if (what === 'close') { ui.sleepEdit = null; return F.renderSleep(state, ui); }
     else if (what === 'clear') { F.sleepClear(state, ui.selected); ui.sleepEdit = null; }
     sleepSaved();
@@ -527,7 +551,8 @@
   sleepBox.addEventListener('submit', function (e) {
     e.preventDefault();
     var f = e.target;
-    if (!F.sleepSet(state, ui.selected, f.bed.value, f.wake.value)) return F.notify('Pon dos horas distintas.');
+    function at(name) { return F.readTime(f.querySelector('[data-tp="' + name + '"]')); }
+    if (!F.sleepSet(state, ui.selected, at('bed'), at('wake'))) return F.notify('Pon dos horas distintas.');
     ui.sleepEdit = null;
     sleepSaved();
   });
@@ -604,6 +629,7 @@
 
   document.getElementById('remToggle').addEventListener('click', function () {
     ui.remOpen = !ui.remOpen;
+    ui.addTime = null;
     ui.xpOpen = false;
     ui.cloudOpen = false;
     F.push.info = '';
@@ -612,6 +638,7 @@
 
   var remPanel = document.getElementById('remPanel');
   remPanel.addEventListener('click', function (e) {
+    if (addTimeClick(e, 'panel')) return;
     var del = e.target.closest('[data-deltime]');
     if (del) {
       var rid = del.getAttribute('data-rid');
@@ -632,12 +659,7 @@
       F.push.test().then(function (msg) { F.push.info = msg; F.renderRem(state, ui); });
     }
   });
-  remPanel.addEventListener('change', function (e) {
-    if (!e.target.matches('[data-addtime]') || !e.target.value) return;
-    var rid = e.target.getAttribute('data-rid');
-    if (F.setReminderTimes(state, rid, F.reminderTimes(state, rid).concat([e.target.value.slice(0, 5)]))) commit();
-    F.renderRem(state, ui);
-  });
+  remPanel.addEventListener('change', addTimeDraft);
 
   // ── Perfil y tienda ───────────────────────────────────────
   var sheet = document.getElementById('profile');

@@ -378,11 +378,19 @@ test('fusión de logros: unión con la fecha más antigua', () => {
 });
 
 test('rendimiento: logros con dos años de datos en menos de 100 ms', () => {
-  const s = fresh();
-  for (let i = 730; i >= 0; i--) { const d = {}; F.ACTIONS_DEF.forEach((x, j) => { if ((i + j) % 9) d[x.id] = true; }); s.days[ago(i)] = d; }
-  const t = Date.now ? process.hrtime.bigint() : 0;
-  F.recordEarned(s); F.progressStats(s);
-  const ms = Number(process.hrtime.bigint() - t) / 1e6;
+  // La mejor de tres, cada una con su propio historial: una sola medida de reloj fallaba si la
+  // máquina compartida de CI estaba ocupada justo en ese momento. El límite no cambia.
+  let ms = Infinity;
+  for (let n = 0; n < 3; n++) {
+    const s = fresh();
+    for (let i = 730; i >= 1; i--) { const d = {}; F.ACTIONS_DEF.forEach((x, j) => { if ((i + j) % 9) d[x.id] = true; }); s.days[ago(i)] = d; }
+    s.xp = F.computeXp(s);
+    const t = process.hrtime.bigint();
+    // Lo que hace la app en cada toque: marcar, hitos y maestrías, desafíos, XP y logros.
+    F.setDone(s, 'orar', today, true); F.detectMilestones(s); F.checkChallenges(s); s.xp = F.computeXp(s); F.recordEarned(s);
+    F.progressStats(s);
+    ms = Math.min(ms, Number(process.hrtime.bigint() - t) / 1e6);
+  }
   console.log('      (' + ms.toFixed(0) + ' ms)'); ok(ms < 100, ms.toFixed(0) + ' ms');
 });
 
@@ -1010,6 +1018,15 @@ testAsync('avisos: un cron muy retrasado no recupera avisos de hace más de 30 m
 
 console.log('Descanso (sueño)');
 
+test('las horas se muestran en formato de 12 y vuelven iguales a HH:MM', () => {
+  eq(['00:00', '01:05', '11:59', '12:00', '13:00', '23:30'].map(t => F.formatTime(t).replace(/\u00a0/g, ' ')),
+    ['12:00 a. m.', '1:05 a. m.', '11:59 a. m.', '12:00 p. m.', '1:00 p. m.', '11:30 p. m.']);
+  ok(/^la 1:/.test(F.formatTimeThe('13:00')) && /^las 2:/.test(F.formatTimeThe('14:00')), 'artículo');
+  for (let i = 0; i < 1440; i++) {
+    const t = String(Math.floor(i / 60)).padStart(2, '0') + ':' + String(i % 60).padStart(2, '0'), p = F.timeParts(t);
+    eq(F.timeFrom(p.h, p.m, p.pm), t);
+  }
+});
 test('horas que cruzan la medianoche y en el mismo día', () => {
   eq(F.sleepSpan('23:30', '06:40'), 430);
   eq(F.sleepSpan('01:00', '08:00'), 420);
@@ -1191,6 +1208,9 @@ test('diarias y continuidad: tipos, recompensas y nunca el mismo requisito en un
 test('descanso: «Dormir antes de las 23:00» se comprueba con la hora real de acostarse', () => {
   eq(F.sleepTargetOf(named(fresh(), 'orar', 'Dormir antes de las 23:00'), 'orar').bed, 23 * 60);
   eq(F.sleepTargetOf(named(fresh(), 'orar', 'Dormir antes de las 0:30'), 'orar').bed, 24 * 60 + 30);
+  const bed = n => F.sleepTargetOf(named(fresh(), 'orar', n), 'orar').bed;
+  eq(['11 p. m.', '11:30 pm', '11', '10 de la noche', '9:30 p.m.'].map(t => bed('Dormir antes de las ' + t)), [1380, 1410, 1380, 1320, 1290], 'formato de 12 horas');
+  eq([bed('Dormir antes de las 12'), bed('Dormir antes de las 12 a. m.'), bed('Dormir antes de las 12 de la noche'), bed('Dormir antes de la 1 a. m.')], [1440, 1440, 1440, 1500], 'medianoche');
   eq(F.sleepTargetOf(named(fresh(), 'orar', 'Dormir 8 horas'), 'orar'), { bed: null, dur: 480 });
   const s = fresh(); named(s, 'orar', 'Dormir antes de las 23:00', 'descanso');
   doneDays(s, 'orar', 3, 1);

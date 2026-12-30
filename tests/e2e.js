@@ -29,6 +29,12 @@ async function test(name, fn) {
   try { await fn(); passed++; console.log('  ✓ ' + name); }
   catch (e) { failed++; console.log('  ✗ ' + name + '\n      ' + (e && e.message || e).split('\n')[0]); }
 }
+function eqText(list, want) { if (list.join() !== want) throw new Error(list.join() + ' ≠ ' + want); }
+async function pickTime(page, box, h, m, p) {
+  await page.selectOption(box + ' [data-part="h"]', h);
+  await page.selectOption(box + ' [data-part="m"]', m);
+  await page.selectOption(box + ' [data-part="p"]', p);
+}
 function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
 
 (async () => {
@@ -221,16 +227,45 @@ function ok(v, msg) { if (!v) throw new Error(msg || 'esperaba verdadero'); }
   await test('sueño: anotar las horas, ver la valoración y el consejo con ejercicio', async () => {
     const page = await open({ state: seeded(3) });
     await page.click('#sleep [data-sleep="edit"]');
-    await page.fill('#sleepForm input[name="bed"]', '01:30');
-    await page.fill('#sleepForm input[name="wake"]', '06:45');
+    await pickTime(page, '#sleepForm [data-tp="bed"]', '1', '30', 'am');
+    await pickTime(page, '#sleepForm [data-tp="wake"]', '6', '45', 'am');
     await page.click('#sleepForm .sl-go');
     const text = await page.textContent('#sleep');
     ok(/5 h 15/.test(text) && /poco/.test(text), 'muestra lo dormido: ' + text);
+    ok(/1:30\sa\.\sm\. – 6:45\sa\.\sm\./.test(text), 'horas en formato de 12: ' + text);
     ok(/entrenas/.test(text), 'consejo por el hábito de ejercicio');
     await page.reload(); await page.waitForSelector('.action');
     ok(/5 h 15/.test(await page.textContent('#sleep')), 'se guarda al recargar');
     await page.click('#sleep [data-sleep="bed"]');
     ok(await page.isVisible('#sleep [data-sleep="wake"]'), 'tras «Me acuesto» aparece «Me levanto»');
+    ok(!page.errors.length, page.errors.join(' | '));
+    await page.context().close();
+  });
+
+  await test('avisos: la hora se elige y se ve en formato de 12 horas, y se guarda en HH:MM', async () => {
+    const page = await open({ state: seeded(3) });
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('five.v1')).reminders.items.ejercicio);
+    await page.click('[data-edit="ejercicio"]');
+    await page.click('.editing [data-addtime="open"]');
+    eqText(await page.locator('.editing [data-part="h"] option').allTextContents(), '1,2,3,4,5,6,7,8,9,10,11,12');
+    await pickTime(page, '.editing .tp', '3', '05', 'pm');
+    await page.click('.editing [data-addtime="save"]');
+    ok((await saved()).includes('15:05'), 'guardado: ' + await saved());
+    const chips = await page.locator('.editing .chips').first().textContent();
+    ok(/3:05\sp\.\sm\./.test(chips) && !/15:05/.test(chips), 'pastilla: ' + chips);
+    await page.click('.editing [data-addtime="open"]');
+    await page.click('.editing [data-addtime="cancel"]');
+    ok(await page.locator('.editing .tp').count() === 0, 'cancelar cierra el selector');
+    await page.click('.editing [data-deltime="15:05"]');
+    ok(!(await saved() || []).includes('15:05'), 'se quita');
+    await page.click('[data-finish]');
+    // Mismo selector en el panel de avisos; lo elegido sobrevive a un redibujado.
+    await page.click('#remToggle');
+    await page.click('#remPanel [data-addtime="open"][data-rid="ejercicio"]');
+    await pickTime(page, '#remPanel .tp', '12', '00', 'am');
+    await page.evaluate(() => window.FIVE.push.onChange());
+    await page.click('#remPanel [data-addtime="save"]');
+    ok((await saved()).includes('00:00'), 'medianoche: ' + await saved());
     ok(!page.errors.length, page.errors.join(' | '));
     await page.context().close();
   });
